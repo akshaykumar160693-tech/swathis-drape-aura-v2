@@ -295,7 +295,16 @@ private fun AuraDemoApp() {
 
     val currentBooking = booking(selectedBookingId)
     val revenue = bookings.filter { it.status.startsWith("Completed") }.sumOf { it.total }
-    val collected = bookings.sumOf { (it.advance.takeIf { it.status.contains("Advance Verified") || it.status == "Assigned" || it.status in listOf("Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled") } ?: 0) + it.balanceCollected }
+    val collected = bookings.sumOf { booking ->
+    (booking.advance.takeIf {
+        it.status.contains("Advance Verified") ||
+        it.status == "Assigned" ||
+        it.status in listOf(
+            "Accepted", "Travelling", "Arrived", "In Progress",
+            "Completed – Awaiting Balance", "Completed – Balance Settled"
+        )
+    } ?: 0) + booking.balanceCollected
+    }
     val outstandingStatuses = listOf("Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification", "Advance Verified – Confirmed", "Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
     val outstanding = bookings.filter { it.status in outstandingStatuses && !it.balanceSettled }.sumOf { it.balance }
     val expenseTotal = expenses.filter { it.status == "Paid" }.sumOf { it.amount }
@@ -402,7 +411,7 @@ private fun AuraDemoApp() {
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
-                    Page.BOOKING_LOCATION -> LocationScreen(serviceLocation, { serviceLocation = it }, address, { address = it }, instructions, { instructions = it }, addresses, referencePhotoUris.size, { uris -> referencePhotoUris.clear(); referencePhotoUris.addAll(uris) }, travelCharge, { page = Page.BOOKING_SUMMARY })
+                    Page.BOOKING_LOCATION -> LocationScreen(serviceLocation, { serviceLocation = it }, address, { address = it }, instructions, { instructions = it }, addresses, referencePhotoUris.size,{ uris -> referencePhotoUris.clear() referencePhotoUris.addAll(uris.map { it.toString() })} , travelCharge, { page = Page.BOOKING_SUMMARY })
                     Page.BOOKING_SUMMARY -> BookingSummaryScreen(cart, eventDate, timeSlot, serviceLocation, address, instructions, if (serviceLocation == "Home service") travelCharge else 0, offers.filter { it.active }, selectedOffer, { selectedOffer = it }, appliedDiscount, cancellationAccepted, { cancellationAccepted = it }, { previousPage = Page.BOOKING_SUMMARY; page = Page.CANCELLATION_POLICY }, { submitBooking() })
                     Page.REQUEST_SUBMITTED -> RequestSubmittedScreen(selectedBookingId, { page = Page.BOOKING_DETAIL }, { page = Page.HOME })
                     Page.BOOKINGS -> BookingHistoryScreen(bookings.filter { workspace != Workspace.CUSTOMER || it.customer == customerName || it.customer == "Guest Customer" }, selectedFilter, { selectedFilter = it }, { openBooking(it) })
@@ -857,7 +866,7 @@ private fun AuraDemoApp() {
         AuraCard("Service items") { booking.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", money(it.service.price)) }; Divider(); PriceRow("Subtotal", money(booking.subtotal)); PriceRow("Travel", money(booking.travel)); PriceRow("Discount", "−${money(booking.discount)}"); PriceRow("Total", money(booking.total), true); PriceRow("Advance (20%)", money(booking.advance)); PriceRow("Balance", money(booking.balance)) }
         AuraCard("Booking timeline", "Request → approval → advance verification → service → balance") {
             val steps = listOf("Request submitted", "Admin approved", "Advance verified", "Staff assigned", "Service completed", "Balance settled")
-            steps.forEachIndexed { i, step -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (i <= timelinePosition(booking.status)) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (i <= timelinePosition(booking.status)) Success else Blush, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(8.dp)); Text(step, color = if (i <= timelinePosition(booking.status)) Plum else Ink.copy(.45f), fontSize = 11.sp) } }
+            steps.forEachIndexed { i, step -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (i <= timelinePosition(booking.status)) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (i <= timelinePosition(booking)) Success else Blush, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(8.dp)); Text(step, color = if (i <= timelinePosition(booking.status)) Plum else Ink.copy(.45f), fontSize = 11.sp) } }
         }
         if (workspace == Workspace.CUSTOMER) {
             if (booking.status == "Approved – Awaiting Advance") PrimaryAction("Pay 20% Advance", onPay)
