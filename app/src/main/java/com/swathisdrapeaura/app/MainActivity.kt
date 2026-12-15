@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
@@ -485,7 +486,7 @@ private fun AuraDemoApp() {
                     Page.OFFERS -> OffersScreen(offers.filter { it.active }) { offer -> selectedOffer = offer.name; page = Page.SERVICES }
                     Page.FAQ -> FaqScreen(faqItems, { page = Page.PROFILE })
                     Page.WISHLIST -> ServicesScreen(services.filter { it.id in wishlist && it.active }, search, { search = it }, "All", { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> wishlist.remove(id) }, wishlist.toSet(), title = "Your wishlist")
-                    Page.PROFILE -> ProfileScreen(customerName, phone, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, workspace) { role -> workspace = role; page = when (role) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD } }
+                    Page.PROFILE -> ProfileScreen(customerName, phone, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, workspace, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" }) { role -> workspace = role; page = when (role) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD } }
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
@@ -833,12 +834,25 @@ private fun AuraDemoApp() {
         PrimaryAction("Back to profile", back)
     }
 }
-@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, workspace: Workspace, changeWorkspace: (Workspace) -> Unit) {
+@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, workspace: Workspace, onJoin: (String, String) -> Unit, changeWorkspace: (Workspace) -> Unit) {
+    var showMembershipDialog by remember { mutableStateOf(false) }
+    var memberName by remember { mutableStateOf("") }
+    var memberPhone by remember { mutableStateOf("") }
+    val isMember = name.trim() != "Guest Customer" && phone.filter { it.isDigit() }.takeLast(10).length == 10
+    val canBecomeMember = memberName.trim().length >= 3 && memberPhone.length == 10
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("My Profile", "Account details and preferences.")
-        AuraCard("Customer details") {
-            Text(name, color = Plum, fontWeight = FontWeight.Bold)
-            Text(phone, color = Ink.copy(.65f), fontSize = 12.sp)
+        if (isMember) {
+            AuraCard("Customer details") {
+                Text(name, color = Plum, fontWeight = FontWeight.Bold)
+                Text(phone, color = Ink.copy(.65f), fontSize = 12.sp)
+            }
+        } else {
+            AuraCard("Welcome to Swathi’s Drape Aura", "Create your free membership to enjoy a more personal experience.") {
+                Text("Save your details once and make future bookings easier.", color = Ink.copy(.68f), fontSize = 12.sp)
+                PrimaryAction("Login to avail special benefits", { showMembershipDialog = true })
+            }
         }
         MenuRow("Saved addresses", "Manage home and studio locations", addresses)
         MenuRow("Help & FAQs", onClick = help)
@@ -851,6 +865,65 @@ private fun AuraDemoApp() {
             }
         }
         Text("Guest browsing is available without signing in. Admin and staff role access in this preview is a demo switch; production authentication must be enabled before public release.", color = Burgundy, fontSize = 10.sp)
+    }
+
+    if (showMembershipDialog) {
+        Dialog(onDismissRequest = { showMembershipDialog = false }) {
+            Surface(shape = RoundedCornerShape(28.dp), color = Color.White, tonalElevation = 8.dp, shadowElevation = 12.dp) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Become a member", color = Plum, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                            Text("A little detail is all we need to get started.", color = Ink.copy(.62f), fontSize = 11.sp)
+                        }
+                        IconButton(onClick = { showMembershipDialog = false }) {
+                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Burgundy)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = memberName,
+                        onValueChange = { memberName = it.take(60) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Your name") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Burgundy,
+                            focusedLabelColor = Burgundy,
+                            cursorColor = Plum
+                        )
+                    )
+                    OutlinedTextField(
+                        value = memberPhone,
+                        onValueChange = { input -> memberPhone = input.filter { it.isDigit() }.take(10) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("10-digit mobile number") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Burgundy,
+                            focusedLabelColor = Burgundy,
+                            cursorColor = Plum
+                        )
+                    )
+                    Text(
+                        if (memberName.isNotBlank() && memberName.trim().length < 3) "Please enter at least 3 characters for your name."
+                        else if (memberPhone.isNotEmpty() && memberPhone.length < 10) "Enter all 10 digits of your mobile number."
+                        else "Your details will be used to personalise your booking experience.",
+                        color = Ink.copy(.58f),
+                        fontSize = 10.sp
+                    )
+                    PrimaryAction(
+                        "Become a Member",
+                        { onJoin(memberName.trim(), memberPhone); showMembershipDialog = false },
+                        Modifier.fillMaxWidth(),
+                        enabled = canBecomeMember
+                    )
+                    SecondaryAction("I’ll pass this time", { showMembershipDialog = false }, Modifier.fillMaxWidth())
+                }
+            }
+        }
     }
 }
 @Composable private fun AddressesScreen(addresses: List<String>, current: String, onCurrent: (String) -> Unit, save: () -> Unit, continueToLocation: () -> Unit) {
