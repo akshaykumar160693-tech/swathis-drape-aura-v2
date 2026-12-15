@@ -1,3 +1,27 @@
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/swathi_drape_aura_logo"
-    android:inset="16%" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D5B17D"
+        android:strokeWidth="2.2"
+        android:pathData="M54,14 C76,14 94,32 94,54 C94,76 76,94 54,94 C32,94 14,76 14,54 C14,32 32,14 54,14 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F8EFE7"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M69,34 C63,27 47,27 40,34 C33,41 39,48 52,52 C66,56 74,63 68,73 C62,83 43,82 35,74" />
+    <path
+        android:fillColor="#D5B17D"
+        android:pathData="M26,34 L34,27 L34,81 L26,74 Z" />
+    <path
+        android:fillColor="#D5B17D"
+        android:pathData="M74,27 L82,34 L82,74 L74,81 Z" />
+    <path
+        android:fillColor="#F8EFE7"
+        android:pathData="M45,19 L54,11 L63,19 L54,25 Z" />
+</vector>
