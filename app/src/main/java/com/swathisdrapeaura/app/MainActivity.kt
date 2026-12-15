@@ -322,9 +322,11 @@ private fun AuraDemoApp() {
             containerColor = Ivory,
             topBar = {
                 if (page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN)) {
-                    Column {
+                    Column(
+                        Modifier.fillMaxWidth().background(Plum).statusBarsPadding()
+                    ) {
                         Row(
-                            Modifier.fillMaxWidth().background(Plum).padding(horizontal = 15.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box {
