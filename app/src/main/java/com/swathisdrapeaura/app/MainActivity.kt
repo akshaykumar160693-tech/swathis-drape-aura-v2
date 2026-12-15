@@ -342,7 +342,7 @@ private fun AuraDemoApp() {
                                     menuItems.forEach { (label, target) -> DropdownMenuItem(text = { Text(label) }, onClick = { menuExpanded = false; page = target }) }
                                 }
                             }
-                            Image(painterResource(R.drawable.ic_drape_mark), contentDescription = "Swathi’s Drape Aura", modifier = Modifier.size(30.dp))
+                            Image(painterResource(R.drawable.swathi_drape_aura_logo), contentDescription = "Swathi’s Drape Aura", modifier = Modifier.size(38.dp))
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Swathi’s Drape Aura", color = Champagne, fontFamily = FontFamily.Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -567,9 +567,7 @@ private fun AuraDemoApp() {
 @Composable private fun SplashScreen(start: () -> Unit, guest: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Plum).padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Image(painterResource(R.drawable.ic_drape_mark), contentDescription = "Swathi’s Drape Aura", modifier = Modifier.size(82.dp))
-            Text("Swathi’s", color = Color.White, fontFamily = FontFamily.Serif, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-            Text("DRAPE AURA", color = Champagne, fontSize = 18.sp, letterSpacing = 4.sp)
+            Image(painterResource(R.drawable.swathi_drape_aura_logo), contentDescription = "Swathi’s Drape Aura", modifier = Modifier.size(168.dp))
             Text("Saree Draping · Pre-pleating · Styling", color = Color.White.copy(.8f), fontSize = 11.sp)
             Spacer(Modifier.height(22.dp))
             PrimaryAction("Get started", start, Modifier.fillMaxWidth(.8f))
