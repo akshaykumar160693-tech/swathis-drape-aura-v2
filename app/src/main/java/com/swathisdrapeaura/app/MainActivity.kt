@@ -41,15 +41,17 @@ import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.util.Locale
 
-private val Plum = Color(0xFF380D2E)
-private val Burgundy = Color(0xFF7A2E44)
-private val Champagne = Color(0xFFD5B17D)
-private val Ivory = Color(0xFFF8EFE7)
-private val Blush = Color(0xFFE6C1C9)
-private val Ink = Color(0xFF241A20)
-private val SoftRose = Color(0xFFF3E3E6)
-private val Success = Color(0xFF2D7754)
-private val Warning = Color(0xFFB47728)
+import com.swathisdrapeaura.app.ui.theme.AuraPalette
+
+private val Plum = AuraPalette.Plum
+private val Burgundy = AuraPalette.Burgundy
+private val Champagne = AuraPalette.Champagne
+private val Ivory = AuraPalette.Ivory
+private val Blush = AuraPalette.Blush
+private val Ink = AuraPalette.Ink
+private val SoftRose = AuraPalette.SoftRose
+private val Success = AuraPalette.Success
+private val Warning = AuraPalette.Warning
 
 private fun money(value: Int): String = "₹" + NumberFormat.getIntegerInstance(Locale("en", "IN")).format(value)
 
