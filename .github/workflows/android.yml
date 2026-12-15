@@ -30,11 +30,19 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      
       - name: Build and test APK
         run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
-
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt"
+            ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "Retrying after dependency resolution failure..."
+              sleep 30
+            fi
+          done
+          exit 1
+      
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
