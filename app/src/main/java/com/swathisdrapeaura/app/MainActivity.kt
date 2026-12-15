@@ -160,7 +160,7 @@ private fun AuraDemoApp() {
         }
     }
     var workspace by remember { mutableStateOf(Workspace.CUSTOMER) }
-    var page by remember { mutableStateOf(Page.SPLASH) }
+    var page by remember { mutableStateOf(Page.HOME) }
     var previousPage by remember { mutableStateOf(Page.HOME) }
     var selectedService by remember { mutableStateOf(starterServices.first()) }
     var selectedBookingId by remember { mutableStateOf("SDA-2026-0845") }
@@ -619,15 +619,14 @@ private fun AuraDemoApp() {
 }
 @Composable private fun LoginScreen(name: String, onName: (String) -> Unit, phone: String, onPhone: (String) -> Unit, onCustomer: () -> Unit, onAdmin: () -> Unit, onStaff: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Welcome back", "Sign in to continue your Swathi’s Drape Aura experience.", "PREVIEW")
-        AuraCard("Customer access", "Guest browsing and demo OTP flow") {
-            FormField(name, onName, "Your name"); FormField(phone, onPhone, "Mobile number", numeric = true)
-            PrimaryAction("Send OTP (demo)", onCustomer)
-            Text("For this preview, the OTP step is simulated. No SMS is sent.", color = Ink.copy(.6f), fontSize = 10.sp)
+        ScreenTitle("Business access", "Sign in to manage Swathi’s Drape Aura.", "PREVIEW")
+        AuraCard("Owner / Admin access", "Manage bookings, services, payments and business operations.") {
+            PrimaryAction("Continue as Admin", onAdmin)
         }
-        AuraCard("Workspace preview", "Role selection is a demo switch, not production authentication") {
-            SecondaryAction("Open Admin workspace", onAdmin); SecondaryAction("Open Staff workspace", onStaff)
+        AuraCard("Staff access", "Open assigned appointments and staff tasks.") {
+            SecondaryAction("Continue as Staff", onStaff)
         }
+        Text("This repository currently uses demo role switching, not verified authentication. Enable and enforce Firebase authentication and admin role claims before production use.", color = Burgundy, fontSize = 10.sp)
     }
 }
 
@@ -783,17 +782,21 @@ private fun AuraDemoApp() {
 @Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, workspace: Workspace, changeWorkspace: (Workspace) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("My Profile", "Account details and preferences.")
-        AuraCard("Customer details") { Text(name, color = Plum, fontWeight = FontWeight.Bold); Text(phone, color = Ink.copy(.65f), fontSize = 12.sp); SecondaryAction("Edit profile / sign in", login) }
+        AuraCard("Customer details") {
+            Text(name, color = Plum, fontWeight = FontWeight.Bold)
+            Text(phone, color = Ink.copy(.65f), fontSize = 12.sp)
+        }
         MenuRow("Saved addresses", "Manage home and studio locations", addresses)
         MenuRow("Help & FAQs", onClick = help)
         MenuRow("Cancellation & refund policy", onClick = policy)
-        if (workspace != Workspace.STAFF) AuraCard("Preview workspace", "Switch role only for design review") {
-            Workspace.values().forEach { r -> SecondaryAction("Open ${r.name.lowercase().replaceFirstChar { it.uppercase() }} preview", { changeWorkspace(r) }) }
-        } else {
-            Text("Staff preview is restricted to tasks assigned to the signed-in demo staff profile.", color = Burgundy, fontSize = 10.sp)
-            SecondaryAction("Return to demo workspace selector", login)
+        AuraCard("Business access", "For the Swathi’s Drape Aura team") {
+            SecondaryAction("Login as Admin", login)
+            if (workspace == Workspace.STAFF) {
+                Text("Staff preview is restricted to tasks assigned to the signed-in demo staff profile.", color = Burgundy, fontSize = 10.sp)
+                SecondaryAction("Return to staff workspace", { changeWorkspace(Workspace.STAFF) })
+            }
         }
-        Text("Demo mode: authentication and role claims are not active.", color = Burgundy, fontSize = 10.sp)
+        Text("Guest browsing is available without signing in. Admin and staff role access in this preview is a demo switch; production authentication must be enabled before public release.", color = Burgundy, fontSize = 10.sp)
     }
 }
 @Composable private fun AddressesScreen(addresses: List<String>, current: String, onCurrent: (String) -> Unit, save: () -> Unit, continueToLocation: () -> Unit) {
