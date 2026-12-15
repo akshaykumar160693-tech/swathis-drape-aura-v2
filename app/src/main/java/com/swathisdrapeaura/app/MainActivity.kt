@@ -1,11 +1,13 @@
 package com.swathisdrapeaura.app
 
 import android.os.Bundle
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -178,6 +180,7 @@ private fun AuraDemoApp() {
         ContentFaq("How will I receive updates?", "Customer updates are sent through WhatsApp after the provider is configured.")
     ) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
     var selectedOffer by remember { mutableStateOf("No offer") }
     var search by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
@@ -290,6 +293,14 @@ private fun AuraDemoApp() {
             else -> when (workspace) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD }
         }
     }
+    BackHandler {
+        if (page == Page.HOME && workspace == Workspace.CUSTOMER) {
+            showExitDialog = true
+        } else {
+            goBack()
+        }
+    }
+
     val rootPages = setOf(Page.HOME, Page.SERVICES, Page.BOOKINGS, Page.WISHLIST, Page.PROFILE, Page.ADMIN_DASHBOARD, Page.ADMIN_BOOKINGS, Page.CALENDAR, Page.BI, Page.ADMIN_MORE, Page.STAFF_DASHBOARD, Page.STAFF_TASKS, Page.STAFF_SCHEDULE)
     val cartSubtotal = cart.sumOf { it.service.price }
     val appliedDiscount = offers.firstOrNull { it.name == selectedOffer && it.active }?.let { offer ->
@@ -333,6 +344,47 @@ private fun AuraDemoApp() {
             titleLarge = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         )
     ) {
+        if (showExitDialog) {
+            AlertDialog(
+                onDismissRequest = { showExitDialog = false },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = Color.White,
+                title = {
+                    Text(
+                        "You’re Leaving?",
+                        color = Plum,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text(
+                        "We miss the opportunity to serve you better, stay back and get your slot booked.",
+                        color = Ink.copy(alpha = 0.78f),
+                        lineHeight = 22.sp
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showExitDialog = false
+                            (context as? Activity)?.finish()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Plum)
+                    ) {
+                        Text("Yes, Agree", fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showExitDialog = false },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Burgundy)
+                    ) {
+                        Text("No, Stay Back", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            )
+        }
         Scaffold(
             containerColor = Ivory,
             topBar = {
@@ -345,8 +397,10 @@ private fun AuraDemoApp() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { goBack() }) {
-                                    Icon(Icons.Default.ArrowBack, "Back to previous screen", tint = Color.White)
+                                if (page != Page.HOME) {
+                                    IconButton(onClick = { goBack() }) {
+                                        Icon(Icons.Default.ArrowBack, "Back to previous screen", tint = Color.White)
+                                    }
                                 }
                                 if (page in rootPages) {
                                     Box {
