@@ -329,17 +329,24 @@ private fun AuraDemoApp() {
                             Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box {
-                                IconButton(onClick = { if (page in rootPages) menuExpanded = true else goBack() }) {
-                                    Icon(if (page in rootPages) Icons.Default.Menu else Icons.Default.ArrowBack, if (page in rootPages) "Open navigation menu" else "Back", tint = Color.White)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { goBack() }) {
+                                    Icon(Icons.Default.ArrowBack, "Back to previous screen", tint = Color.White)
                                 }
-                                val menuItems = when (workspace) {
+                                if (page in rootPages) {
+                                    Box {
+                                        IconButton(onClick = { menuExpanded = true }) {
+                                            Icon(Icons.Default.Menu, "Open navigation menu", tint = Color.White)
+                                        }
+                                        val menuItems = when (workspace) {
                                     Workspace.CUSTOMER -> listOf("Home" to Page.HOME, "Services" to Page.SERVICES, "Bookings" to Page.BOOKINGS, "Wishlist" to Page.WISHLIST, "Offers" to Page.OFFERS, "Style discovery" to Page.STYLE_DISCOVERY, "Work gallery" to Page.GALLERY, "Help & FAQs" to Page.FAQ, "Profile" to Page.PROFILE)
                                     Workspace.ADMIN -> listOf("Dashboard" to Page.ADMIN_DASHBOARD, "Bookings" to Page.ADMIN_BOOKINGS, "Calendar" to Page.CALENDAR, "Customers" to Page.CUSTOMERS, "Services & Pricing" to Page.SERVICE_ADMIN, "Payment Verification" to Page.PAYMENTS, "Payment Ledger" to Page.PAYMENT_LEDGER, "Expenses" to Page.EXPENSES, "Offers & Campaigns" to Page.OFFERS_ADMIN, "Homepage Content" to Page.CONTENT_ADMIN, "Staff Management" to Page.STAFF_ADMIN, "Business Intelligence" to Page.BI, "Reports & Exports" to Page.REPORTS, "Settings" to Page.SETTINGS, "Audit History" to Page.AUDIT)
                                     Workspace.STAFF -> listOf("Today" to Page.STAFF_DASHBOARD, "My tasks" to Page.STAFF_TASKS, "Schedule" to Page.STAFF_SCHEDULE, "Profile" to Page.PROFILE)
                                 }
-                                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                                    menuItems.forEach { (label, target) -> DropdownMenuItem(text = { Text(label) }, onClick = { menuExpanded = false; page = target }) }
+                                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                            menuItems.forEach { (label, target) -> DropdownMenuItem(text = { Text(label) }, onClick = { menuExpanded = false; page = target }) }
+                                        }
+                                    }
                                 }
                             }
                             Image(painterResource(R.drawable.swathi_drape_aura_logo), contentDescription = "Swathi’s Drape Aura", modifier = Modifier.size(38.dp))
