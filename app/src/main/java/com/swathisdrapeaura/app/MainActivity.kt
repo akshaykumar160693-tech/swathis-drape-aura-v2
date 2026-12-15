@@ -9,6 +9,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -414,7 +423,7 @@ private fun AuraDemoApp() {
                         onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD },
                         onStaff = { workspace = Workspace.STAFF; page = Page.STAFF_DASHBOARD }
                     )
-                    Page.HOME -> HomeScreen(bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { bannerIndex = (bannerIndex + 1) % 5 }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.HOME -> HomeScreen(bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { bannerIndex = (bannerIndex + 1) % 5 }, { bannerIndex = (bannerIndex + 4) % 5 }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
                     Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
                     Page.STYLE_DISCOVERY -> StyleDiscoveryScreen({ selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
@@ -622,26 +631,57 @@ private fun AuraDemoApp() {
     }
 }
 
-@Composable private fun HomeScreen(index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: () -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
-    LaunchedEffect(index) { delay(5000); next() }
+@Composable private fun HomeScreen(index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: () -> Unit, previous: () -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
+    var slideDirection by remember { mutableStateOf(1) }
+    val moveNext = { slideDirection = 1; next() }
+    val movePrevious = { slideDirection = -1; previous() }
+    LaunchedEffect(index) { delay(2000); moveNext() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Hi, Guest!", color = Plum, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = Ink.copy(.6f), fontSize = 12.sp) }; DemoTag("CUSTOMER") }
-        Card(colors = CardDefaults.cardColors(containerColor = Plum), shape = RoundedCornerShape(22.dp)) {
+        Card(
+            modifier = Modifier.pointerInput(index) {
+                var dragDistance = 0f
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, dragAmount -> change.consume(); dragDistance += dragAmount },
+                    onDragEnd = {
+                        if (dragDistance < -48f) moveNext()
+                        else if (dragDistance > 48f) movePrevious()
+                        dragDistance = 0f
+                    },
+                    onDragCancel = { dragDistance = 0f }
+                )
+            },
+            colors = CardDefaults.cardColors(containerColor = Plum),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            AnimatedContent(
+                targetState = index,
+                transitionSpec = {
+                    if (slideDirection > 0) {
+                        (slideInHorizontally(tween(450)) { it } + fadeIn(tween(350))) togetherWith
+                            (slideOutHorizontally(tween(450)) { -it } + fadeOut(tween(350)))
+                    } else {
+                        (slideInHorizontally(tween(450)) { -it } + fadeIn(tween(350))) togetherWith
+                            (slideOutHorizontally(tween(450)) { it } + fadeOut(tween(350)))
+                    }
+                },
+                label = "homeBannerCarousel"
+            ) { slideIndex ->
             Row(Modifier.fillMaxWidth().height(184.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 17.dp, top = 15.dp, bottom = 12.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(promoHeadline, color = Champagne, fontSize = 9.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold)
-                    Text(carouselTitles.getOrElse(index) { "Celebrate every occasion in style" }, color = Color.White, fontSize = 20.sp, lineHeight = 23.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(carouselTitles.getOrElse(slideIndex) { "Celebrate every occasion in style" }, color = Color.White, fontSize = 20.sp, lineHeight = 23.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(promoCaption, color = Color.White.copy(.82f), fontSize = 10.sp, lineHeight = 13.sp)
                     Button(onClick = book, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = Plum), shape = RoundedCornerShape(10.dp)) { Text("Book now", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
-                Image(painter = painterResource(when (index % 3) { 0 -> R.drawable.photo_hero; 1 -> R.drawable.photo_bridal; else -> R.drawable.photo_promo }),
+                Image(painter = painterResource(when (slideIndex % 3) { 0 -> R.drawable.photo_hero; 1 -> R.drawable.photo_bridal; else -> R.drawable.photo_promo }),
                     contentDescription = "Saree draping showcase", contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.width(112.dp).fillMaxHeight().clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)))
+            }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             (0..4).forEach { slide -> Box(Modifier.padding(horizontal = 3.dp).size(if (slide == index) 19.dp else 6.dp, 6.dp).clip(CircleShape).background(if (slide == index) Burgundy else Blush)) }
-            Spacer(Modifier.width(8.dp)); TextButton(onClick = next, contentPadding = PaddingValues(0.dp)) { Text("Next ›", color = Burgundy, fontSize = 10.sp) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = Plum, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1220,11 +1260,11 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             listOf("Carousel", "Banners", "Gallery", "Testimonials", "FAQs").forEach { item -> FilterChip(selected = section == item, onClick = { section = item }, label = { Text(item, fontSize = 10.sp) }) }
         }
         when (section) {
-            "Carousel" -> AuraCard("Homepage carousel", "Minimum 5 slides · automatic transition every 5 seconds") {
+            "Carousel" -> AuraCard("Homepage carousel", "Minimum 5 slides · automatic transition every 2 seconds") {
                 carouselTitles.forEachIndexed { i, title -> MenuRow("Slide ${i + 1}", title, { setIndex(i); slideTitle = title }, if (index == i) "SELECTED" else null) }
                 FormField(slideTitle, { slideTitle = it }, "Selected slide heading")
                 PrimaryAction("Save selected carousel slide", { if (slideTitle.isNotBlank() && index in carouselTitles.indices) carouselTitles[index] = slideTitle.trim(); save() })
-                Text("At least five slides are retained. The customer home carousel advances every five seconds.", color = Ink.copy(.62f), fontSize = 10.sp)
+                Text("At least five slides are retained. The customer home carousel advances every two seconds and loops continuously.", color = Ink.copy(.62f), fontSize = 10.sp)
             }
             "Banners" -> AuraCard("Promotional banner") {
                 FormField(promoHeadline, onPromoHeadline, "Banner headline")
