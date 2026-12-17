@@ -185,6 +185,8 @@ private fun AuraDemoApp() {
     var selectedOffer by remember { mutableStateOf("No offer") }
     var search by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
+    var savedSearch by remember { mutableStateOf("") }
+    var savedCategory by remember { mutableStateOf("All") }
     var services = remember { mutableStateListOf<BoutiqueService>().apply { addAll(starterServices) } }
     val bookings: SnapshotStateList<PreviewBooking> = remember { mutableStateListOf<PreviewBooking>().apply { addAll(demoBookings()) } }
     val expenses = remember { mutableStateListOf<PreviewExpense>().apply {
@@ -540,7 +542,14 @@ private fun AuraDemoApp() {
                     Page.GALLERY -> GalleryScreen(galleryContent, { page = Page.SERVICES })
                     Page.OFFERS -> OffersScreen(offers.filter { it.active }) { offer -> selectedOffer = offer.name; page = Page.SERVICES }
                     Page.FAQ -> FaqScreen(faqItems, { page = Page.PROFILE })
-                    Page.WISHLIST -> ServicesScreen(services.filter { it.id in wishlist && it.active }, search, { search = it }, "All", { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> wishlist.remove(id) }, wishlist.toSet(), title = "Your wishlist")
+                    Page.WISHLIST -> ServicesScreen(
+                        services.filter { it.id in wishlist && it.active },
+                        savedSearch, { savedSearch = it },
+                        savedCategory, { savedCategory = it },
+                        { selectedService = it; page = Page.SERVICE_DETAIL },
+                        { id -> wishlist.remove(id) }, wishlist.toSet(),
+                        title = "Saved services"
+                    )
                     Page.PROFILE -> ProfileScreen(customerName, phone, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, workspace, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" }) { role -> workspace = role; page = when (role) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD } }
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
