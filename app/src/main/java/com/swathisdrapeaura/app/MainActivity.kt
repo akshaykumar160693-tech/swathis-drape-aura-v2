@@ -1103,7 +1103,41 @@ private fun AuraDemoApp() {
         ScreenTitle("Your Booking", "Add one service per saree. Different sarees can have different services.")
         AuraCard("Add saree item") {
             FormField(label, onLabel, "Saree / wearer label")
-            services.forEach { s -> MenuRow(s.name, money(s.price), { add(s) }, "ADD +") }
+            services.forEach { service ->
+                val quantity = cart.count { it.service.id == service.id }
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(service.name, color = Plum, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(money(service.price), color = Ink.copy(.62f), fontSize = 11.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape)
+                                .background(if (quantity > 0) Ivory else Color.Transparent)
+                                .border(1.5.dp, if (quantity > 0) Burgundy else Ink.copy(.28f), CircleShape)
+                                .clickable(enabled = quantity > 0) {
+                                    cart.lastOrNull { it.service.id == service.id }?.let { remove(it.id) }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("−", color = if (quantity > 0) Burgundy else Ink.copy(.3f), fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Text(quantity.toString(), color = Plum, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 18.dp), textAlign = TextAlign.Center)
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape)
+                                .background(Burgundy)
+                                .clickable { add(service) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("+", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+                if (service != services.lastOrNull()) Divider(color = Ivory, thickness = 1.dp)
+            }
         }
         AuraCard("Selected items (${cart.size})") {
             if (cart.isEmpty()) EmptyScreen("No sarees added yet")
