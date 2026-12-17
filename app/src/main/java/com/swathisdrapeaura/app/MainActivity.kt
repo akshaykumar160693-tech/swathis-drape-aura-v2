@@ -864,14 +864,34 @@ private fun AuraDemoApp() {
     }
 }
 @Composable private fun ServicesScreen(services: List<BoutiqueService>, search: String, onSearch: (String) -> Unit, category: String, onCategory: (String) -> Unit, open: (BoutiqueService) -> Unit, save: (Int) -> Unit, saved: Set<Int>, title: String = "Our Services") {
+    val filterOptions = listOf("All", "Draping", "Prepleating")
+    fun categoryKey(value: String): String = value.lowercase().filter { it.isLetterOrDigit() }
+        .let { key -> if (key == "prepleating" || key == "prepleated") "prepleating" else key }
+    val selectedCategory = categoryKey(category)
+    val filtered = services.filter { service ->
+        val serviceCategory = categoryKey(service.category)
+        val matchesCategory = selectedCategory.isBlank() || selectedCategory == "all" ||
+            (selectedCategory == "prepleating" && serviceCategory == "prepleating") ||
+            (selectedCategory == "draping" && serviceCategory == "draping")
+        val matchesSearch = search.isBlank() || service.name.contains(search.trim(), ignoreCase = true)
+        matchesCategory && matchesSearch
+    }
     Column(Modifier.fillMaxSize().padding(15.dp)) {
         ScreenTitle(title, "Choose the service that suits your saree and occasion.")
         FormField(search, onSearch, "Search services")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("All", "Draping", "Pre-pleating").forEach { FilterChip(selected = category == it, onClick = { onCategory(it) }, label = { Text(it, fontSize = 11.sp) }) } }
-        val filtered = services.filter { it.name.contains(search, true) && (category == "All" || it.category == category) }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            filterOptions.forEach { option ->
+                val key = categoryKey(option)
+                FilterChip(
+                    selected = selectedCategory == key || (key == "all" && selectedCategory.isBlank()),
+                    onClick = { onCategory(option) },
+                    label = { Text(option, fontSize = 11.sp) }
+                )
+            }
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            filtered.forEach { s -> ServiceTile(s, { open(s) }, { save(s.id) }, s.id in saved) }
-            if (filtered.isEmpty()) EmptyScreen("No services match your search.")
+            filtered.forEach { service -> ServiceTile(service, { open(service) }, { save(service.id) }, service.id in saved) }
+            if (filtered.isEmpty()) EmptyScreen("No saved services in this category.")
         }
     }
 }
