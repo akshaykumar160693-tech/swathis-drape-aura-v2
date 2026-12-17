@@ -1142,45 +1142,37 @@ private fun AuraDemoApp() {
         val groupedCart = cart.groupBy { it.service.id }
         AuraCard("Selected items (${cart.size})") {
             if (cart.isEmpty()) EmptyScreen("No sarees added yet")
-            groupedCart.values.forEach { matchingLines ->
+            groupedCart.values.forEachIndexed { index, matchingLines ->
                 val firstLine = matchingLines.first()
                 val quantity = matchingLines.size
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "${firstLine.service.name} (×$quantity)",
-                            color = Plum,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            if (quantity == 1) firstLine.saree else "$quantity sarees",
-                            color = Ink.copy(.6f),
-                            fontSize = 11.sp
-                        )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("${firstLine.service.name} (×$quantity)", color = Plum, fontWeight = FontWeight.SemiBold)
+                        Text(matchingLines.map { it.saree }.distinct().joinToString(", "), color = Ink.copy(.62f), fontSize = 11.sp)
                     }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            money(firstLine.service.price * quantity),
-                            color = Plum,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            TextButton(
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(money(firstLine.service.price * quantity), color = Plum, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            IconButton(
                                 onClick = { remove(matchingLines.last().id) },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("−", color = Burgundy, fontSize = 18.sp) }
-                            Text("$quantity", color = Plum, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            TextButton(
+                                modifier = Modifier.size(30.dp)
+                            ) { Text("−", color = Burgundy, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+                            Text(quantity.toString(), color = Plum, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            IconButton(
                                 onClick = { add(firstLine.service) },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("+", color = Burgundy, fontSize = 18.sp) }
+                                modifier = Modifier.size(30.dp)
+                            ) { Text("+", color = Burgundy, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+                            IconButton(
+                                onClick = { matchingLines.forEach { remove(it.id) } },
+                                modifier = Modifier.size(30.dp)
+                            ) { Icon(Icons.Default.Delete, null, tint = Burgundy, modifier = Modifier.size(18.dp)) }
                         }
                     }
                 }
-                if (matchingLines != groupedCart.values.last()) Divider(color = Ivory, thickness = 1.dp)
+                if (index < groupedCart.size - 1) Divider(color = Ivory, thickness = 1.dp)
             }
             Divider()
             Row {
