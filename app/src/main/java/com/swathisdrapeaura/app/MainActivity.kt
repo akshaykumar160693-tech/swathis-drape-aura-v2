@@ -233,6 +233,7 @@ private fun AuraDemoApp() {
     var slotCapacity by remember { mutableIntStateOf(4) }
     var travelCharge by remember { mutableIntStateOf(150) }
     var selectedFilter by remember { mutableStateOf("All") }
+    var myBookingsFilter by remember { mutableStateOf("All") }
     var selectedCustomer by remember { mutableStateOf("Priya R") }
     var toast by remember { mutableStateOf("") }
     var paymentScreenshotUri by remember { mutableStateOf("") }
@@ -560,7 +561,7 @@ private fun AuraDemoApp() {
                     } , travelCharge, { page = Page.BOOKING_SUMMARY })
                     Page.BOOKING_SUMMARY -> BookingSummaryScreen(cart, eventDate, timeSlot, serviceLocation, address, instructions, if (serviceLocation == "Home service") travelCharge else 0, offers.filter { it.active }, selectedOffer, { selectedOffer = it }, appliedDiscount, cancellationAccepted, { cancellationAccepted = it }, { previousPage = Page.BOOKING_SUMMARY; page = Page.CANCELLATION_POLICY }, { submitBooking() })
                     Page.REQUEST_SUBMITTED -> RequestSubmittedScreen(selectedBookingId, { page = Page.BOOKING_DETAIL }, { page = Page.HOME })
-                    Page.BOOKINGS -> BookingHistoryScreen(bookings.filter { workspace != Workspace.CUSTOMER || it.customer == customerName || it.customer == "Guest Customer" }, selectedFilter, { selectedFilter = it }, { openBooking(it) })
+                    Page.BOOKINGS -> BookingHistoryScreen(bookings.filter { workspace != Workspace.CUSTOMER || it.customer == customerName || it.customer == "Guest Customer" }, myBookingsFilter, { myBookingsFilter = it }, { openBooking(it) })
                     Page.BOOKING_DETAIL -> currentBooking?.let { b -> BookingDetailScreen(
                         booking = b, workspace = workspace,
                         onPay = { page = Page.UPI_PAYMENT }, onCancel = { page = Page.CANCELLATION_REQUEST }, onReschedule = { page = Page.RESCHEDULE_REQUEST },
@@ -1153,11 +1154,41 @@ private fun AuraDemoApp() {
     }
 }
 @Composable private fun BookingHistoryScreen(bookings: List<PreviewBooking>, filter: String, onFilter: (String) -> Unit, open: (PreviewBooking) -> Unit) {
+    val filters = listOf("All", "Upcoming", "Completed", "Cancelled")
+    val counts = filters.associateWith { option ->
+        bookings.count { booking ->
+            when (option) {
+                "Upcoming" -> booking.status !in listOf("Completed – Balance Settled", "Cancelled", "Rejected") && !booking.status.startsWith("Completed")
+                "Completed" -> booking.status.startsWith("Completed")
+                "Cancelled" -> booking.status.contains("Cancel", ignoreCase = true) || booking.status == "Rejected"
+                else -> true
+            }
+        }
+    }
+    val visible = bookings.filter { booking ->
+        when (filter) {
+            "Upcoming" -> booking.status !in listOf("Completed – Balance Settled", "Cancelled", "Rejected") && !booking.status.startsWith("Completed")
+            "Completed" -> booking.status.startsWith("Completed")
+            "Cancelled" -> booking.status.contains("Cancel", ignoreCase = true) || booking.status == "Rejected"
+            else -> true
+        }
+    }.sortedByDescending { it.date }
     Column(Modifier.fillMaxSize().padding(14.dp)) {
         ScreenTitle("My Bookings", "Track requests, confirmations and completed appointments.")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("All", "Upcoming", "Completed", "Cancelled").forEach { FilterChip(selected = filter == it, onClick = { onFilter(it) }, label = { Text(it, fontSize = 10.sp) }) } }
-        val visible = bookings.filter { when (filter) { "Upcoming" -> it.status !in listOf("Completed – Balance Settled", "Cancelled", "Rejected"); "Completed" -> it.status.startsWith("Completed"); "Cancelled" -> it.status.contains("Cancel") || it.status == "Rejected"; else -> true } }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { visible.forEach { BookingCard(it) { open(it) } }; if (visible.isEmpty()) EmptyScreen("No bookings in this category") }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            filters.forEach { option ->
+                FilterChip(
+                    selected = filter == option,
+                    onClick = { if (filter != option) onFilter(option) },
+                    enabled = true,
+                    label = { Text("${option} (${counts[option] ?: 0})", fontSize = 10.sp) }
+                )
+            }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            visible.forEach { booking -> BookingCard(booking) { open(booking) } }
+            if (visible.isEmpty()) EmptyScreen(if (filter == "All") "No bookings yet." else "No $filter bookings found.")
+        }
     }
 }
 @Composable private fun BookingCard(b: PreviewBooking, open: () -> Unit) {
