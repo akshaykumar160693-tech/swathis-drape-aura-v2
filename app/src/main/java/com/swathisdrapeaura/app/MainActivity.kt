@@ -409,12 +409,67 @@ private fun AuraDemoApp() {
                                             Icon(Icons.Default.Menu, "Open navigation menu", tint = Color.White)
                                         }
                                         val menuItems = when (workspace) {
-                                    Workspace.CUSTOMER -> listOf("Home" to Page.HOME, "Services" to Page.SERVICES, "Bookings" to Page.BOOKINGS, "Wishlist" to Page.WISHLIST, "Offers" to Page.OFFERS, "Style discovery" to Page.STYLE_DISCOVERY, "Work gallery" to Page.GALLERY, "Help & FAQs" to Page.FAQ, "Profile" to Page.PROFILE)
-                                    Workspace.ADMIN -> listOf("Dashboard" to Page.ADMIN_DASHBOARD, "Bookings" to Page.ADMIN_BOOKINGS, "Calendar" to Page.CALENDAR, "Customers" to Page.CUSTOMERS, "Services & Pricing" to Page.SERVICE_ADMIN, "Payment Verification" to Page.PAYMENTS, "Payment Ledger" to Page.PAYMENT_LEDGER, "Expenses" to Page.EXPENSES, "Offers & Campaigns" to Page.OFFERS_ADMIN, "Homepage Content" to Page.CONTENT_ADMIN, "Staff Management" to Page.STAFF_ADMIN, "Business Intelligence" to Page.BI, "Reports & Exports" to Page.REPORTS, "Settings" to Page.SETTINGS, "Audit History" to Page.AUDIT)
-                                    Workspace.STAFF -> listOf("Today" to Page.STAFF_DASHBOARD, "My tasks" to Page.STAFF_TASKS, "Schedule" to Page.STAFF_SCHEDULE, "Profile" to Page.PROFILE)
-                                }
-                                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                                            menuItems.forEach { (label, target) -> DropdownMenuItem(text = { Text(label) }, onClick = { menuExpanded = false; page = target }) }
+                                            Workspace.CUSTOMER -> listOf(
+                                                "Offers" to Page.OFFERS,
+                                                "Style Discovery" to Page.STYLE_DISCOVERY,
+                                                "Work Gallery" to Page.GALLERY,
+                                                "Help & FAQs" to Page.FAQ
+                                            )
+                                            Workspace.ADMIN -> listOf(
+                                                "Dashboard" to Page.ADMIN_DASHBOARD, "Bookings" to Page.ADMIN_BOOKINGS,
+                                                "Calendar" to Page.CALENDAR, "Customers" to Page.CUSTOMERS,
+                                                "Services & Pricing" to Page.SERVICE_ADMIN, "Payment Verification" to Page.PAYMENTS,
+                                                "Payment Ledger" to Page.PAYMENT_LEDGER, "Expenses" to Page.EXPENSES,
+                                                "Offers & Campaigns" to Page.OFFERS_ADMIN, "Homepage Content" to Page.CONTENT_ADMIN,
+                                                "Staff Management" to Page.STAFF_ADMIN, "Business Intelligence" to Page.BI,
+                                                "Reports & Exports" to Page.REPORTS, "Settings" to Page.SETTINGS, "Audit History" to Page.AUDIT
+                                            )
+                                            Workspace.STAFF -> listOf(
+                                                "Today" to Page.STAFF_DASHBOARD, "My Tasks" to Page.STAFF_TASKS,
+                                                "Schedule" to Page.STAFF_SCHEDULE, "Profile" to Page.PROFILE
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = menuExpanded,
+                                            onDismissRequest = { menuExpanded = false },
+                                            modifier = Modifier.width(280.dp).heightIn(max = 560.dp),
+                                            shape = RoundedCornerShape(20.dp),
+                                            containerColor = Ivory,
+                                            tonalElevation = 2.dp,
+                                            shadowElevation = 10.dp
+                                        ) {
+                                            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                                Text(
+                                                    when (workspace) {
+                                                        Workspace.CUSTOMER -> "EXPLORE"
+                                                        Workspace.ADMIN -> "OWNER / ADMIN"
+                                                        Workspace.STAFF -> "STAFF MENU"
+                                                    },
+                                                    color = Burgundy, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                                    letterSpacing = 1.1.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                                )
+                                                menuItems.forEach { (label, target) ->
+                                                    DrawerMenuItem(
+                                                        title = label,
+                                                        selected = page == target,
+                                                        onClick = {
+                                                            menuExpanded = false
+                                                            if (page != target) page = target
+                                                        },
+                                                        icon = when (target) {
+                                                            Page.OFFERS, Page.OFFERS_ADMIN -> Icons.Default.Favorite
+                                                            Page.STYLE_DISCOVERY, Page.SERVICES, Page.SERVICE_ADMIN -> Icons.Default.Style
+                                                            Page.GALLERY, Page.CONTENT_ADMIN -> Icons.Default.Dashboard
+                                                            Page.FAQ, Page.SETTINGS, Page.AUDIT -> Icons.Default.Info
+                                                            Page.PROFILE -> Icons.Default.Person
+                                                            Page.CALENDAR, Page.STAFF_SCHEDULE -> Icons.Default.DateRange
+                                                            Page.BOOKINGS, Page.ADMIN_BOOKINGS, Page.PAYMENTS, Page.PAYMENT_LEDGER -> Icons.Default.CalendarMonth
+                                                            Page.BI, Page.REPORTS -> Icons.Default.Insights
+                                                            else -> Icons.Default.Dashboard
+                                                        }
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -583,6 +638,46 @@ private fun AuraDemoApp() {
             Text(title, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Plum, fontSize = 17.sp)
             if (subtitle != null) Text(subtitle, fontSize = 11.sp, color = Ink.copy(.58f))
             content()
+        }
+    }
+}
+@Composable private fun DrawerMenuItem(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) .975f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "drawerItemPress"
+    )
+    val surfaceColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) SoftRose else Ivory,
+        animationSpec = tween(durationMillis = 180),
+        label = "drawerItemSelection"
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(13.dp))
+            .background(surfaceColor)
+            .clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = Burgundy, modifier = Modifier.size(20.dp))
+        Text(
+            title, modifier = Modifier.weight(1f), color = Plum,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp
+        )
+        if (selected) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFD5B17D)))
+        } else {
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Burgundy.copy(alpha = .65f), modifier = Modifier.size(17.dp))
         }
     }
 }
