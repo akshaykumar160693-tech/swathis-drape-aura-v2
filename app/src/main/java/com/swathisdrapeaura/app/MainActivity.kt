@@ -163,7 +163,7 @@ private fun AuraDemoApp() {
         }
     }
     var workspace by remember { mutableStateOf(Workspace.CUSTOMER) }
-    var page by remember { mutableStateOf(Page.HOME) }
+    var page by remember { mutableStateOf(Page.SPLASH) }
     var previousPage by remember { mutableStateOf(Page.HOME) }
     var selectedService by remember { mutableStateOf(starterServices.first()) }
     var selectedBookingId by remember { mutableStateOf("SDA-2026-0845") }
@@ -526,8 +526,22 @@ private fun AuraDemoApp() {
                 SnackbarHost(hostState = remember { SnackbarHostState() })
             }
         ) { padding ->
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    (slideInHorizontally(
+                        animationSpec = tween(360),
+                        initialOffsetX = { fullWidth -> fullWidth / 7 }
+                    ) + fadeIn(animationSpec = tween(260))) togetherWith
+                        (slideOutHorizontally(
+                            animationSpec = tween(280),
+                            targetOffsetX = { fullWidth -> -fullWidth / 10 }
+                        ) + fadeOut(animationSpec = tween(220)))
+                },
+                label = "auraPageTransitions"
+            ) { targetPage ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                when (page) {
+                when (targetPage) {
                     Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
                     Page.ONBOARDING -> OnboardingScreen({ page = Page.LOGIN }, { page = Page.HOME })
                     Page.LOGIN -> LoginScreen(
@@ -630,6 +644,7 @@ private fun AuraDemoApp() {
                         Icon(Icons.Default.Info, null, tint = Champagne, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(8.dp)); Text(toast, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis); IconButton(onClick = { toast = "" }) { Icon(Icons.Default.Close, null, tint = Color.White) }
                     }
                 }
+            }
             }
         }
     }
@@ -753,13 +768,35 @@ private fun AuraDemoApp() {
 }
 
 @Composable private fun SplashScreen(start: () -> Unit, guest: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Plum).padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Image(painterResource(R.drawable.swathi_drape_aura_logo), contentDescription = "Swathi’s Drape Aura", modifier = Modifier.size(168.dp))
-            Text("Saree Draping · Pre-pleating · Styling", color = Color.White.copy(.8f), fontSize = 11.sp)
-            Spacer(Modifier.height(22.dp))
-            PrimaryAction("Get started", start, Modifier.fillMaxWidth(.8f))
-            TextButton(onClick = guest) { Text("Continue as guest", color = Color.White) }
+    var reveal by remember { mutableStateOf(false) }
+    val logoAlpha by animateFloatAsState(
+        targetValue = if (reveal) 1f else 0f,
+        animationSpec = tween(durationMillis = 650),
+        label = "splashLogoFade"
+    )
+    val logoScale by animateFloatAsState(
+        targetValue = if (reveal) 1f else .88f,
+        animationSpec = tween(durationMillis = 750),
+        label = "splashLogoScale"
+    )
+    LaunchedEffect(Unit) {
+        reveal = true
+        delay(1550)
+        guest()
+    }
+    Box(Modifier.fillMaxSize().background(Plum), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
+            Image(
+                painterResource(R.drawable.swathi_drape_aura_logo),
+                contentDescription = "Swathi’s Drape Aura",
+                modifier = Modifier.size(174.dp).graphicsLayer {
+                    alpha = logoAlpha
+                    scaleX = logoScale
+                    scaleY = logoScale
+                }
+            )
+            Text("THE ART OF A BEAUTIFUL DRAPE", color = Champagne.copy(alpha = logoAlpha), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            Text("Saree Draping · Pre-pleating · Styling", color = Color.White.copy(alpha = .78f * logoAlpha), fontSize = 11.sp)
         }
     }
 }
