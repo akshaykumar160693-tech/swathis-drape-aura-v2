@@ -550,7 +550,7 @@ private fun AuraDemoApp() {
                         onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD },
                         onStaff = { workspace = Workspace.STAFF; page = Page.STAFF_DASHBOARD }
                     )
-                    Page.HOME -> HomeScreen(bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { bannerIndex = (bannerIndex + 1) % 5 }, { bannerIndex = (bannerIndex + 4) % 5 }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { bannerIndex = (bannerIndex + 1) % 5 }, { bannerIndex = (bannerIndex + 4) % 5 }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
                     Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
                     Page.STYLE_DISCOVERY -> StyleDiscoveryScreen({ selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
@@ -827,13 +827,13 @@ private fun AuraDemoApp() {
     }
 }
 
-@Composable private fun HomeScreen(index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: () -> Unit, previous: () -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
+@Composable private fun HomeScreen(customerName: String, index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: () -> Unit, previous: () -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
     var slideDirection by remember { mutableStateOf(1) }
     val moveNext = { slideDirection = 1; next() }
     val movePrevious = { slideDirection = -1; previous() }
     LaunchedEffect(index) { delay(2000); moveNext() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Hi, Guest!", color = Plum, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = Ink.copy(.6f), fontSize = 12.sp) }; DemoTag("CUSTOMER") }
+        Column { Text("Hi, ${customerName.trim().takeIf { it.isNotBlank() && !it.equals("Guest Customer", ignoreCase = true) } ?: "Guest"}!", color = Plum, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = Ink.copy(.6f), fontSize = 12.sp) }
         Card(
             modifier = Modifier.pointerInput(index) {
                 var dragDistance = 0f
