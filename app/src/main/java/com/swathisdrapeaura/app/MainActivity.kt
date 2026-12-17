@@ -1139,10 +1139,54 @@ private fun AuraDemoApp() {
                 if (service != services.lastOrNull()) Divider(color = Ivory, thickness = 1.dp)
             }
         }
+        val groupedCart = cart.groupBy { it.service.id }
         AuraCard("Selected items (${cart.size})") {
             if (cart.isEmpty()) EmptyScreen("No sarees added yet")
-            cart.forEach { line -> Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(line.saree, color = Plum, fontWeight = FontWeight.Bold); Text(line.service.name, color = Ink.copy(.6f), fontSize = 11.sp) }; Text(money(line.service.price), color = Plum, fontWeight = FontWeight.Bold); IconButton(onClick = { remove(line.id) }) { Icon(Icons.Default.Delete, null, tint = Burgundy) } } }
-            Divider(); Row { Text("Subtotal", Modifier.weight(1f), color = Ink); Text(money(cart.sumOf { it.service.price }), color = Plum, fontWeight = FontWeight.Bold) }
+            groupedCart.values.forEach { matchingLines ->
+                val firstLine = matchingLines.first()
+                val quantity = matchingLines.size
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${firstLine.service.name} (×$quantity)",
+                            color = Plum,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            if (quantity == 1) firstLine.saree else "$quantity sarees",
+                            color = Ink.copy(.6f),
+                            fontSize = 11.sp
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            money(firstLine.service.price * quantity),
+                            color = Plum,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            TextButton(
+                                onClick = { remove(matchingLines.last().id) },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) { Text("−", color = Burgundy, fontSize = 18.sp) }
+                            Text("$quantity", color = Plum, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            TextButton(
+                                onClick = { add(firstLine.service) },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) { Text("+", color = Burgundy, fontSize = 18.sp) }
+                        }
+                    }
+                }
+                if (matchingLines != groupedCart.values.last()) Divider(color = Ivory, thickness = 1.dp)
+            }
+            Divider()
+            Row {
+                Text("Subtotal", Modifier.weight(1f), color = Ink)
+                Text(money(cart.sumOf { it.service.price }), color = Plum, fontWeight = FontWeight.Bold)
+            }
         }
         SecondaryAction("Browse all services", browse)
         PrimaryAction("Proceed to schedule", schedule, enabled = cart.isNotEmpty())
