@@ -310,6 +310,7 @@ fun MediaManagementScreen() {
                             }
                         }
                     },
+                    allowReorder = selectedCollection == MediaCollection.BANNERS,
                     canMoveUp = index > 0,
                     canMoveDown = index < assets.lastIndex
                 )
@@ -377,6 +378,7 @@ private fun MediaAssetRow(
     asset: MediaAsset,
     onTogglePublished: () -> Unit,
     onMove: (Int) -> Unit,
+    allowReorder: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean
 ) {
@@ -401,11 +403,13 @@ private fun MediaAssetRow(
                 Text(if (asset.published) "Published · v${asset.version}" else "Hidden · v${asset.version}", color = AuraPalette.Champagne, fontSize = 9.sp)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
-                    Icon(Icons.Default.ArrowUpward, contentDescription = "Move up", tint = AuraPalette.Champagne)
-                }
-                IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
-                    Icon(Icons.Default.ArrowDownward, contentDescription = "Move down", tint = AuraPalette.Champagne)
+                if (allowReorder) {
+                    IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
+                        Icon(Icons.Default.ArrowUpward, contentDescription = "Move up", tint = AuraPalette.Champagne)
+                    }
+                    IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
+                        Icon(Icons.Default.ArrowDownward, contentDescription = "Move down", tint = AuraPalette.Champagne)
+                    }
                 }
                 TextButton(onClick = onTogglePublished) {
                     Text(if (asset.published) "Hide" else "Publish", color = AuraPalette.AccentRose, fontSize = 9.sp)
