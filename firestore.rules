@@ -25,7 +25,38 @@ service cloud.firestore {
           && request.resource.data.title.size() > 0
           && request.resource.data.title.size() <= 100
           && request.resource.data.storagePath is string
-          && request.resource.data.storagePath.startsWith('public/' + collectionId + '/' + assetId + '/')
+          && request.resource.data.storagePath.matches('^public/' + collectionId + '/' + assetId + '/.*
+          && request.resource.data.downloadUrl is string
+          && request.resource.data.downloadUrl.startsWith('https://firebasestorage.googleapis.com/')
+          && request.resource.data.sortOrder is int
+          && request.resource.data.sortOrder >= 0
+          && request.resource.data.published is bool
+          && request.resource.data.version is int
+          && request.resource.data.version > 0
+          && request.resource.data.contentType in ['image/jpeg', 'image/png', 'image/webp']
+          && request.resource.data.sizeBytes is int
+          && request.resource.data.sizeBytes > 0
+          && request.resource.data.sizeBytes <= 12582912;
+      }
+      allow get, list: if admin() || resource.data.published == true;
+      allow create, update: if admin() && validMediaDocument();
+      allow delete: if admin();
+    }
+    match /bookings/{id} {
+      allow create: if customer() && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.status == 'REQUESTED'
+        && request.resource.data.keys().hasAll(['customerUid','items','eventDate','slotId','location','totalPaise','status','policyVersion','createdAt']);
+      allow read: if admin() || (signedIn() && resource.data.customerUid == request.auth.uid)
+        || (staff() && resource.data.assignedStaffUid == request.auth.uid);
+      allow update, delete: if false; // All state transitions are callable Cloud Functions only.
+    }
+    match /payments/{id} { allow read: if admin() || (signedIn() && resource.data.customerUid == request.auth.uid); allow write: if false; }
+    match /expenses/{id} { allow read, write: if admin(); }
+    match /audit/{id} { allow read: if admin(); allow write: if false; }
+    match /staffSchedules/{id} { allow read: if admin() || (staff() && resource.data.staffUid == request.auth.uid); allow write: if admin(); }
+  }
+}
+)
           && request.resource.data.downloadUrl is string
           && request.resource.data.downloadUrl.startsWith('https://firebasestorage.googleapis.com/')
           && request.resource.data.sortOrder is int
