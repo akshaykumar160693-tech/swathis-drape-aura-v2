@@ -9,7 +9,8 @@ This feature adds Firebase-backed media delivery and an Owner Admin media manage
 3. Enable **Authentication → Email/Password** and provision the Owner Admin account using your trusted process. Do not add public admin registration.
 4. Ensure the Owner Admin account has a server-issued Firebase custom claim: `role: "admin"`. The app checks this claim after sign-in; the UI's demo Admin switch is not an authorization mechanism.
 5. Create/enable Cloud Firestore and the default Cloud Storage bucket in the existing Firebase project.
-6. Deploy both `firestore.rules` and `storage.rules` using the Firebase CLI.
+6. Confirm the project is on the **Blaze pay-as-you-go plan**. Firebase currently requires Blaze to provision or continue accessing Cloud Storage for Firebase; eligible no-cost usage quotas still apply, but usage beyond them can incur charges. Set budget alerts before publishing images.
+7. Deploy both `firestore.rules` and `storage.rules` using the Firebase CLI.
 
 ## GitHub Actions configuration
 
