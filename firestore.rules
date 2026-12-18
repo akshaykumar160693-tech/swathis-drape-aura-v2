@@ -25,9 +25,9 @@ service cloud.firestore {
           && request.resource.data.title.size() > 0
           && request.resource.data.title.size() <= 100
           && request.resource.data.storagePath is string
-          && request.resource.data.storagePath.matches('^public/' + collectionId + '/' + assetId + '/.*
+          && request.resource.data.storagePath.matches("^public/" + collectionId + "/" + assetId + "/v[0-9]+[.](jpg|png|webp)$")
           && request.resource.data.downloadUrl is string
-          && request.resource.data.downloadUrl.startsWith('https://firebasestorage.googleapis.com/')
+          && request.resource.data.downloadUrl.matches("^https://firebasestorage[.]googleapis[.]com/.*$")
           && request.resource.data.sortOrder is int
           && request.resource.data.sortOrder >= 0
           && request.resource.data.published is bool
