@@ -922,26 +922,58 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     }
 }
 @Composable private fun GalleryScreen(galleryTitles: List<String>, openServices: () -> Unit) {
-    val artwork = listOf(R.drawable.photo_hero, R.drawable.photo_bridal, R.drawable.photo_saree_detail, R.drawable.photo_promo)
+    val artwork = listOf(
+        R.drawable.bridal_draping,
+        R.drawable.madisar_draping,
+        R.drawable.bridesmaid_draping,
+        R.drawable.prepleated_saree,
+        R.drawable.lpressed_pleats,
+        R.drawable.fluffy_pleats
+    )
+    var selectedArtwork by remember { mutableIntStateOf(-1) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Work Gallery", "A showcase of draping, pleating and styling inspiration.")
-        galleryTitles.chunked(2).forEachIndexed { rowIndex, pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { pair.forEachIndexed { colIndex, label ->
-                val imageIndex = (rowIndex * 2 + colIndex) % artwork.size
-                Card(Modifier.weight(1f).height(142.dp), shape = RoundedCornerShape(16.dp)) {
+        galleryTitles.forEachIndexed { index, label ->
+            if (index < artwork.size) {
+                Card(
+                    Modifier.fillMaxWidth().height(190.dp).clickable { selectedArtwork = index },
+                    shape = RoundedCornerShape(16.dp)
+                ) {
                     Box(Modifier.fillMaxSize()) {
-                        Image(painterResource(artwork[imageIndex]), contentDescription = label, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        Image(
+                            painter = painterResource(artwork[index]),
+                            contentDescription = label,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Plum.copy(alpha = .86f)).padding(9.dp)) {
                             Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text("View style · sample image", color = Champagne, fontSize = 9.sp)
+                            Text("Tap to view full image", color = Champagne, fontSize = 9.sp)
                         }
                     }
                 }
-            } }
+            }
         }
         if (galleryTitles.isEmpty()) EmptyScreen("The work gallery is being updated.")
-        Text("Sample imagery is cropped from the approved design boards. Replace with original high-resolution portfolio photographs before publishing.", color = Burgundy, fontSize = 10.sp)
         PrimaryAction("Browse services", openServices)
+    }
+    if (selectedArtwork in artwork.indices) {
+        Dialog(onDismissRequest = { selectedArtwork = -1 }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Image(
+                    painter = painterResource(artwork[selectedArtwork]),
+                    contentDescription = galleryTitles.getOrElse(selectedArtwork) { "Gallery image" },
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+                IconButton(
+                    onClick = { selectedArtwork = -1 },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(46.dp).background(Plum.copy(alpha = .9f), CircleShape)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close full-screen image", tint = Color.White)
+                }
+            }
+        }
     }
 }
 @Composable private fun OffersScreen(offers: List<PreviewOffer>, choose: (PreviewOffer) -> Unit) {
