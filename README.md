@@ -68,7 +68,7 @@ This is a **debug APK**, not a signed production release.
 
 This deliverable is a local-data design/flow preview, **not a production-connected app**:
 
-- Firebase Auth, Firestore, Storage and Cloud Functions are not connected to the Compose screens. Firebase project configuration is not included. The `functions/` and Firestore-rules files are starter reference material from the earlier backend scaffold, not a complete or security-reviewed production backend; do not deploy them as-is.
+- Firebase media delivery and the Owner Admin media manager are now wired through Firebase Auth, Firestore and Storage when `app/google-services.json` is supplied and the media rules are deployed. The existing local images remain as fallbacks until each remote asset is uploaded and published. The media manager requires an authenticated account with a server-issued `role=admin` custom claim; the demo workspace switch does not grant upload permission. Booking, payments, most admin data and staff workflows remain local preview data. The broader `functions/` and booking rules are still starter scaffolding and need production security review before use. See `FIREBASE_MEDIA_SETUP.md`.
 - The login and role switch are simulation controls. UI role separation is for preview only; it is not server-enforced security.
 - Customer WhatsApp messages are represented in screen copy only. No WhatsApp provider is configured and no message is sent.
 - The UPI ID and QR on the advance screen are explicitly demo placeholders. Do not send money to them.
