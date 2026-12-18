@@ -60,6 +60,9 @@ import java.text.NumberFormat
 import java.util.Locale
 
 import com.swathisdrapeaura.app.ui.theme.AuraPalette
+import com.swathisdrapeaura.app.domain.model.MediaCollection
+import com.swathisdrapeaura.app.ui.media.FirebaseMediaImage
+import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
 
 private val PrimaryText = AuraPalette.TextPrimary
 private val AccentRose = AuraPalette.AccentRose
@@ -101,7 +104,7 @@ private enum class Page {
     CANCELLATION_REQUEST, CANCELLATION_REVIEW, REFUND_MANAGEMENT, RESCHEDULE_REQUEST, RESCHEDULE_REVIEW, FEEDBACK,
     ADMIN_DASHBOARD, ADMIN_BOOKINGS, ADMIN_BOOKING_DETAIL, CALENDAR, STAFF_ASSIGNMENT, PAYMENTS,
     PAYMENT_LEDGER, EXPENSES, CUSTOMERS, CUSTOMER_DETAIL, SERVICE_ADMIN, OFFERS_ADMIN, CONTENT_ADMIN,
-    STAFF_ADMIN, REPORTS, BI, SETTINGS, AUDIT, ADMIN_MORE,
+    STAFF_ADMIN, REPORTS, BI, SETTINGS, AUDIT, ADMIN_MORE, MEDIA_MANAGEMENT,
     STAFF_DASHBOARD, STAFF_TASKS, STAFF_TASK_DETAIL, STAFF_SCHEDULE
 }
 
@@ -244,7 +247,7 @@ private fun AuraDemoApp() {
             Page.CANCELLATION_REVIEW, Page.RESCHEDULE_REVIEW -> Page.ADMIN_BOOKING_DETAIL
             Page.REFUND_MANAGEMENT, Page.EXPENSES, Page.CUSTOMERS, Page.SERVICE_ADMIN, Page.OFFERS_ADMIN,
             Page.CONTENT_ADMIN, Page.STAFF_ADMIN, Page.REPORTS, Page.SETTINGS, Page.AUDIT,
-            Page.PAYMENT_LEDGER, Page.PAYMENTS -> Page.ADMIN_MORE
+            Page.PAYMENT_LEDGER, Page.PAYMENTS, Page.MEDIA_MANAGEMENT -> Page.ADMIN_MORE
             Page.ADMIN_BOOKING_DETAIL -> Page.ADMIN_BOOKINGS
             Page.STAFF_ASSIGNMENT -> Page.ADMIN_BOOKING_DETAIL
             Page.CUSTOMER_DETAIL -> Page.CUSTOMERS
@@ -607,6 +610,7 @@ private fun AuraDemoApp() {
                         } else notify("Enter an offer name and valid discount")
                     }, { i -> if (i in offers.indices) offers[i] = offers[i].copy(active = !offers[i].active) })
                     Page.CONTENT_ADMIN -> ContentAdminScreen(bannerIndex, { bannerIndex = it }, carouselTitles, promoHeadline, { promoHeadline = it }, promoCaption, { promoCaption = it }, galleryContent, testimonials, faqItems, { notify("Homepage content saved for this demo session") })
+                     Page.MEDIA_MANAGEMENT -> MediaManagementScreen()
                     Page.STAFF_ADMIN -> StaffAdminScreen(staff, newStaffName, { newStaffName = it }, { if (newStaffName.isNotBlank()) { staff.add(PreviewStaff(newStaffName, "Draper")); newStaffName = ""; notify("Staff member added") } }, { i -> if (i in staff.indices) staff[i] = staff[i].copy(active = !staff[i].active) }, { i -> if (i in staff.indices) staff[i] = staff[i].copy(leave = if (staff[i].leave == "Available") "On Leave" else "Available") }, { page = Page.ADMIN_BOOKINGS })
                     Page.REPORTS -> ReportsScreen(bookings, revenue, collected, outstanding, expenseTotal, profit, { exportBookingCsv() })
                     Page.BI -> BusinessIntelligenceScreen(activeBiTab, { activeBiTab = it }, activeDateRange, { activeDateRange = it }, bookings, revenue, collected, outstanding, expenseTotal, profit)
@@ -726,15 +730,31 @@ private fun AuraDemoApp() {
     val color = when { status.contains("Completed") || status.contains("Verified") || status == "Assigned" -> Success; status.contains("Reject") || status.contains("Cancel") -> AccentRose; status.contains("Awaiting") || status.contains("Submitted") || status.contains("Request") -> Warning; else -> PrimaryText }
     Surface(color = color.copy(.10f), shape = RoundedCornerShape(30.dp)) { Text(status, color = color, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) }
 }
-private fun serviceArtwork(service: BoutiqueService): Int {
+private fun serviceArtworkId(service: BoutiqueService): String {
     val name = service.name.lowercase().replace("–", "-")
     return when {
-        "bridal" in name -> R.drawable.bridal_draping
-        "madisar" in name -> R.drawable.madisar_draping
-        "bridesmaid" in name -> R.drawable.bridesmaid_draping
-        "prepleated" in name || "pre-pleated" in name -> R.drawable.prepleated_saree
-        "pressed pleats" in name -> R.drawable.lpressed_pleats
-        "fluffy pleats" in name -> R.drawable.fluffy_pleats
+        "bridal" in name -> "bridal_draping"
+        "madisar" in name -> "madisar_draping"
+        "bridesmaid" in name -> "bridesmaid_draping"
+        "prepleated" in name || "pre-pleated" in name -> "prepleated_saree"
+        "pressed pleats" in name -> "lpressed_pleats"
+        "fluffy pleats" in name -> "fluffy_pleats"
+        else -> "photo_saree_detail"
+    }
+}
+private fun galleryAssetId(index: Int): String = listOf(
+    "bridal_draping", "madisar_draping", "bridesmaid_draping",
+    "prepleated_saree", "lpressed_pleats", "fluffy_pleats"
+).getOrElse(index) { "bridal_draping" }
+
+private fun serviceArtwork(service: BoutiqueService): Int {
+    return when (serviceArtworkId(service)) {
+        "bridal_draping" -> R.drawable.bridal_draping
+        "madisar_draping" -> R.drawable.madisar_draping
+        "bridesmaid_draping" -> R.drawable.bridesmaid_draping
+        "prepleated_saree" -> R.drawable.prepleated_saree
+        "lpressed_pleats" -> R.drawable.lpressed_pleats
+        "fluffy_pleats" -> R.drawable.fluffy_pleats
         else -> R.drawable.photo_saree_detail
     }
 }
@@ -743,9 +763,14 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val artwork = serviceArtwork(service)
-            Image(painter = painterResource(artwork), contentDescription = service.name,
+            FirebaseMediaImage(
+                collection = MediaCollection.SERVICES,
+                assetId = serviceArtworkId(service),
+                fallbackRes = artwork,
+                contentDescription = service.name,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.size(76.dp).clip(RoundedCornerShape(13.dp)))
+                modifier = Modifier.size(76.dp).clip(RoundedCornerShape(13.dp))
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(service.name, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -865,8 +890,10 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     .height(184.dp)
                     .clip(RoundedCornerShape(22.dp))
             ) {
-                Image(
-                    painter = painterResource(when (slideIndex) {
+                FirebaseMediaImage(
+                    collection = MediaCollection.BANNERS,
+                    assetId = "banner_${slideIndex + 1}",
+                    fallbackRes = when (slideIndex) {
                         0 -> R.drawable.banner_1
                         1 -> R.drawable.banner_2
                         2 -> R.drawable.banner_3
@@ -875,12 +902,11 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                         5 -> R.drawable.banner_6
                         6 -> R.drawable.banner_7
                         else -> R.drawable.banner_8
-                    }),
+                    },
                     contentDescription = "Swathi's Drape Aura banner ${slideIndex + 1}",
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
-                        // Banners 5–7 contain a very thin light matte at their image edges.
-                        // Overscan inside the fixed clipped viewport to hide it without editing the originals.
+                        // Preserve the edge trim while remote assets are migrated.
                         val edgeTrim = if (slideIndex in 4..6) 1.025f else 1f
                         scaleX = edgeTrim
                         scaleY = edgeTrim
@@ -897,13 +923,19 @@ private fun serviceArtwork(service: BoutiqueService): Int {
             listOf(Triple("Draping", R.drawable.drape, services), Triple("Pre-pleating", R.drawable.press_pleat, services), Triple("Bridal looks", R.drawable.bridal_look, styles), Triple("Our work", R.drawable.our_work, gallery)).forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(64.dp).clip(CircleShape)) {
-                        Image(
-                            painter = painterResource(item.second),
+                        FirebaseMediaImage(
+                            collection = MediaCollection.SERVICES,
+                            assetId = when (item.first) {
+                                "Draping" -> "draping"
+                                "Pre-pleating" -> "prepleating"
+                                "Bridal looks" -> "bridal_looks"
+                                else -> "our_work"
+                            },
+                            fallbackRes = item.second,
                             contentDescription = item.first,
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().graphicsLayer {
-                                // The Draping artwork contains a white rim in the source image.
-                                // Zoom only that artwork to crop the rim; keep all four viewports identical.
+                                // Preserve the existing circular image crop and stable sizing.
                                 val imageScale = if (item.first == "Draping") 1.52f else 1.22f
                                 scaleX = imageScale
                                 scaleY = imageScale
@@ -962,7 +994,14 @@ private fun serviceArtwork(service: BoutiqueService): Int {
 @Composable private fun ServiceDetailScreen(service: BoutiqueService, saved: Boolean, toggleSave: () -> Unit, add: () -> Unit, gallery: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Box(Modifier.fillMaxWidth().height(235.dp).clip(RoundedCornerShape(22.dp))) {
-            Image(painterResource(serviceArtwork(service)), contentDescription = service.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            FirebaseMediaImage(
+                collection = MediaCollection.SERVICES,
+                assetId = serviceArtworkId(service),
+                fallbackRes = serviceArtwork(service),
+                contentDescription = service.name,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
             Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), color = SurfaceOverlay.copy(alpha = .92f), shape = RoundedCornerShape(10.dp)) { Text("SWATHI’S WORK · DEMO IMAGE", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
         }
         Text(service.category.uppercase(), color = AccentRose, letterSpacing = 1.4.sp, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -1003,8 +1042,10 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        Image(
-                            painter = painterResource(artwork[index]),
+                        FirebaseMediaImage(
+                            collection = MediaCollection.GALLERY,
+                            assetId = galleryAssetId(index),
+                            fallbackRes = artwork[index],
                             contentDescription = label,
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -1023,8 +1064,10 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     if (selectedArtwork in artwork.indices) {
         Dialog(onDismissRequest = { selectedArtwork = -1 }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                Image(
-                    painter = painterResource(artwork[selectedArtwork]),
+                FirebaseMediaImage(
+                    collection = MediaCollection.GALLERY,
+                    assetId = galleryAssetId(selectedArtwork),
+                    fallbackRes = artwork[selectedArtwork],
                     contentDescription = galleryTitles.getOrElse(selectedArtwork) { "Gallery image" },
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
@@ -1803,7 +1846,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 @Composable private fun AdminMoreScreen(navigate: (Page) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ScreenTitle("More", "Owner administration and business operations.")
-        listOf("Customers / CRM" to Page.CUSTOMERS, "Services & Pricing" to Page.SERVICE_ADMIN, "Offers & Campaigns" to Page.OFFERS_ADMIN, "Homepage Content & Gallery" to Page.CONTENT_ADMIN, "Staff Management" to Page.STAFF_ADMIN, "Payment Verification" to Page.PAYMENTS, "Payment Ledger" to Page.PAYMENT_LEDGER, "Refund Management" to Page.REFUND_MANAGEMENT, "Expenses" to Page.EXPENSES, "Reports & Exports" to Page.REPORTS, "Business Intelligence" to Page.BI, "Audit History" to Page.AUDIT, "Settings" to Page.SETTINGS).forEach { (t, p) -> MenuRow(t, onClick = { navigate(p) }) }
+        listOf("Customers / CRM" to Page.CUSTOMERS, "Services & Pricing" to Page.SERVICE_ADMIN, "Offers & Campaigns" to Page.OFFERS_ADMIN, "Homepage Content & Gallery" to Page.CONTENT_ADMIN, "Image & Media Management" to Page.MEDIA_MANAGEMENT, "Staff Management" to Page.STAFF_ADMIN, "Payment Verification" to Page.PAYMENTS, "Payment Ledger" to Page.PAYMENT_LEDGER, "Refund Management" to Page.REFUND_MANAGEMENT, "Expenses" to Page.EXPENSES, "Reports & Exports" to Page.REPORTS, "Business Intelligence" to Page.BI, "Audit History" to Page.AUDIT, "Settings" to Page.SETTINGS).forEach { (t, p) -> MenuRow(t, onClick = { navigate(p) }) }
     }
 }
 
