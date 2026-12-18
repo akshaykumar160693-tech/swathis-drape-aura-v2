@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import coil.compose.AsyncImage
 import com.swathisdrapeaura.app.data.remote.FirebaseMediaRepositoryProvider
 import com.swathisdrapeaura.app.domain.model.MediaCollection
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 
 /**
@@ -31,7 +32,7 @@ fun FirebaseMediaImage(
     val context = LocalContext.current
     val repository = remember(context) { FirebaseMediaRepositoryProvider.get(context) }
     val assetFlow = remember(repository, collection, assetId) {
-        repository?.observePublishedAsset(collection, assetId) ?: flowOf(null)
+        repository?.observePublishedAsset(collection, assetId)?.catch { emit(null) } ?: flowOf(null)
     }
     val asset by assetFlow.collectAsState(initial = null)
     val fallback = painterResource(fallbackRes)
