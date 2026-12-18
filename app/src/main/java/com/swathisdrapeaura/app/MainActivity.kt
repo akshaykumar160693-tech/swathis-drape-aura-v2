@@ -420,8 +420,8 @@ private fun AuraDemoApp() {
                                             onDismissRequest = { menuExpanded = false },
                                             modifier = Modifier.width(280.dp).heightIn(max = 560.dp),
                                             shape = RoundedCornerShape(20.dp),
-                                            containerColor = Canvas,
-                                            tonalElevation = 2.dp,
+                                            containerColor = SurfaceRaised,
+                                            tonalElevation = 4.dp,
                                             shadowElevation = 10.dp
                                         ) {
                                             Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -1968,7 +1968,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 
 @Composable private fun BookingFunnel() {
     val funnel = listOf(Triple("Requests", 214, "100%"), Triple("Approved", 198, "92.5%"), Triple("Confirmed", 186, "86.9%"), Triple("Completed", 172, "80.4%"))
-    val colors = listOf(PrimaryText, AccentRose, Color(0xFFB85C8B), Color(0xFFD68DAE))
+    val colors = listOf(Color(0xFF3B2638), Color(0xFF593047), Color(0xFF744057), Color(0xFF92546D))
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         funnel.forEachIndexed { i, row ->
             Box(Modifier.fillMaxWidth((1f - i * .13f).coerceAtLeast(.5f)).height(30.dp).clip(RoundedCornerShape(5.dp)).background(colors[i]), contentAlignment = Alignment.Center) {
