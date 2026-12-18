@@ -691,15 +691,23 @@ private fun AuraDemoApp() {
     val color = when { status.contains("Completed") || status.contains("Verified") || status == "Assigned" -> Success; status.contains("Reject") || status.contains("Cancel") -> Burgundy; status.contains("Awaiting") || status.contains("Submitted") || status.contains("Request") -> Warning; else -> Plum }
     Surface(color = color.copy(.10f), shape = RoundedCornerShape(30.dp)) { Text(status, color = color, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) }
 }
+private fun serviceArtwork(service: BoutiqueService): Int {
+    val name = service.name.lowercase().replace("–", "-")
+    return when {
+        "bridal" in name -> R.drawable.bridal_draping
+        "madisar" in name -> R.drawable.madisar_draping
+        "bridesmaid" in name -> R.drawable.bridesmaid_draping
+        "prepleated" in name || "pre-pleated" in name -> R.drawable.prepleated_saree
+        "pressed pleats" in name -> R.drawable.lpressed_pleats
+        "fluffy pleats" in name -> R.drawable.fluffy_pleats
+        else -> R.drawable.photo_saree_detail
+    }
+}
+
 @Composable private fun ServiceTile(service: BoutiqueService, onOpen: () -> Unit, onSave: () -> Unit, saved: Boolean) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val artwork = when (service.id) {
-                1, 3 -> R.drawable.photo_hero
-                2, 6 -> R.drawable.photo_bridal
-                4, 5 -> R.drawable.photo_saree_detail
-                else -> R.drawable.photo_promo
-            }
+            val artwork = serviceArtwork(service)
             Image(painter = painterResource(artwork), contentDescription = service.name,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.size(76.dp).clip(RoundedCornerShape(13.dp)))
@@ -884,7 +892,7 @@ private fun AuraDemoApp() {
 @Composable private fun ServiceDetailScreen(service: BoutiqueService, saved: Boolean, toggleSave: () -> Unit, add: () -> Unit, gallery: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Box(Modifier.fillMaxWidth().height(235.dp).clip(RoundedCornerShape(22.dp))) {
-            Image(painterResource(when (service.id) { 1, 3 -> R.drawable.photo_hero; 2, 6 -> R.drawable.photo_bridal; else -> R.drawable.photo_saree_detail }), contentDescription = service.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(painterResource(serviceArtwork(service)), contentDescription = service.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), color = Plum.copy(alpha = .88f), shape = RoundedCornerShape(10.dp)) { Text("SWATHI’S WORK · DEMO IMAGE", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
         }
         Text(service.category.uppercase(), color = Burgundy, letterSpacing = 1.4.sp, fontSize = 10.sp, fontWeight = FontWeight.Bold)
