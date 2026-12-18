@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -138,7 +140,7 @@ fun MediaManagementScreen() {
                 detail = "Use the Firebase Authentication account whose server-issued custom claim is role = admin. The demo workspace switch alone cannot upload or publish media."
             )
             MediaField(email, { email = it }, "Admin email")
-            MediaField(password, { password = it }, "Password")
+            MediaField(password, { password = it }, "Password", password = true)
             Button(
                 onClick = {
                     scope.launch {
@@ -188,11 +190,25 @@ fun MediaManagementScreen() {
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 MediaCollection.entries.forEach { collection ->
                     FilterChip(
                         selected = selectedCollection == collection,
-                        onClick = { selectedCollection = collection },
+                        onClick = {
+                            selectedCollection = collection
+                            val firstId = when (collection) {
+                                MediaCollection.BANNERS -> "banner_1"
+                                MediaCollection.SERVICES -> "bridal_draping"
+                                MediaCollection.GALLERY -> "bridal_draping"
+                                MediaCollection.OFFERS -> "offer_campaign"
+                            }
+                            assetId = firstId
+                            title = collection.displayName
+                            sortOrder = "1"
+                        },
                         label = { Text(collection.displayName, fontSize = 10.sp) }
                     )
                 }
@@ -331,13 +347,14 @@ private fun MediaNotice(
 }
 
 @Composable
-private fun MediaField(value: String, onValue: (String) -> Unit, label: String, numeric: Boolean = false) {
+private fun MediaField(value: String, onValue: (String) -> Unit, label: String, numeric: Boolean = false, password: Boolean = false) {
     OutlinedTextField(
         value = value,
         onValueChange = onValue,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
         singleLine = true,
+        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = AuraPalette.Champagne,
             focusedLabelColor = AuraPalette.Champagne,
