@@ -11,6 +11,7 @@ interface MediaRepository {
     fun observePublishedAsset(collection: MediaCollection, assetId: String): Flow<MediaAsset?>
     suspend fun signInAdmin(email: String, password: String): String
     suspend fun isCurrentUserAdmin(): Boolean
+    fun currentUserEmail(): String?
     suspend fun listAssetsForAdmin(collection: MediaCollection): List<MediaAsset>
     suspend fun uploadAndPublish(
         context: Context,
@@ -21,5 +22,6 @@ interface MediaRepository {
         sortOrder: Int
     ): MediaAsset
     suspend fun setPublished(collection: MediaCollection, assetId: String, published: Boolean)
+    suspend fun setDisplayOrder(collection: MediaCollection, orderedAssetIds: List<String>)
     suspend fun signOut()
 }
