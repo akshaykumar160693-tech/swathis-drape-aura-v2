@@ -215,7 +215,10 @@ class FirebaseMediaRepository private constructor(
         context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val column = cursor.getColumnIndex(OpenableColumns.SIZE)
-                if (column >= 0 && !cursor.isNull(column)) return cursor.getLong(column)
+                if (column >= 0 && !cursor.isNull(column)) {
+                    val reportedSize = cursor.getLong(column)
+                    if (reportedSize > 0L) return reportedSize
+                }
             }
         }
         val descriptorSize = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
