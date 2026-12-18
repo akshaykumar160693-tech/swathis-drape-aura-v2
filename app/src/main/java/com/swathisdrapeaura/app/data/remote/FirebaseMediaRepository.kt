@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.storage.FirebaseStorage
@@ -43,15 +44,17 @@ class FirebaseMediaRepository private constructor(
         collection: MediaCollection,
         assetId: String
     ): Flow<MediaAsset?> = callbackFlow {
-        val registration = mediaItems(collection).document(assetId)
+        // Query by ID and published=true so a missing or draft asset resolves to local fallback
+        // without granting public access to unpublished document reads.
+        val registration = mediaItems(collection)
+            .whereEqualTo(FieldPath.documentId(), assetId)
+            .whereEqualTo("published", true)
+            .limit(1)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     close(error)
                 } else {
-                    val asset = snapshot?.takeIf { it.exists }
-                        ?.toMediaAsset(collection)
-                        ?.takeIf { it.published }
-                    trySend(asset)
+                    trySend(snapshot?.documents?.firstOrNull()?.toMediaAsset(collection))
                 }
             }
         awaitClose { registration.remove() }
@@ -73,6 +76,8 @@ class FirebaseMediaRepository private constructor(
         val user = auth.currentUser ?: return false
         return runCatching { hasAdminClaim(user.getIdToken(false).await().claims) }.getOrDefault(false)
     }
+
+    override fun currentUserEmail(): String? = auth.currentUser?.email
 
     override suspend fun listAssetsForAdmin(collection: MediaCollection): List<MediaAsset> {
         requireAdmin()
@@ -170,6 +175,23 @@ class FirebaseMediaRepository private constructor(
                     "updatedBy" to (auth.currentUser?.uid ?: error("Admin session ended."))
                 )
             ).await()
+    }
+
+    override suspend fun setDisplayOrder(collection: MediaCollection, orderedAssetIds: List<String>) {
+        requireAdmin()
+        require(orderedAssetIds.distinct().size == orderedAssetIds.size) { "Media order contains duplicate IDs." }
+        val batch = firestore.batch()
+        orderedAssetIds.forEachIndexed { index, id ->
+            batch.update(
+                mediaItems(collection).document(id),
+                mapOf(
+                    "sortOrder" to index,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                    "updatedBy" to (auth.currentUser?.uid ?: error("Admin session ended."))
+                )
+            )
+        }
+        batch.commit().await()
     }
 
     override suspend fun signOut() {
