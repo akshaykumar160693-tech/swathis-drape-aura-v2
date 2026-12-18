@@ -116,7 +116,7 @@ private fun AuraDemoApp() {
     var selectedService by remember { mutableStateOf(starterServices.first()) }
     var selectedBookingId by remember { mutableStateOf("SDA-2026-0845") }
     var bannerIndex by remember { mutableIntStateOf(0) }
-    val carouselTitles = remember { mutableStateListOf("Celebrate every occasion in style", "Grace in every fold", "Your special day, beautifully draped", "Traditional elegance, modern finish", "Make every moment memorable") }
+    val carouselTitles = remember { mutableStateListOf("Celebrate every occasion in style", "Grace in every fold", "Your special day, beautifully draped", "Traditional elegance, modern finish", "Make every moment memorable", "Beautifully styled for every celebration", "Elegance in every detail", "The art of graceful draping") }
     var promoHeadline by remember { mutableStateOf("DECEMBER DRAPING OFFERS") }
     var promoCaption by remember { mutableStateOf("Book 2+ sarees and explore seasonal offers.") }
     val galleryContent = remember { mutableStateListOf("Bridal Draping", "Traditional Madisar", "Bridesmaid Styling", "Pre-pleated Sarees", "Pressed Pleats", "Fluffy Pleats") }
@@ -498,7 +498,7 @@ private fun AuraDemoApp() {
                         onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD },
                         onStaff = { workspace = Workspace.STAFF; page = Page.STAFF_DASHBOARD }
                     )
-                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { bannerIndex = (bannerIndex + 1) % 5 }, { bannerIndex = (bannerIndex + 4) % 5 }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { bannerIndex = (bannerIndex + 1) % 8 }, { bannerIndex = (bannerIndex + 7) % 8 }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
                     Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
                     Page.STYLE_DISCOVERY -> StyleDiscoveryScreen({ selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
@@ -826,14 +826,14 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     Text(promoCaption, color = Color.White.copy(.82f), fontSize = 10.sp, lineHeight = 13.sp)
                     Button(onClick = book, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = Plum), shape = RoundedCornerShape(10.dp)) { Text("Book now", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
-                Image(painter = painterResource(when (slideIndex % 3) { 0 -> R.drawable.photo_hero; 1 -> R.drawable.photo_bridal; else -> R.drawable.photo_promo }),
+                Image(painter = painterResource(when (slideIndex) { 0 -> R.drawable.banner_1; 1 -> R.drawable.banner_2; 2 -> R.drawable.banner_3; 3 -> R.drawable.banner_4; 4 -> R.drawable.banner_5; 5 -> R.drawable.banner_6; 6 -> R.drawable.banner_7; else -> R.drawable.banner_8 }),
                     contentDescription = "Saree draping showcase", contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.width(112.dp).fillMaxHeight().clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)))
             }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            (0..4).forEach { slide -> Box(Modifier.padding(horizontal = 3.dp).size(if (slide == index) 19.dp else 6.dp, 6.dp).clip(CircleShape).background(if (slide == index) Burgundy else Blush)) }
+            (0..7).forEach { slide -> Box(Modifier.padding(horizontal = 3.dp).size(if (slide == index) 19.dp else 6.dp, 6.dp).clip(CircleShape).background(if (slide == index) Burgundy else Blush)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = Plum, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
