@@ -90,3 +90,8 @@ Configure Firebase and secure custom claims; connect repositories and Firestore 
 - `design-reference/approved-originals/approved-bi-dashboard.png`
 
 Palette: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F8EFE7`, Blush `#E6C1C9`.
+
+
+## Firebase media management
+
+See [FIREBASE_MEDIA_SETUP.md](FIREBASE_MEDIA_SETUP.md) for secure Firebase configuration, Owner Admin claims, Storage rules and the image upload/publishing workflow.
