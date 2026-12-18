@@ -802,7 +802,8 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     },
                     onDragCancel = { dragDistance = 0f }
                 )
-            },
+            }.clickable { book() },
+
             colors = CardDefaults.cardColors(containerColor = Plum),
             shape = RoundedCornerShape(22.dp)
         ) {
