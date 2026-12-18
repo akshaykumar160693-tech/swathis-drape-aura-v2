@@ -887,8 +887,11 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                             contentDescription = item.first,
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = 1.22f
-                                scaleY = 1.22f
+                                // The Draping artwork contains a white rim in the source image.
+                                // Zoom only that artwork to crop the rim; keep all four viewports identical.
+                                val imageScale = if (item.first == "Draping") 1.52f else 1.22f
+                                scaleX = imageScale
+                                scaleY = imageScale
                             }
                         )
                     }
