@@ -12,6 +12,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import coil.compose.AsyncImage
 import com.swathisdrapeaura.app.data.remote.FirebaseMediaRepositoryProvider
+import com.swathisdrapeaura.app.domain.model.MediaAsset
 import com.swathisdrapeaura.app.domain.model.MediaCollection
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
@@ -54,4 +55,16 @@ fun FirebaseMediaImage(
             modifier = modifier
         )
     }
+}
+
+/** Observes the published collection once for ordered carousel/gallery consumers. */
+@Composable
+fun rememberPublishedMediaAssets(collection: MediaCollection): List<MediaAsset> {
+    val context = LocalContext.current
+    val repository = remember(context) { FirebaseMediaRepositoryProvider.get(context) }
+    val assetsFlow = remember(repository, collection) {
+        repository?.observePublishedAssets(collection)?.catch { emit(emptyList()) } ?: flowOf(emptyList())
+    }
+    val assets by assetsFlow.collectAsState(initial = emptyList())
+    return assets
 }
