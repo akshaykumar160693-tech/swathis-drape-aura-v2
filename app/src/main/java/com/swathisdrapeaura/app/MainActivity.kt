@@ -839,8 +839,13 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                 )
             }.clickable { book() },
 
-            colors = CardDefaults.cardColors(containerColor = SurfaceHeader),
-            shape = RoundedCornerShape(22.dp)
+            colors = CardDefaults.cardColors(
+                containerColor = Canvas,
+                contentColor = PrimaryText
+            ),
+            shape = RoundedCornerShape(22.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = null
         ) {
             AnimatedContent(
                 targetState = index,
