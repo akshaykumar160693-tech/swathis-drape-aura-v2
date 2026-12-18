@@ -61,13 +61,20 @@ import java.util.Locale
 
 import com.swathisdrapeaura.app.ui.theme.AuraPalette
 
-private val Plum = AuraPalette.Plum
-private val Burgundy = AuraPalette.Burgundy
+private val PrimaryText = AuraPalette.TextPrimary
+private val AccentRose = AuraPalette.AccentRose
 private val Champagne = AuraPalette.Champagne
-private val Ivory = AuraPalette.Ivory
-private val Blush = AuraPalette.Blush
-private val Ink = AuraPalette.Ink
-private val SoftRose = AuraPalette.SoftRose
+private val Canvas = AuraPalette.Background
+private val BorderSubtle = AuraPalette.Border
+private val SecondaryText = AuraPalette.TextSecondary
+private val SelectedSurface = AuraPalette.SurfaceSelected
+private val SurfaceCard = AuraPalette.Surface
+private val SurfaceRaised = AuraPalette.SurfaceRaised
+private val SurfaceHeader = AuraPalette.Header
+private val SurfaceOverlay = AuraPalette.ImageOverlay
+private val AccentPanel = AuraPalette.AccentPanel
+private val OnChampagne = AuraPalette.OnChampagne
+private val QrInk = AuraPalette.QrInk
 private val Success = AuraPalette.Success
 private val Warning = AuraPalette.Warning
 
@@ -76,8 +83,8 @@ private fun money(value: Int): String = "₹" + NumberFormat.getIntegerInstance(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(56, 13, 46)
-        window.navigationBarColor = android.graphics.Color.rgb(56, 13, 46)
+        window.statusBarColor = android.graphics.Color.rgb(18, 14, 20)
+        window.navigationBarColor = android.graphics.Color.rgb(18, 14, 20)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
@@ -288,23 +295,51 @@ private fun AuraDemoApp() {
     val expenseTotal = expenses.filter { it.status == "Paid" }.sumOf { it.amount }
     val profit = revenue - expenseTotal
 
+    val baseTypography = Typography()
     MaterialTheme(
-        colorScheme = lightColorScheme(primary = Plum, secondary = Burgundy, tertiary = Champagne, background = Ivory, surface = Color.White),
+        colorScheme = darkColorScheme(
+            primary = Champagne,
+            onPrimary = OnChampagne,
+            secondary = AccentRose,
+            onSecondary = Color(0xFF281821),
+            tertiary = Champagne,
+            onTertiary = OnChampagne,
+            background = Canvas,
+            onBackground = PrimaryText,
+            surface = SurfaceCard,
+            onSurface = PrimaryText,
+            surfaceVariant = SelectedSurface,
+            onSurfaceVariant = SecondaryText,
+            outline = BorderSubtle,
+            outlineVariant = BorderSubtle.copy(alpha = 0.65f),
+            error = AuraPalette.Error,
+            onError = Color(0xFF351015)
+        ),
         typography = Typography(
-            headlineLarge = MaterialTheme.typography.headlineLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
-            headlineMedium = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
-            titleLarge = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+            displayLarge = baseTypography.displayLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
+            displayMedium = baseTypography.displayMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
+            headlineLarge = baseTypography.headlineLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
+            headlineMedium = baseTypography.headlineMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
+            headlineSmall = baseTypography.headlineSmall.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
+            titleLarge = baseTypography.titleLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold),
+            titleMedium = baseTypography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold),
+            bodyLarge = baseTypography.bodyLarge.copy(fontFamily = FontFamily.SansSerif),
+            bodyMedium = baseTypography.bodyMedium.copy(fontFamily = FontFamily.SansSerif),
+            bodySmall = baseTypography.bodySmall.copy(fontFamily = FontFamily.SansSerif),
+            labelLarge = baseTypography.labelLarge.copy(fontFamily = FontFamily.SansSerif),
+            labelMedium = baseTypography.labelMedium.copy(fontFamily = FontFamily.SansSerif),
+            labelSmall = baseTypography.labelSmall.copy(fontFamily = FontFamily.SansSerif)
         )
     ) {
         if (showExitDialog) {
             AlertDialog(
                 onDismissRequest = { showExitDialog = false },
                 shape = RoundedCornerShape(28.dp),
-                containerColor = Color.White,
+                containerColor = SurfaceCard,
                 title = {
                     Text(
                         "You’re Leaving?",
-                        color = Plum,
+                        color = PrimaryText,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold
                     )
@@ -312,7 +347,7 @@ private fun AuraDemoApp() {
                 text = {
                     Text(
                         "We miss the opportunity to serve you better, stay back and get your slot booked.",
-                        color = Ink.copy(alpha = 0.78f),
+                        color = SecondaryText.copy(alpha = 0.78f),
                         lineHeight = 22.sp
                     )
                 },
@@ -322,7 +357,7 @@ private fun AuraDemoApp() {
                             showExitDialog = false
                             (context as? Activity)?.finish()
                         },
-                        colors = ButtonDefaults.textButtonColors(contentColor = Plum)
+                        colors = ButtonDefaults.textButtonColors(contentColor = PrimaryText)
                     ) {
                         Text("Yes, Agree", fontWeight = FontWeight.SemiBold)
                     }
@@ -330,7 +365,7 @@ private fun AuraDemoApp() {
                 dismissButton = {
                     TextButton(
                         onClick = { showExitDialog = false },
-                        colors = ButtonDefaults.textButtonColors(contentColor = Burgundy)
+                        colors = ButtonDefaults.textButtonColors(contentColor = AccentRose)
                     ) {
                         Text("No, Stay Back", fontWeight = FontWeight.SemiBold)
                     }
@@ -338,11 +373,11 @@ private fun AuraDemoApp() {
             )
         }
         Scaffold(
-            containerColor = Ivory,
+            containerColor = Canvas,
             topBar = {
                 if (page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN)) {
                     Column(
-                        Modifier.fillMaxWidth().background(Plum).statusBarsPadding()
+                        Modifier.fillMaxWidth().background(SurfaceHeader).statusBarsPadding()
                     ) {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
@@ -385,7 +420,7 @@ private fun AuraDemoApp() {
                                             onDismissRequest = { menuExpanded = false },
                                             modifier = Modifier.width(280.dp).heightIn(max = 560.dp),
                                             shape = RoundedCornerShape(20.dp),
-                                            containerColor = Ivory,
+                                            containerColor = Canvas,
                                             tonalElevation = 2.dp,
                                             shadowElevation = 10.dp
                                         ) {
@@ -396,7 +431,7 @@ private fun AuraDemoApp() {
                                                         Workspace.ADMIN -> "OWNER / ADMIN"
                                                         Workspace.STAFF -> "STAFF MENU"
                                                     },
-                                                    color = Burgundy, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                                    color = AccentRose, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                                     letterSpacing = 1.1.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                                                 )
                                                 menuItems.forEach { (label, target) ->
@@ -434,7 +469,7 @@ private fun AuraDemoApp() {
                             IconButton(onClick = { page = Page.PROFILE }) { Icon(Icons.Default.AccountCircle, "Profile", tint = Color.White) }
                         }
                         if (workspace != Workspace.CUSTOMER) {
-                            Row(Modifier.fillMaxWidth().background(Burgundy).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth().background(AccentPanel).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(if (workspace == Workspace.ADMIN) "OWNER / ADMIN PREVIEW" else "STAFF PREVIEW", color = Color.White, fontSize = 9.sp, letterSpacing = 1.sp)
                                 Text("DEMO DATA", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
@@ -444,7 +479,7 @@ private fun AuraDemoApp() {
             },
             bottomBar = {
                 if (page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN, Page.REQUEST_SUBMITTED, Page.UPI_PAYMENT, Page.UTR_SUBMISSION, Page.FEEDBACK)) {
-                    NavigationBar(containerColor = Plum, contentColor = Color.White) {
+                    NavigationBar(containerColor = SurfaceHeader, contentColor = Color.White) {
                         val nav = when (workspace) {
                             Workspace.CUSTOMER -> listOf(Page.HOME to "Home", Page.SERVICES to "Services", Page.BOOKINGS to "Bookings", Page.WISHLIST to "Saved", Page.PROFILE to "Profile")
                             Workspace.ADMIN -> listOf(Page.ADMIN_DASHBOARD to "Dashboard", Page.ADMIN_BOOKINGS to "Bookings", Page.CALENDAR to "Calendar", Page.BI to "BI", Page.ADMIN_MORE to "More")
@@ -588,7 +623,7 @@ private fun AuraDemoApp() {
                     Page.STAFF_SCHEDULE -> CalendarAvailabilityScreen(bookings.filter { it.staff == "Priya" }, slotCapacity, { slotCapacity = it }, { openBooking(it, Page.STAFF_TASK_DETAIL) })
                 }
                 if (toast.isNotBlank() && page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp)).background(Plum).clickable { toast = "" }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp)).background(SurfaceRaised).clickable { toast = "" }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Info, null, tint = Champagne, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(8.dp)); Text(toast, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis); IconButton(onClick = { toast = "" }) { Icon(Icons.Default.Close, null, tint = Color.White) }
                     }
                 }
@@ -600,16 +635,16 @@ private fun AuraDemoApp() {
 
 @Composable private fun ScreenTitle(title: String, subtitle: String? = null, tag: String? = null) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Text(title, fontSize = 25.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Plum, modifier = Modifier.weight(1f)); if (tag != null) DemoTag(tag) }
-        if (subtitle != null) Text(subtitle, color = Ink.copy(.62f), fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(title, fontSize = 25.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = PrimaryText, modifier = Modifier.weight(1f)); if (tag != null) DemoTag(tag) }
+        if (subtitle != null) Text(subtitle, color = SecondaryText.copy(.62f), fontSize = 12.sp)
     }
 }
-@Composable private fun DemoTag(text: String = "DEMO") { Surface(color = SoftRose, shape = RoundedCornerShape(20.dp)) { Text(text, color = Burgundy, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)) } }
+@Composable private fun DemoTag(text: String = "DEMO") { Surface(color = SelectedSurface, shape = RoundedCornerShape(20.dp)) { Text(text, color = AccentRose, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)) } }
 @Composable private fun AuraCard(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(title, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Plum, fontSize = 17.sp)
-            if (subtitle != null) Text(subtitle, fontSize = 11.sp, color = Ink.copy(.58f))
+            Text(title, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = PrimaryText, fontSize = 17.sp)
+            if (subtitle != null) Text(subtitle, fontSize = 11.sp, color = SecondaryText.copy(.58f))
             content()
         }
     }
@@ -628,7 +663,7 @@ private fun AuraDemoApp() {
         label = "drawerItemPress"
     )
     val surfaceColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected) SoftRose else Ivory,
+        targetValue = if (selected) SelectedSurface else SurfaceCard,
         animationSpec = tween(durationMillis = 180),
         label = "drawerItemSelection"
     )
@@ -642,15 +677,15 @@ private fun AuraDemoApp() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = Burgundy, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = AccentRose, modifier = Modifier.size(20.dp))
         Text(
-            title, modifier = Modifier.weight(1f), color = Plum,
+            title, modifier = Modifier.weight(1f), color = PrimaryText,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp
         )
         if (selected) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFD5B17D)))
         } else {
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Burgundy.copy(alpha = .65f), modifier = Modifier.size(17.dp))
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = AccentRose.copy(alpha = .65f), modifier = Modifier.size(17.dp))
         }
     }
 }
@@ -658,19 +693,19 @@ private fun AuraDemoApp() {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .975f else 1f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy), label = "primaryButtonPress")
-    Button(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, enabled = enabled, interactionSource = interaction, shape = RoundedCornerShape(16.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp, focusedElevation = 4.dp, hoveredElevation = 5.dp), colors = ButtonDefaults.buttonColors(containerColor = Plum, contentColor = Color.White), contentPadding = PaddingValues(vertical = 13.dp)) { Text(text, fontWeight = FontWeight.SemiBold) }
+    Button(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, enabled = enabled, interactionSource = interaction, shape = RoundedCornerShape(16.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, focusedElevation = 3.dp, hoveredElevation = 3.dp), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = OnChampagne), contentPadding = PaddingValues(vertical = 13.dp)) { Text(text, fontWeight = FontWeight.SemiBold) }
 }
 @Composable private fun SecondaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .975f else 1f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy), label = "secondaryButtonPress")
-    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, interactionSource = interaction, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Burgundy), contentPadding = PaddingValues(vertical = 12.dp)) { Text(text, color = Burgundy) }
+    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, interactionSource = interaction, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AccentRose), contentPadding = PaddingValues(vertical = 12.dp)) { Text(text, color = AccentRose) }
 }
 @Composable private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier, trend: String? = null) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, color = Ink.copy(.62f), fontSize = 10.sp, minLines = 2)
-            Text(value, color = Plum, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = SecondaryText.copy(.62f), fontSize = 10.sp, minLines = 2)
+            Text(value, color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             if (trend != null) Text(trend, color = Success, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -678,17 +713,17 @@ private fun AuraDemoApp() {
 @Composable private fun FormField(value: String, onValue: (String) -> Unit, label: String, modifier: Modifier = Modifier, multiline: Boolean = false, numeric: Boolean = false) {
     OutlinedTextField(value, onValue, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = !multiline,
         minLines = if (multiline) 3 else 1, keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text),
-        shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Burgundy, focusedLabelColor = Burgundy))
+        shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Champagne, focusedLabelColor = Champagne, unfocusedBorderColor = BorderSubtle, unfocusedLabelColor = SecondaryText, cursorColor = Champagne, focusedTextColor = PrimaryText, unfocusedTextColor = PrimaryText, focusedContainerColor = SurfaceRaised, unfocusedContainerColor = SurfaceRaised))
 }
 @Composable private fun MenuRow(title: String, subtitle: String? = null, onClick: () -> Unit, trailing: String? = null) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.White).clickable(onClick = onClick).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { Text(title, color = Plum, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); if (subtitle != null) Text(subtitle, color = Ink.copy(.6f), fontSize = 10.sp) }
-        if (trailing != null) Text(trailing, color = Burgundy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-        else Icon(Icons.Default.ChevronRight, null, tint = Burgundy)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(SurfaceCard).border(1.dp, BorderSubtle, RoundedCornerShape(13.dp)).clickable(onClick = onClick).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); if (subtitle != null) Text(subtitle, color = SecondaryText.copy(.6f), fontSize = 10.sp) }
+        if (trailing != null) Text(trailing, color = AccentRose, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        else Icon(Icons.Default.ChevronRight, null, tint = AccentRose)
     }
 }
 @Composable private fun StatusPill(status: String) {
-    val color = when { status.contains("Completed") || status.contains("Verified") || status == "Assigned" -> Success; status.contains("Reject") || status.contains("Cancel") -> Burgundy; status.contains("Awaiting") || status.contains("Submitted") || status.contains("Request") -> Warning; else -> Plum }
+    val color = when { status.contains("Completed") || status.contains("Verified") || status == "Assigned" -> Success; status.contains("Reject") || status.contains("Cancel") -> AccentRose; status.contains("Awaiting") || status.contains("Submitted") || status.contains("Request") -> Warning; else -> PrimaryText }
     Surface(color = color.copy(.10f), shape = RoundedCornerShape(30.dp)) { Text(status, color = color, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) }
 }
 private fun serviceArtwork(service: BoutiqueService): Int {
@@ -705,7 +740,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
 }
 
 @Composable private fun ServiceTile(service: BoutiqueService, onOpen: () -> Unit, onSave: () -> Unit, saved: Boolean) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val artwork = serviceArtwork(service)
             Image(painter = painterResource(artwork), contentDescription = service.name,
@@ -713,12 +748,12 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                 modifier = Modifier.size(76.dp).clip(RoundedCornerShape(13.dp)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(service.name, color = Plum, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(service.category, color = Burgundy, fontSize = 10.sp)
-                Text(service.description, color = Ink.copy(.62f), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(money(service.price), color = Plum, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(service.name, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(service.category, color = AccentRose, fontSize = 10.sp)
+                Text(service.description, color = SecondaryText.copy(.62f), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(money(service.price), color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
-            IconButton(onClick = onSave) { Icon(if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = Burgundy) }
+            IconButton(onClick = onSave) { Icon(if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = AccentRose) }
         }
     }
 }
@@ -740,7 +775,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
         delay(1550)
         guest()
     }
-    Box(Modifier.fillMaxSize().background(Plum), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(SurfaceHeader), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
             Image(
                 painterResource(R.drawable.swathi_drape_aura_logo),
@@ -760,14 +795,14 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(25.dp))) {
             Image(painterResource(R.drawable.photo_hero), contentDescription = "Saree styling inspiration", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Plum.copy(alpha = .84f)).padding(16.dp), horizontalAlignment = Alignment.Start) {
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(16.dp), horizontalAlignment = Alignment.Start) {
                 Text("SWATHI’S DRAPE AURA", color = Champagne, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 Text("The art of a beautiful drape", color = Color.White, fontFamily = FontFamily.Serif, fontSize = 23.sp, lineHeight = 26.sp)
             }
         }
         Spacer(Modifier.height(24.dp)); ScreenTitle("Professional Saree Draping & Styling", "Look elegant and feel confident for every special occasion.")
-        listOf("Personalised saree draping", "Pre-pleating and fluffy pleats", "Easy booking with admin confirmation").forEach { Text("•  $it", color = Ink, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(8.dp)) }
-        Spacer(Modifier.height(18.dp)); PrimaryAction("Next", next); TextButton(onClick = skip) { Text("Continue as guest", color = Burgundy) }
+        listOf("Personalised saree draping", "Pre-pleating and fluffy pleats", "Easy booking with admin confirmation").forEach { Text("•  $it", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(8.dp)) }
+        Spacer(Modifier.height(18.dp)); PrimaryAction("Next", next); TextButton(onClick = skip) { Text("Continue as guest", color = AccentRose) }
     }
 }
 @Composable private fun LoginScreen(name: String, onName: (String) -> Unit, phone: String, onPhone: (String) -> Unit, onCustomer: () -> Unit, onAdmin: () -> Unit, onStaff: () -> Unit) {
@@ -779,7 +814,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
         AuraCard("Staff access", "Open assigned appointments and staff tasks.") {
             SecondaryAction("Continue as Staff", onStaff)
         }
-        Text("This repository currently uses demo role switching, not verified authentication. Enable and enforce Firebase authentication and admin role claims before production use.", color = Burgundy, fontSize = 10.sp)
+        Text("This repository currently uses demo role switching, not verified authentication. Enable and enforce Firebase authentication and admin role claims before production use.", color = AccentRose, fontSize = 10.sp)
     }
 }
 
@@ -789,7 +824,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     val movePrevious = { slideDirection = -1; previous() }
     LaunchedEffect(index) { delay(2000); moveNext() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column { Text("Hi, ${customerName.trim().takeIf { it.isNotBlank() && !it.equals("Guest Customer", ignoreCase = true) } ?: "Guest"}!", color = Plum, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = Ink.copy(.6f), fontSize = 12.sp) }
+        Column { Text("Hi, ${customerName.trim().takeIf { it.isNotBlank() && !it.equals("Guest Customer", ignoreCase = true) } ?: "Guest"}!", color = PrimaryText, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = SecondaryText.copy(.6f), fontSize = 12.sp) }
         Card(
             modifier = Modifier.pointerInput(index) {
                 var dragDistance = 0f
@@ -804,7 +839,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                 )
             }.clickable { book() },
 
-            colors = CardDefaults.cardColors(containerColor = Plum),
+            colors = CardDefaults.cardColors(containerColor = SurfaceHeader),
             shape = RoundedCornerShape(22.dp)
         ) {
             AnimatedContent(
@@ -840,28 +875,28 @@ private fun serviceArtwork(service: BoutiqueService): Int {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            (0..7).forEach { slide -> Box(Modifier.padding(horizontal = 3.dp).size(if (slide == index) 19.dp else 6.dp, 6.dp).clip(CircleShape).background(if (slide == index) Burgundy else Blush)) }
+            (0..7).forEach { slide -> Box(Modifier.padding(horizontal = 3.dp).size(if (slide == index) 19.dp else 6.dp, 6.dp).clip(CircleShape).background(if (slide == index) AccentRose else BorderSubtle)) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = Plum, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
+        Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = PrimaryText, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf(Triple("Draping", R.drawable.drape, services), Triple("Pre-pleating", R.drawable.press_pleat, services), Triple("Bridal looks", R.drawable.bridal_look, styles), Triple("Our work", R.drawable.our_work, gallery)).forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(58.dp).clip(CircleShape).then(if (item.first == "Draping") Modifier.border(1.dp, Champagne, CircleShape) else Modifier)) { Image(painterResource(item.second), contentDescription = item.first, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { val zoom = if (item.first == "Draping") 1.24f else 1f; scaleX = zoom; scaleY = zoom }) }
-                    Text(item.first, color = Plum, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
+                    Text(item.first, color = PrimaryText, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
                 }
             }
         }
-        Text("Popular services", color = Plum, fontSize = 18.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+        Text("Popular services", color = PrimaryText, fontSize = 18.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         availableServices.take(3).forEach { service -> ServiceTile(service, services, { onSave(service.id) }, service.id in saved) }
         AuraCard("Explore Swathi’s work", "Discover draping styles and customer favourites") { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton(onClick = styles, Modifier.weight(1f)) { Text("Style discovery", fontSize = 10.sp) }; OutlinedButton(onClick = gallery, Modifier.weight(1f)) { Text("Work gallery", fontSize = 10.sp) } } }
         AuraCard("Offers & promotions", "Special packages and seasonal deals") { PrimaryAction("Explore offers", offers) }
         AuraCard("Loved by our customers", "Illustrative testimonials for the design preview") {
             testimonials.forEach { item ->
-                Text("“${item.quote}”", color = Plum, fontFamily = FontFamily.Serif, fontSize = 13.sp)
-                Text("— ${item.author} · Demo review", color = Ink.copy(.55f), fontSize = 9.sp)
+                Text("“${item.quote}”", color = PrimaryText, fontFamily = FontFamily.Serif, fontSize = 13.sp)
+                Text("— ${item.author} · Demo review", color = SecondaryText.copy(.55f), fontSize = 9.sp)
             }
         }
-        Text("Beautifully draped. Confidently celebrated.", color = Burgundy, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(14.dp))
+        Text("Beautifully draped. Confidently celebrated.", color = AccentRose, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(14.dp))
     }
 }
 @Composable private fun ServicesScreen(services: List<BoutiqueService>, search: String, onSearch: (String) -> Unit, category: String, onCategory: (String) -> Unit, open: (BoutiqueService) -> Unit, save: (Int) -> Unit, saved: Set<Int>, title: String = "Our Services") {
@@ -900,13 +935,13 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Box(Modifier.fillMaxWidth().height(235.dp).clip(RoundedCornerShape(22.dp))) {
             Image(painterResource(serviceArtwork(service)), contentDescription = service.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), color = Plum.copy(alpha = .88f), shape = RoundedCornerShape(10.dp)) { Text("SWATHI’S WORK · DEMO IMAGE", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
+            Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), color = SurfaceOverlay.copy(alpha = .92f), shape = RoundedCornerShape(10.dp)) { Text("SWATHI’S WORK · DEMO IMAGE", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
         }
-        Text(service.category.uppercase(), color = Burgundy, letterSpacing = 1.4.sp, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text(service.name, fontSize = 27.sp, color = Plum, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-        Text(service.description, color = Ink.copy(.72f), fontSize = 13.sp)
-        Text(money(service.price), color = Plum, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        AuraCard("Service details", "What is included") { listOf("Personalised draping consultation", "Careful pleat setting and secure finishing", "Final styling check before completion").forEach { Text("•  $it", fontSize = 12.sp, color = Ink) } }
+        Text(service.category.uppercase(), color = AccentRose, letterSpacing = 1.4.sp, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(service.name, fontSize = 27.sp, color = PrimaryText, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+        Text(service.description, color = SecondaryText.copy(.72f), fontSize = 13.sp)
+        Text(money(service.price), color = PrimaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        AuraCard("Service details", "What is included") { listOf("Personalised draping consultation", "Careful pleat setting and secure finishing", "Final styling check before completion").forEach { Text("•  $it", fontSize = 12.sp, color = SecondaryText) } }
         SecondaryAction(if (saved) "Remove from wishlist" else "Save to wishlist", toggleSave)
         SecondaryAction("View style gallery", gallery)
         PrimaryAction("Add to booking", add)
@@ -946,7 +981,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Plum.copy(alpha = .86f)).padding(9.dp)) {
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(9.dp)) {
                             Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text("Tap to view full image", color = Champagne, fontSize = 9.sp)
                         }
@@ -968,7 +1003,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                 )
                 IconButton(
                     onClick = { selectedArtwork = -1 },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(46.dp).background(Plum.copy(alpha = .9f), CircleShape)
+                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(46.dp).background(SurfaceHeader, CircleShape)
                 ) {
                     Icon(Icons.Default.Close, contentDescription = "Close full-screen image", tint = Color.White)
                 }
@@ -986,7 +1021,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
 @Composable private fun FaqScreen(items: List<ContentFaq>, back: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Help & FAQs", "Quick answers about bookings and services.")
-        items.forEach { item -> AuraCard(item.question) { Text(item.answer, fontSize = 12.sp, color = Ink.copy(.72f)) } }
+        items.forEach { item -> AuraCard(item.question) { Text(item.answer, fontSize = 12.sp, color = SecondaryText.copy(.72f)) } }
         if (items.isEmpty()) EmptyScreen("FAQs will be added soon.")
         PrimaryAction("Back to profile", back)
     }
@@ -1002,12 +1037,12 @@ private fun serviceArtwork(service: BoutiqueService): Int {
         ScreenTitle("My Profile", "Account details and preferences.")
         if (isMember) {
             AuraCard("Customer details") {
-                Text(name, color = Plum, fontWeight = FontWeight.Bold)
-                Text(phone, color = Ink.copy(.65f), fontSize = 12.sp)
+                Text(name, color = PrimaryText, fontWeight = FontWeight.Bold)
+                Text(phone, color = SecondaryText.copy(.65f), fontSize = 12.sp)
             }
         } else {
             AuraCard("Welcome to Swathi’s Drape Aura", "Create your free membership to enjoy a more personal experience.") {
-                Text("Save your details once and make future bookings easier.", color = Ink.copy(.68f), fontSize = 12.sp)
+                Text("Save your details once and make future bookings easier.", color = SecondaryText.copy(.68f), fontSize = 12.sp)
                 PrimaryAction("Login to avail special benefits", { showMembershipDialog = true })
             }
         }
@@ -1017,24 +1052,24 @@ private fun serviceArtwork(service: BoutiqueService): Int {
         AuraCard("Business access", "For the Swathi’s Drape Aura team") {
             SecondaryAction("Login as Admin", login)
             if (workspace == Workspace.STAFF) {
-                Text("Staff preview is restricted to tasks assigned to the signed-in demo staff profile.", color = Burgundy, fontSize = 10.sp)
+                Text("Staff preview is restricted to tasks assigned to the signed-in demo staff profile.", color = AccentRose, fontSize = 10.sp)
                 SecondaryAction("Return to staff workspace", { changeWorkspace(Workspace.STAFF) })
             }
         }
-        Text("Guest browsing is available without signing in. Admin and staff role access in this preview is a demo switch; production authentication must be enabled before public release.", color = Burgundy, fontSize = 10.sp)
+        Text("Guest browsing is available without signing in. Admin and staff role access in this preview is a demo switch; production authentication must be enabled before public release.", color = AccentRose, fontSize = 10.sp)
     }
 
     if (showMembershipDialog) {
         Dialog(onDismissRequest = { showMembershipDialog = false }) {
-            Surface(shape = RoundedCornerShape(28.dp), color = Color.White, tonalElevation = 8.dp, shadowElevation = 12.dp) {
+            Surface(shape = RoundedCornerShape(28.dp), color = SurfaceCard, tonalElevation = 4.dp, shadowElevation = 10.dp) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Become a member", color = Plum, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                            Text("A little detail is all we need to get started.", color = Ink.copy(.62f), fontSize = 11.sp)
+                            Text("Become a member", color = PrimaryText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                            Text("A little detail is all we need to get started.", color = SecondaryText.copy(.62f), fontSize = 11.sp)
                         }
                         IconButton(onClick = { showMembershipDialog = false }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Burgundy)
+                            Icon(Icons.Default.Close, contentDescription = "Close", tint = AccentRose)
                         }
                     }
                     OutlinedTextField(
@@ -1045,9 +1080,15 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Burgundy,
-                            focusedLabelColor = Burgundy,
-                            cursorColor = Plum
+                            focusedBorderColor = Champagne,
+                            focusedLabelColor = Champagne,
+                            unfocusedBorderColor = BorderSubtle,
+                            unfocusedLabelColor = SecondaryText,
+                            cursorColor = Champagne,
+                            focusedTextColor = PrimaryText,
+                            unfocusedTextColor = PrimaryText,
+                            focusedContainerColor = SurfaceRaised,
+                            unfocusedContainerColor = SurfaceRaised
                         )
                     )
                     OutlinedTextField(
@@ -1059,16 +1100,22 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Burgundy,
-                            focusedLabelColor = Burgundy,
-                            cursorColor = Plum
+                            focusedBorderColor = Champagne,
+                            focusedLabelColor = Champagne,
+                            unfocusedBorderColor = BorderSubtle,
+                            unfocusedLabelColor = SecondaryText,
+                            cursorColor = Champagne,
+                            focusedTextColor = PrimaryText,
+                            unfocusedTextColor = PrimaryText,
+                            focusedContainerColor = SurfaceRaised,
+                            unfocusedContainerColor = SurfaceRaised
                         )
                     )
                     Text(
                         if (memberName.isNotBlank() && memberName.trim().length < 3) "Please enter at least 3 characters for your name."
                         else if (memberPhone.isNotEmpty() && memberPhone.length < 10) "Enter all 10 digits of your mobile number."
                         else "Your details will be used to personalise your booking experience.",
-                        color = Ink.copy(.58f),
+                        color = SecondaryText.copy(.58f),
                         fontSize = 10.sp
                     )
                     PrimaryAction(
@@ -1105,33 +1152,33 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(service.name, color = Plum, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text(money(service.price), color = Ink.copy(.62f), fontSize = 11.sp)
+                        Text(service.name, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(money(service.price), color = SecondaryText.copy(.62f), fontSize = 11.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                         Box(
                             Modifier.size(36.dp).clip(CircleShape)
-                                .background(if (quantity > 0) Ivory else Color.Transparent)
-                                .border(1.5.dp, if (quantity > 0) Burgundy else Ink.copy(.28f), CircleShape)
+                                .background(if (quantity > 0) SelectedSurface else Color.Transparent)
+                                .border(1.5.dp, if (quantity > 0) AccentRose else SecondaryText.copy(.28f), CircleShape)
                                 .clickable(enabled = quantity > 0) {
                                     cart.lastOrNull { it.service.id == service.id }?.let { remove(it.id) }
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("−", color = if (quantity > 0) Burgundy else Ink.copy(.3f), fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                            Text("−", color = if (quantity > 0) AccentRose else SecondaryText.copy(.3f), fontSize = 22.sp, fontWeight = FontWeight.Medium)
                         }
-                        Text(quantity.toString(), color = Plum, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 18.dp), textAlign = TextAlign.Center)
+                        Text(quantity.toString(), color = PrimaryText, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 18.dp), textAlign = TextAlign.Center)
                         Box(
                             Modifier.size(36.dp).clip(CircleShape)
-                                .background(Burgundy)
+                                .background(Champagne)
                                 .clickable { add(service) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("+", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                            Text("+", color = OnChampagne, fontSize = 22.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
-                if (service != services.lastOrNull()) Divider(color = Ivory, thickness = 1.dp)
+                if (service != services.lastOrNull()) Divider(color = BorderSubtle.copy(alpha = .7f), thickness = 1.dp)
             }
         }
         val groupedCart = cart.groupBy { it.service.id }
@@ -1145,34 +1192,34 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("${firstLine.service.name} (×$quantity)", color = Plum, fontWeight = FontWeight.SemiBold)
-                        Text(matchingLines.map { it.saree }.distinct().joinToString(", "), color = Ink.copy(.62f), fontSize = 11.sp)
+                        Text("${firstLine.service.name} (×$quantity)", color = PrimaryText, fontWeight = FontWeight.SemiBold)
+                        Text(matchingLines.map { it.saree }.distinct().joinToString(", "), color = SecondaryText.copy(.62f), fontSize = 11.sp)
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(money(firstLine.service.price * quantity), color = Plum, fontWeight = FontWeight.Bold)
+                        Text(money(firstLine.service.price * quantity), color = PrimaryText, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             IconButton(
                                 onClick = { remove(matchingLines.last().id) },
                                 modifier = Modifier.size(30.dp)
-                            ) { Text("−", color = Burgundy, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
-                            Text(quantity.toString(), color = Plum, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            ) { Text("−", color = AccentRose, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+                            Text(quantity.toString(), color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             IconButton(
                                 onClick = { add(firstLine.service) },
                                 modifier = Modifier.size(30.dp)
-                            ) { Text("+", color = Burgundy, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+                            ) { Text("+", color = AccentRose, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
                             IconButton(
                                 onClick = { matchingLines.forEach { remove(it.id) } },
                                 modifier = Modifier.size(30.dp)
-                            ) { Icon(Icons.Default.Delete, null, tint = Burgundy, modifier = Modifier.size(18.dp)) }
+                            ) { Icon(Icons.Default.Delete, null, tint = AccentRose, modifier = Modifier.size(18.dp)) }
                         }
                     }
                 }
-                if (index < groupedCart.size - 1) Divider(color = Ivory, thickness = 1.dp)
+                if (index < groupedCart.size - 1) Divider(color = BorderSubtle.copy(alpha = .7f), thickness = 1.dp)
             }
             Divider()
             Row {
-                Text("Subtotal", Modifier.weight(1f), color = Ink)
-                Text(money(cart.sumOf { it.service.price }), color = Plum, fontWeight = FontWeight.Bold)
+                Text("Subtotal", Modifier.weight(1f), color = SecondaryText)
+                Text(money(cart.sumOf { it.service.price }), color = PrimaryText, fontWeight = FontWeight.Bold)
             }
         }
         SecondaryAction("Browse all services", browse)
@@ -1184,20 +1231,20 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Select Date & Slot", "Choose your event date and preferred appointment time.")
         AuraCard("December 2026", "Demo availability calendar · subject to admin confirmation") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("‹", color = Burgundy, fontSize = 20.sp); Text("December 2026", color = Plum, fontWeight = FontWeight.Bold); Text("›", color = Burgundy, fontSize = 20.sp) }
-            Row(Modifier.fillMaxWidth()) { listOf("S", "M", "T", "W", "T", "F", "S").forEach { Text(it, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = Burgundy, fontSize = 10.sp) } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("‹", color = AccentRose, fontSize = 20.sp); Text("December 2026", color = PrimaryText, fontWeight = FontWeight.Bold); Text("›", color = AccentRose, fontSize = 20.sp) }
+            Row(Modifier.fillMaxWidth()) { listOf("S", "M", "T", "W", "T", "F", "S").forEach { Text(it, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = AccentRose, fontSize = 10.sp) } }
             for (week in 0..4) {
                 Row(Modifier.fillMaxWidth()) {
                     for (column in 0..6) {
                         val day = week * 7 + column - 1
                         if (day !in 1..31) Spacer(Modifier.weight(1f).height(38.dp))
-                        else Box(Modifier.weight(1f).height(38.dp).padding(2.dp).clip(CircleShape).background(if (day == selectedDay) Plum else Color.Transparent).clickable { onDate("$day Dec 2026") }, contentAlignment = Alignment.Center) {
-                            Text(day.toString(), color = if (day == selectedDay) Color.White else Ink, fontSize = 11.sp, fontWeight = if (day == selectedDay) FontWeight.Bold else FontWeight.Normal)
+                        else Box(Modifier.weight(1f).height(38.dp).padding(2.dp).clip(CircleShape).background(if (day == selectedDay) Champagne else Color.Transparent).clickable { onDate("$day Dec 2026") }, contentAlignment = Alignment.Center) {
+                            Text(day.toString(), color = if (day == selectedDay) OnChampagne else SecondaryText, fontSize = 11.sp, fontWeight = if (day == selectedDay) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
                 }
             }
-            Text("Selected date: $date", color = Burgundy, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+            Text("Selected date: $date", color = AccentRose, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
         }
         AuraCard("Available Slots", "Final capacity is revalidated by Admin.") {
             listOf("08:00 AM", "09:30 AM", "11:00 AM", "02:00 PM", "04:00 PM", "06:00 PM").chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { s -> FilterChip(selected = slot == s, onClick = { onSlot(s) }, label = { Text(s, fontSize = 11.sp) }, modifier = Modifier.weight(1f)) } } }
@@ -1210,22 +1257,22 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Service Location", "Choose studio visit or home service.")
         listOf("At Swathi’s Studio" to "Studio visit", "Home Service" to "Home service").forEach { (title, value) ->
-            Card(Modifier.fillMaxWidth().clickable { onLocation(value) }, colors = CardDefaults.cardColors(containerColor = if (location == value) SoftRose else Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = location == value, onClick = { onLocation(value) }); Column { Text(title, color = Plum, fontWeight = FontWeight.Bold); Text(if (value == "Home service") "Travel charges may apply" else "Studio appointment", color = Ink.copy(.6f), fontSize = 11.sp) } } }
+            Card(Modifier.fillMaxWidth().clickable { onLocation(value) }, colors = CardDefaults.cardColors(containerColor = if (location == value) SelectedSurface else SurfaceCard), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = location == value, onClick = { onLocation(value) }); Column { Text(title, color = PrimaryText, fontWeight = FontWeight.Bold); Text(if (value == "Home service") "Travel charges may apply" else "Studio appointment", color = SecondaryText.copy(.6f), fontSize = 11.sp) } } }
         }
         if (location == "Home service") {
-            AuraCard("Home address") { FormField(address, onAddress, "Door number, street, area and PIN code", multiline = true); addresses.forEach { TextButton(onClick = { onAddress(it) }) { Text("Use $it", color = Burgundy, fontSize = 10.sp) } }; Text("Illustrative travel charge: ${money(travelCharge)}. Admin confirms the final amount.", color = Burgundy, fontSize = 11.sp) }
-        } else AuraCard("Studio location") { Text("Swathi’s Studio, Chennai", color = Plum, fontWeight = FontWeight.Bold); Text("Full appointment details will be shared after approval.", fontSize = 11.sp, color = Ink.copy(.6f)) }
+            AuraCard("Home address") { FormField(address, onAddress, "Door number, street, area and PIN code", multiline = true); addresses.forEach { TextButton(onClick = { onAddress(it) }) { Text("Use $it", color = AccentRose, fontSize = 10.sp) } }; Text("Illustrative travel charge: ${money(travelCharge)}. Admin confirms the final amount.", color = AccentRose, fontSize = 11.sp) }
+        } else AuraCard("Studio location") { Text("Swathi’s Studio, Chennai", color = PrimaryText, fontWeight = FontWeight.Bold); Text("Full appointment details will be shared after approval.", fontSize = 11.sp, color = SecondaryText.copy(.6f)) }
         FormField(instructions, onInstructions, "Special instructions (optional)", multiline = true)
-        AuraCard("Reference photos (optional)") { SecondaryAction("Add saree / style reference photos", { referencePicker.launch("image/*") }); Text(if (referenceCount > 0) "$referenceCount photo(s) selected for this demo booking." else "No reference photos selected.", color = Ink.copy(.6f), fontSize = 10.sp); Text("Selected photos remain local to this preview; cloud upload is not connected.", color = Burgundy, fontSize = 10.sp) }
+        AuraCard("Reference photos (optional)") { SecondaryAction("Add saree / style reference photos", { referencePicker.launch("image/*") }); Text(if (referenceCount > 0) "$referenceCount photo(s) selected for this demo booking." else "No reference photos selected.", color = SecondaryText.copy(.6f), fontSize = 10.sp); Text("Selected photos remain local to this preview; cloud upload is not connected.", color = AccentRose, fontSize = 10.sp) }
         PrimaryAction("Continue to booking summary", next)
     }
 }
 @Composable private fun BookingSummaryScreen(cart: List<CartLine>, date: String, slot: String, location: String, address: String, instructions: String, travel: Int, offers: List<PreviewOffer>, selectedOffer: String, onOffer: (String) -> Unit, discount: Int, accepted: Boolean, onAccepted: (Boolean) -> Unit, policy: () -> Unit, submit: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Booking Summary", "Review your services and appointment before submitting.")
-        AuraCard("Appointment") { Text("$date · $slot", color = Plum, fontWeight = FontWeight.Bold); Text(location, color = Ink); Text(address, color = Ink.copy(.65f), fontSize = 11.sp); if (instructions.isNotBlank()) Text("Note: $instructions", fontSize = 11.sp) }
+        AuraCard("Appointment") { Text("$date · $slot", color = PrimaryText, fontWeight = FontWeight.Bold); Text(location, color = SecondaryText); Text(address, color = SecondaryText.copy(.65f), fontSize = 11.sp); if (instructions.isNotBlank()) Text("Note: $instructions", fontSize = 11.sp) }
         AuraCard("${cart.size} Saree(s) · ${cart.size} Service(s)") {
-            cart.forEach { Row { Column(Modifier.weight(1f)) { Text(it.saree, color = Plum, fontWeight = FontWeight.Bold, fontSize = 12.sp); Text(it.service.name, color = Ink.copy(.62f), fontSize = 10.sp) }; Text(money(it.service.price), color = Plum, fontWeight = FontWeight.Bold) } }
+            cart.forEach { Row { Column(Modifier.weight(1f)) { Text(it.saree, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 12.sp); Text(it.service.name, color = SecondaryText.copy(.62f), fontSize = 10.sp) }; Text(money(it.service.price), color = PrimaryText, fontWeight = FontWeight.Bold) } }
         }
         val subtotal = cart.sumOf { it.service.price }
         AuraCard("Offers & discounts") {
@@ -1240,19 +1287,19 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                 selected.discountPercent > 0 -> "${selected.discountPercent}% discount applied."
                 selected.flatDiscount > 0 -> "${money(selected.flatDiscount.coerceAtMost(subtotal))} flat discount applied."
                 else -> selected.detail
-            }, color = Burgundy, fontSize = 10.sp)
+            }, color = AccentRose, fontSize = 10.sp)
         }
         val payable = (subtotal + travel - discount).coerceAtLeast(0)
-        AuraCard("Price breakdown") { PriceRow("Subtotal", money(subtotal)); PriceRow("Travel charges", money(travel)); if (discount > 0) PriceRow("Offer discount", "−${money(discount)}"); PriceRow("Total amount", money(payable), true); PriceRow("20% advance after approval", money((payable + 4) / 5)); Text("Remaining balance is paid directly to Swathi in cash or UPI after service.", color = Ink.copy(.6f), fontSize = 10.sp) }
-        AuraCard("Cancellation & refund policy") { Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(accepted, onAccepted); Text("I have read and agree to the cancellation and refund policy.", fontSize = 11.sp, color = Ink) }; TextButton(onClick = policy) { Text("Read full policy", color = Burgundy) } }
-        Text("No payment is due now. Admin approval is required before advance payment.", color = Burgundy, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+        AuraCard("Price breakdown") { PriceRow("Subtotal", money(subtotal)); PriceRow("Travel charges", money(travel)); if (discount > 0) PriceRow("Offer discount", "−${money(discount)}"); PriceRow("Total amount", money(payable), true); PriceRow("20% advance after approval", money((payable + 4) / 5)); Text("Remaining balance is paid directly to Swathi in cash or UPI after service.", color = SecondaryText.copy(.6f), fontSize = 10.sp) }
+        AuraCard("Cancellation & refund policy") { Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(accepted, onAccepted); Text("I have read and agree to the cancellation and refund policy.", fontSize = 11.sp, color = SecondaryText) }; TextButton(onClick = policy) { Text("Read full policy", color = AccentRose) } }
+        Text("No payment is due now. Admin approval is required before advance payment.", color = AccentRose, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
         PrimaryAction("Submit Booking Request", submit, enabled = accepted && cart.isNotEmpty())
     }
 }
-@Composable private fun PriceRow(label: String, value: String, strong: Boolean = false) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = if (strong) Plum else Ink.copy(.7f), fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal, fontSize = 12.sp); Text(value, color = Plum, fontWeight = if (strong) FontWeight.Bold else FontWeight.SemiBold, fontSize = 12.sp) } }
+@Composable private fun PriceRow(label: String, value: String, strong: Boolean = false) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = if (strong) PrimaryText else SecondaryText.copy(.7f), fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal, fontSize = 12.sp); Text(value, color = PrimaryText, fontWeight = if (strong) FontWeight.Bold else FontWeight.SemiBold, fontSize = 12.sp) } }
 @Composable private fun RequestSubmittedScreen(id: String, track: () -> Unit, home: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Default.CheckCircle, null, tint = Success, modifier = Modifier.size(72.dp)); Text("Request Submitted", color = Plum, fontSize = 27.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold); Text("Your booking request has been sent for admin review.", color = Ink.copy(.65f), textAlign = TextAlign.Center); DemoTag("APPROVAL PENDING"); Text(id, color = Burgundy, fontWeight = FontWeight.Bold); Text("You will receive an update through WhatsApp. Payment is requested only after approval.", textAlign = TextAlign.Center, fontSize = 12.sp); PrimaryAction("Track booking", track); SecondaryAction("Back to home", home)
+        Icon(Icons.Default.CheckCircle, null, tint = Success, modifier = Modifier.size(72.dp)); Text("Request Submitted", color = PrimaryText, fontSize = 27.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold); Text("Your booking request has been sent for admin review.", color = SecondaryText.copy(.65f), textAlign = TextAlign.Center); DemoTag("APPROVAL PENDING"); Text(id, color = AccentRose, fontWeight = FontWeight.Bold); Text("You will receive an update through WhatsApp. Payment is requested only after approval.", textAlign = TextAlign.Center, fontSize = 12.sp); PrimaryAction("Track booking", track); SecondaryAction("Back to home", home)
     }
 }
 @Composable private fun BookingHistoryScreen(bookings: List<PreviewBooking>, filter: String, onFilter: (String) -> Unit, open: (PreviewBooking) -> Unit) {
@@ -1294,12 +1341,12 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     }
 }
 @Composable private fun BookingCard(b: PreviewBooking, open: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = open), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = open), colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(b.id, color = Plum, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), fontSize = 12.sp); StatusPill(b.status) }
-            Text("${b.date} · ${b.slot} · ${b.lines.size} item(s)", color = Ink.copy(.68f), fontSize = 11.sp)
-            Text(b.lines.joinToString { it.service.name }, color = Ink, fontSize = 12.sp)
-            Text(money(b.total), color = Plum, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(b.id, color = PrimaryText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), fontSize = 12.sp); StatusPill(b.status) }
+            Text("${b.date} · ${b.slot} · ${b.lines.size} item(s)", color = SecondaryText.copy(.68f), fontSize = 11.sp)
+            Text(b.lines.joinToString { it.service.name }, color = SecondaryText, fontSize = 12.sp)
+            Text(money(b.total), color = PrimaryText, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1311,11 +1358,11 @@ private fun serviceArtwork(service: BoutiqueService): Int {
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Booking Details", booking.id)
-        AuraCard("Booking status") { StatusPill(booking.status); Text("${booking.date} · ${booking.slot}", color = Plum, fontWeight = FontWeight.Bold); Text("${booking.location} · ${booking.address}", fontSize = 11.sp, color = Ink.copy(.7f)); Text("Customer: ${booking.customer} · ${booking.phone}", fontSize = 11.sp) }
+        AuraCard("Booking status") { StatusPill(booking.status); Text("${booking.date} · ${booking.slot}", color = PrimaryText, fontWeight = FontWeight.Bold); Text("${booking.location} · ${booking.address}", fontSize = 11.sp, color = SecondaryText.copy(.7f)); Text("Customer: ${booking.customer} · ${booking.phone}", fontSize = 11.sp) }
         AuraCard("Service items") { booking.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", money(it.service.price)) }; Divider(); PriceRow("Subtotal", money(booking.subtotal)); PriceRow("Travel", money(booking.travel)); PriceRow("Discount", "−${money(booking.discount)}"); PriceRow("Total", money(booking.total), true); PriceRow("Advance (20%)", money(booking.advance)); PriceRow("Balance", money(booking.balance)) }
         AuraCard("Booking timeline", "Request → approval → advance verification → service → balance") {
             val steps = listOf("Request submitted", "Admin approved", "Advance verified", "Staff assigned", "Service completed", "Balance settled")
-            steps.forEachIndexed { i, step -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (i <= timelinePosition(booking)) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (i <= timelinePosition(booking)) Success else Blush, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(8.dp)); Text(step, color = if (i <= timelinePosition(booking)) Plum else Ink.copy(.45f), fontSize = 11.sp) } }
+            steps.forEachIndexed { i, step -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (i <= timelinePosition(booking)) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (i <= timelinePosition(booking)) Success else BorderSubtle, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(8.dp)); Text(step, color = if (i <= timelinePosition(booking)) PrimaryText else SecondaryText.copy(.45f), fontSize = 11.sp) } }
         }
         if (workspace == Workspace.CUSTOMER) {
             if (booking.status == "Approved – Awaiting Advance") PrimaryAction("Pay 20% Advance", onPay)
@@ -1326,10 +1373,10 @@ private fun serviceArtwork(service: BoutiqueService): Int {
             if (booking.status == "Request Submitted") { PrimaryAction("Approve booking", onAdminApprove); SecondaryAction("Reject booking", onAdminReject) }
             if (booking.status == "UTR Submitted – Awaiting Verification") SecondaryAction("Open payment verification", onUTR)
             if (booking.status == "Advance Verified – Confirmed") PrimaryAction("Assign staff", onStaffAssign)
-            if (booking.status == "Completed – Awaiting Balance") Text("Record remaining balance in Payment Ledger.", color = Burgundy, fontSize = 11.sp)
+            if (booking.status == "Completed – Awaiting Balance") Text("Record remaining balance in Payment Ledger.", color = AccentRose, fontSize = 11.sp)
         }
-        if (workspace == Workspace.STAFF) Text("Staff workspace contains only information for currently assigned appointments.", fontSize = 11.sp, color = Burgundy)
-        TextButton(onClick = onTrack) { Text("Refresh timeline", color = Burgundy) }
+        if (workspace == Workspace.STAFF) Text("Staff workspace contains only information for currently assigned appointments.", fontSize = 11.sp, color = AccentRose)
+        TextButton(onClick = onTrack) { Text("Refresh timeline", color = AccentRose) }
     }
 }
 private fun timelinePosition(b: PreviewBooking): Int = when {
@@ -1344,20 +1391,20 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 @Composable private fun ReceiptScreen(b: PreviewBooking) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Booking Receipt", b.id, "DEMO RECEIPT")
-        AuraCard("Swathi’s Drape Aura") { Text("Service receipt · ${b.date}", color = Ink.copy(.65f), fontSize = 11.sp); Text("Customer: ${b.customer}", color = Plum, fontWeight = FontWeight.Bold); Text("Appointment: ${b.slot} · ${b.location}", color = Ink, fontSize = 11.sp) }
+        AuraCard("Swathi’s Drape Aura") { Text("Service receipt · ${b.date}", color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("Customer: ${b.customer}", color = PrimaryText, fontWeight = FontWeight.Bold); Text("Appointment: ${b.slot} · ${b.location}", color = SecondaryText, fontSize = 11.sp) }
         AuraCard("Itemised services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", money(it.service.price)) }; PriceRow("Subtotal", money(b.subtotal)); PriceRow("Travel charges", money(b.travel)); if (b.discount > 0) PriceRow("Discount", "−${money(b.discount)}"); PriceRow("Total booking value", money(b.total), true) }
         AuraCard("Payment record") { PriceRow("Advance verified", money(if (b.status.contains("Advance Verified") || b.balanceSettled || b.staffStep > 0) b.advance else 0)); PriceRow("Balance received", money(b.balanceCollected)); PriceRow("Balance method", b.balanceMethod.ifBlank { "Not recorded" }); PriceRow("Refund recorded", money(b.refund)); PriceRow("Booking status", b.status, true) }
-        Text("Illustrative receipt for design preview only. No tax invoice or legal receipt is generated.", color = Burgundy, fontSize = 10.sp)
+        Text("Illustrative receipt for design preview only. No tax invoice or legal receipt is generated.", color = AccentRose, fontSize = 10.sp)
     }
 }
 
 @Composable private fun UpiPaymentScreen(b: PreviewBooking, submitUtr: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Pay Advance", "Booking ${b.id}")
-        AuraCard("20% advance payment") { Text(money(b.advance), fontSize = 30.sp, color = Plum, fontWeight = FontWeight.Bold); Text("Total booking value: ${money(b.total)}", color = Ink.copy(.65f), fontSize = 11.sp) }
-        Box(Modifier.size(190.dp).clip(RoundedCornerShape(15.dp)).background(Color.White).border(1.dp, Blush, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.QrCode2, null, tint = Plum, modifier = Modifier.size(105.dp)); Text("DEMO QR", color = Burgundy, fontWeight = FontWeight.Bold) } }
-        Text("Demo UPI reference only — do not make a real payment from this preview.", color = Burgundy, fontSize = 11.sp, textAlign = TextAlign.Center)
-        Text("UPI ID: ${"swathisdrapeaura.demo@upi"}", color = Plum, fontWeight = FontWeight.Bold)
+        AuraCard("20% advance payment") { Text(money(b.advance), fontSize = 30.sp, color = PrimaryText, fontWeight = FontWeight.Bold); Text("Total booking value: ${money(b.total)}", color = SecondaryText.copy(.65f), fontSize = 11.sp) }
+        Box(Modifier.size(190.dp).clip(RoundedCornerShape(15.dp)).background(Color.White).border(1.dp, Champagne, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.QrCode2, null, tint = QrInk, modifier = Modifier.size(105.dp)); Text("DEMO QR", color = QrInk, fontWeight = FontWeight.Bold) } }
+        Text("Demo UPI reference only — do not make a real payment from this preview.", color = AccentRose, fontSize = 11.sp, textAlign = TextAlign.Center)
+        Text("UPI ID: ${"swathisdrapeaura.demo@upi"}", color = PrimaryText, fontWeight = FontWeight.Bold)
         PrimaryAction("I have paid — submit UTR", submitUtr)
     }
 }
@@ -1368,15 +1415,15 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         FormField(utr, onUtr, "UTR / Transaction ID")
         SecondaryAction("Upload payment screenshot (optional)", { picker.launch("image/*") })
         if (photoAttached) StatusPill("Payment screenshot selected")
-        Text("Submitting a UTR is only a payment claim. Admin verification is required before confirmation.", color = Burgundy, fontSize = 11.sp)
+        Text("Submitting a UTR is only a payment claim. Admin verification is required before confirmation.", color = AccentRose, fontSize = 11.sp)
         PrimaryAction("Submit for verification", submit, enabled = utr.isNotBlank())
     }
 }
 @Composable private fun CancellationPolicyScreen(back: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Cancellation & Refund Policy", "Preview policy. Final windows and refund amounts remain admin-configurable.")
-        listOf("Before admin approval" to "The customer may submit a cancellation request for owner review.", "After approval" to "The owner reviews the request against the policy accepted with the booking.", "After advance verification" to "The owner determines any authorised refund and records the amount.", "After staff assignment" to "Cancellation and rescheduling are reviewed against service capacity and the accepted policy.", "Rescheduling" to "A new date and slot are subject to staff and slot availability.", "Refund processing" to "Admin records the authorised refund amount and payment method after review.").forEach { (a, b) -> AuraCard(a) { Text(b, color = Ink.copy(.7f), fontSize = 12.sp) } }
-        Text("Exact cancellation time windows and refund percentages are not configured in this demo and must be set by the owner before launch.", color = Burgundy, fontSize = 11.sp)
+        listOf("Before admin approval" to "The customer may submit a cancellation request for owner review.", "After approval" to "The owner reviews the request against the policy accepted with the booking.", "After advance verification" to "The owner determines any authorised refund and records the amount.", "After staff assignment" to "Cancellation and rescheduling are reviewed against service capacity and the accepted policy.", "Rescheduling" to "A new date and slot are subject to staff and slot availability.", "Refund processing" to "Admin records the authorised refund amount and payment method after review.").forEach { (a, b) -> AuraCard(a) { Text(b, color = SecondaryText.copy(.7f), fontSize = 12.sp) } }
+        Text("Exact cancellation time windows and refund percentages are not configured in this demo and must be set by the owner before launch.", color = AccentRose, fontSize = 11.sp)
         PrimaryAction("Back", back)
     }
 }
@@ -1387,7 +1434,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) { ScreenTitle("Request Reschedule", "Choose a preferred new appointment date and time."); listOf("22 Dec 2026", "23 Dec 2026", "24 Dec 2026", "26 Dec 2026").forEach { FilterChip(selected = date == it, onClick = { onDate(it) }, label = { Text(it) }) }; listOf("09:30 AM", "11:00 AM", "02:00 PM", "04:00 PM").forEach { FilterChip(selected = slot == it, onClick = { onSlot(it) }, label = { Text(it) }) }; PrimaryAction("Submit reschedule request", submit) }
 }
 @Composable private fun FeedbackScreen(rating: Int, onRating: (Int) -> Unit, text: String, onText: (String) -> Unit, submit: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) { ScreenTitle("Give Feedback", "Share your experience with Swathi’s Drape Aura."); Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) { (1..5).forEach { i -> IconButton(onClick = { onRating(i) }) { Icon(Icons.Default.Star, null, tint = if (i <= rating) Champagne else Blush, modifier = Modifier.size(32.dp)) } } }; FormField(text, onText, "Your comments (optional)", multiline = true); PrimaryAction("Submit feedback", submit) }
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) { ScreenTitle("Give Feedback", "Share your experience with Swathi’s Drape Aura."); Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) { (1..5).forEach { i -> IconButton(onClick = { onRating(i) }) { Icon(Icons.Default.Star, null, tint = if (i <= rating) Champagne else BorderSubtle, modifier = Modifier.size(32.dp)) } } }; FormField(text, onText, "Your comments (optional)", multiline = true); PrimaryAction("Submit feedback", submit) }
 }
 
 @Composable private fun AdminDashboard(
@@ -1401,7 +1448,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Cash Recorded", money(collected), Modifier.weight(1f)); MetricCard("Bookings", bookings.size.toString(), Modifier.weight(1f)) }
         AuraCard("Booking approvals", "Requests that need owner attention") {
             val requests = bookings.filter { it.status == "Request Submitted" }
-            Text("${requests.size} booking request(s) pending review", color = Plum, fontWeight = FontWeight.Bold)
+            Text("${requests.size} booking request(s) pending review", color = PrimaryText, fontWeight = FontWeight.Bold)
             requests.take(3).forEach { BookingCard(it) { open(it) } }
             PrimaryAction("Review all bookings", { navigate(Page.ADMIN_BOOKINGS) })
         }
@@ -1418,9 +1465,9 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             filtered.forEach { b ->
                 AuraCard(b.id, "${b.customer} · ${b.date} · ${b.slot}") {
-                    StatusPill(b.status); Text(b.lines.joinToString { it.service.name }, color = Ink, fontSize = 11.sp); Text("Total ${money(b.total)}", color = Plum, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedButton(onClick = { open(b) }, modifier = Modifier.weight(1f)) { Text("Details", fontSize = 10.sp) }; if (b.status == "Request Submitted") Button(onClick = { change(b, "Approved – Awaiting Advance") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Plum)) { Text("Approve", fontSize = 10.sp) } }
-                    if (b.status == "Request Submitted") TextButton(onClick = { change(b, "Rejected") }) { Text("Reject request", color = Burgundy) }
+                    StatusPill(b.status); Text(b.lines.joinToString { it.service.name }, color = SecondaryText, fontSize = 11.sp); Text("Total ${money(b.total)}", color = PrimaryText, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedButton(onClick = { open(b) }, modifier = Modifier.weight(1f)) { Text("Details", fontSize = 10.sp) }; if (b.status == "Request Submitted") Button(onClick = { change(b, "Approved – Awaiting Advance") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = OnChampagne)) { Text("Approve", fontSize = 10.sp) } }
+                    if (b.status == "Request Submitted") TextButton(onClick = { change(b, "Rejected") }) { Text("Reject request", color = AccentRose) }
                 }
             }
             if (filtered.isEmpty()) EmptyScreen("No bookings in this filter")
@@ -1430,35 +1477,35 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 @Composable private fun AdminBookingDetailScreen(b: PreviewBooking, staff: List<String>, approve: () -> Unit, reject: () -> Unit, assign: () -> Unit, cancellation: () -> Unit, reschedule: () -> Unit, verifyPayment: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Booking Approval", b.id)
-        AuraCard("Customer & appointment") { Text(b.customer, color = Plum, fontWeight = FontWeight.Bold); Text(b.phone, color = Ink.copy(.65f), fontSize = 11.sp); Text("${b.date} · ${b.slot}", color = Ink); Text("${b.location} · ${b.address}", color = Ink.copy(.65f), fontSize = 11.sp); Text("Instructions: ${b.instructions.ifBlank { "None" }}", fontSize = 11.sp) }
+        AuraCard("Customer & appointment") { Text(b.customer, color = PrimaryText, fontWeight = FontWeight.Bold); Text(b.phone, color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("${b.date} · ${b.slot}", color = SecondaryText); Text("${b.location} · ${b.address}", color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("Instructions: ${b.instructions.ifBlank { "None" }}", fontSize = 11.sp) }
         AuraCard("Requested services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", money(it.service.price)) }; Divider(); PriceRow("Subtotal", money(b.subtotal)); PriceRow("Travel", money(b.travel)); PriceRow("Total", money(b.total), true); PriceRow("Advance due (20%)", money(b.advance)) }
-        AuraCard("Staff availability") { staff.forEach { Text("•  $it · demo staff profile", color = Ink, fontSize = 11.sp) } }
+        AuraCard("Staff availability") { staff.forEach { Text("•  $it · demo staff profile", color = SecondaryText, fontSize = 11.sp) } }
         if (b.status == "Request Submitted") { PrimaryAction("Approve booking", approve); SecondaryAction("Reject booking", reject) }
         if (b.status == "UTR Submitted – Awaiting Verification") PrimaryAction("Verify submitted UTR", verifyPayment)
         if (b.status.contains("Confirmed") || b.status == "Assigned") PrimaryAction("Assign / Reassign staff", assign)
         if (b.status == "Cancellation Requested") PrimaryAction("Review cancellation request", cancellation)
         if (b.status == "Reschedule Requested") PrimaryAction("Review reschedule request", reschedule)
-        Text("Approval does not collect payment. Customer must submit UTR and admin must verify it manually.", color = Burgundy, fontSize = 11.sp)
+        Text("Approval does not collect payment. Customer must submit UTR and admin must verify it manually.", color = AccentRose, fontSize = 11.sp)
     }
 }
 @Composable private fun CalendarAvailabilityScreen(bookings: List<PreviewBooking>, capacity: Int, onCapacity: (Int) -> Unit, open: (PreviewBooking) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Calendar & Availability", "Review appointment load and configure daily slot capacity.")
-        AuraCard("Daily capacity") { Text("Current capacity: $capacity appointments per slot", color = Plum, fontWeight = FontWeight.Bold); Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }; Text("$capacity", fontSize = 20.sp, color = Plum, fontWeight = FontWeight.Bold); OutlinedButton(onClick = { onCapacity(capacity + 1) }) { Text("+") } } }
-        AuraCard("December 2026", "Demo calendar view") { listOf("18 Dec", "19 Dec", "20 Dec", "21 Dec", "22 Dec", "23 Dec", "24 Dec").chunked(4).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { day -> Surface(color = SoftRose, shape = RoundedCornerShape(9.dp)) { Text(day, color = Plum, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.padding(10.dp)) } } } } }
+        AuraCard("Daily capacity") { Text("Current capacity: $capacity appointments per slot", color = PrimaryText, fontWeight = FontWeight.Bold); Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }; Text("$capacity", fontSize = 20.sp, color = PrimaryText, fontWeight = FontWeight.Bold); OutlinedButton(onClick = { onCapacity(capacity + 1) }) { Text("+") } } }
+        AuraCard("December 2026", "Demo calendar view") { listOf("18 Dec", "19 Dec", "20 Dec", "21 Dec", "22 Dec", "23 Dec", "24 Dec").chunked(4).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { day -> Surface(color = SelectedSurface, shape = RoundedCornerShape(9.dp)) { Text(day, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.padding(10.dp)) } } } } }
         AuraCard("Scheduled appointments") {
             bookings.sortedBy { it.date }.forEach { b -> MenuRow("${b.date} · ${b.slot}", "${b.customer} · ${b.status}", { open(b) }, b.staff) }
             if (bookings.isEmpty()) EmptyScreen("No bookings scheduled")
         }
-        Text("Blocked-date management is represented in the availability workflow; server-side slot holds are pending backend integration.", color = Burgundy, fontSize = 10.sp)
+        Text("Blocked-date management is represented in the availability workflow; server-side slot holds are pending backend integration.", color = AccentRose, fontSize = 10.sp)
     }
 }
 @Composable private fun StaffAssignmentScreen(b: PreviewBooking, staff: List<PreviewStaff>, assign: (String) -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Staff Assignment", "Select an active staff member for ${b.id}.")
-        AuraCard("Appointment") { Text("${b.customer} · ${b.date} · ${b.slot}", color = Plum, fontWeight = FontWeight.Bold); Text("${b.location} · ${b.address}", fontSize = 11.sp); Text(b.lines.joinToString { it.service.name }, fontSize = 11.sp) }
+        AuraCard("Appointment") { Text("${b.customer} · ${b.date} · ${b.slot}", color = PrimaryText, fontWeight = FontWeight.Bold); Text("${b.location} · ${b.address}", fontSize = 11.sp); Text(b.lines.joinToString { it.service.name }, fontSize = 11.sp) }
         staff.forEach { member ->
-            AuraCard(member.name, member.title) { Row(verticalAlignment = Alignment.CenterVertically) { StatusPill(if (member.active) member.leave else "Inactive"); Spacer(Modifier.weight(1f)); Text(if (b.staff == member.name) "Currently assigned" else "Available", color = Burgundy, fontSize = 10.sp) }; PrimaryAction("Assign ${member.name}", { assign(member.name) }, enabled = member.active && member.leave == "Available") }
+            AuraCard(member.name, member.title) { Row(verticalAlignment = Alignment.CenterVertically) { StatusPill(if (member.active) member.leave else "Inactive"); Spacer(Modifier.weight(1f)); Text(if (b.staff == member.name) "Currently assigned" else "Available", color = AccentRose, fontSize = 10.sp) }; PrimaryAction("Assign ${member.name}", { assign(member.name) }, enabled = member.active && member.leave == "Available") }
         }
         SecondaryAction("Back", back)
     }
@@ -1468,7 +1515,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         ScreenTitle("Payment Verification", "UTR is a customer claim. Verify the bank / UPI transaction before confirmation.")
         val pending = bookings.filter { it.status == "UTR Submitted – Awaiting Verification" }
         if (pending.isEmpty()) EmptyScreen("No UTR submissions awaiting review")
-        pending.forEach { b -> AuraCard(b.id, "${b.customer} · ${b.date}") { StatusPill(b.status); Text("UTR: ${b.utr}", color = Plum, fontWeight = FontWeight.Bold); PriceRow("Claimed advance", money(b.advance)); Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { OutlinedButton(onClick = { open(b) }, modifier = Modifier.weight(1f)) { Text("Details", fontSize = 10.sp) }; Button(onClick = { verify(b) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Plum)) { Text("Verify", fontSize = 10.sp) } }; TextButton(onClick = { reject(b) }) { Text("Reject UTR / request correction", color = Burgundy) } } }
+        pending.forEach { b -> AuraCard(b.id, "${b.customer} · ${b.date}") { StatusPill(b.status); Text("UTR: ${b.utr}", color = PrimaryText, fontWeight = FontWeight.Bold); PriceRow("Claimed advance", money(b.advance)); Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { OutlinedButton(onClick = { open(b) }, modifier = Modifier.weight(1f)) { Text("Details", fontSize = 10.sp) }; Button(onClick = { verify(b) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = OnChampagne)) { Text("Verify", fontSize = 10.sp) } }; TextButton(onClick = { reject(b) }) { Text("Reject UTR / request correction", color = AccentRose) } } }
     }
 }
 @Composable private fun PaymentLedgerScreen(bookings: List<PreviewBooking>, method: String, onMethod: (String) -> Unit, settle: (PreviewBooking, String) -> Unit) {
@@ -1476,7 +1523,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         ScreenTitle("Payment Ledger", "Separate booking value, advance, balance, refunds and collected cash.")
         AuraCard("Balance settlement method") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Cash", "UPI").forEach { FilterChip(selected = method == it, onClick = { onMethod(it) }, label = { Text(it) }) } }
-            Text("The customer pays the remaining balance directly to Swathi. Admin records the received amount here.", color = Ink.copy(.65f), fontSize = 10.sp)
+            Text("The customer pays the remaining balance directly to Swathi. Admin records the received amount here.", color = SecondaryText.copy(.65f), fontSize = 10.sp)
         }
         val verified = bookings.filter { it.status.contains("Advance Verified") || it.status == "Assigned" || it.status in listOf("Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled") }
         verified.forEach { b -> AuraCard(b.id, b.customer) {
@@ -1485,7 +1532,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             else if (b.balanceSettled) { StatusPill("Balance Settled · ${b.balanceMethod}"); PriceRow("Balance received", money(b.balanceCollected), true) }
             else StatusPill("Awaiting service completion")
         } }
-        Text("Cash / UPI balance settlement is recorded by Admin. Staff cannot view or collect financial information.", color = Burgundy, fontSize = 10.sp)
+        Text("Cash / UPI balance settlement is recorded by Admin. Staff cannot view or collect financial information.", color = AccentRose, fontSize = 10.sp)
     }
 }
 @Composable private fun ExpensesManagementScreen(
@@ -1515,17 +1562,17 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             FormField(amount, { amount = it }, "Amount in ₹", numeric = true)
             FormField(date, { date = it }, "Expense date")
             FormField(vendor, { vendor = it }, "Vendor / payee")
-            Text("Category", color = Plum, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("Category", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             listOf("Travel & Logistics", "Materials & Supplies", "Marketing & Ads", "Staff Payments", "Equipment", "Maintenance", "Utilities & Others", "Miscellaneous").chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { item -> FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item, fontSize = 9.sp) }) } }
             }
-            Text("Payment method", color = Plum, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("Payment method", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Cash", "UPI", "Bank transfer").forEach { item -> FilterChip(selected = method == item, onClick = { method = item }, label = { Text(item, fontSize = 10.sp) }) } }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = recurring, onCheckedChange = { recurring = it }, colors = CheckboxDefaults.colors(checkedColor = Burgundy))
-                Text("Recurring expense", color = Ink, fontSize = 11.sp)
+                Checkbox(checked = recurring, onCheckedChange = { recurring = it }, colors = CheckboxDefaults.colors(checkedColor = AccentRose))
+                Text("Recurring expense", color = SecondaryText, fontSize = 11.sp)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { picker.launch("image/*") }) { Text("Attach receipt", color = Burgundy, fontSize = 10.sp) }
+                TextButton(onClick = { picker.launch("image/*") }) { Text("Attach receipt", color = AccentRose, fontSize = 10.sp) }
             }
             if (receiptUri.isNotBlank()) StatusPill("Receipt selected")
             PrimaryAction(if (editingId == null) "Save expense" else "Update expense", {
@@ -1541,18 +1588,18 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(item.title, color = Plum, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            Text("${item.category} · ${item.date} · ${item.vendor}", color = Ink.copy(.62f), fontSize = 9.sp)
-                            Text("${item.method}${if (item.recurring) " · Recurring" else ""}", color = Ink.copy(.55f), fontSize = 9.sp)
+                            Text(item.title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text("${item.category} · ${item.date} · ${item.vendor}", color = SecondaryText.copy(.62f), fontSize = 9.sp)
+                            Text("${item.method}${if (item.recurring) " · Recurring" else ""}", color = SecondaryText.copy(.55f), fontSize = 9.sp)
                         }
-                        Column(horizontalAlignment = Alignment.End) { Text(money(item.amount), color = Plum, fontWeight = FontWeight.Bold); StatusPill(item.status) }
+                        Column(horizontalAlignment = Alignment.End) { Text(money(item.amount), color = PrimaryText, fontWeight = FontWeight.Bold); StatusPill(item.status) }
                     }
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { editingId = item.id; title = item.title; amount = item.amount.toString(); category = item.category; vendor = item.vendor; date = item.date; method = item.method; recurring = item.recurring; receiptUri = item.receiptUri }) { Text("Edit", color = Burgundy, fontSize = 10.sp) }
-                        TextButton(onClick = { toggle(item.id) }) { Text(if (item.status == "Paid") "Mark pending" else "Mark paid", color = Burgundy, fontSize = 10.sp) }
-                        TextButton(onClick = { delete(item.id); if (editingId == item.id) { editingId = null; title = ""; amount = ""; vendor = "" } }) { Text("Delete", color = Burgundy, fontSize = 10.sp) }
+                        TextButton(onClick = { editingId = item.id; title = item.title; amount = item.amount.toString(); category = item.category; vendor = item.vendor; date = item.date; method = item.method; recurring = item.recurring; receiptUri = item.receiptUri }) { Text("Edit", color = AccentRose, fontSize = 10.sp) }
+                        TextButton(onClick = { toggle(item.id) }) { Text(if (item.status == "Paid") "Mark pending" else "Mark paid", color = AccentRose, fontSize = 10.sp) }
+                        TextButton(onClick = { delete(item.id); if (editingId == item.id) { editingId = null; title = ""; amount = ""; vendor = "" } }) { Text("Delete", color = AccentRose, fontSize = 10.sp) }
                     }
-                    Divider(color = Blush.copy(.55f))
+                    Divider(color = BorderSubtle.copy(.55f))
                 }
             }
         }
@@ -1569,7 +1616,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle(name, "Customer CRM profile")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Bookings", bookings.size.toString(), Modifier.weight(1f)); MetricCard("Lifetime booking value", money(bookings.sumOf { it.total }), Modifier.weight(1f)) }
-        AuraCard("Preferences & notes") { Text("Preferred contact: WhatsApp", color = Ink, fontSize = 11.sp); Text("Customer tags and personal preferences are demo fields.", color = Ink.copy(.6f), fontSize = 10.sp) }
+        AuraCard("Preferences & notes") { Text("Preferred contact: WhatsApp", color = SecondaryText, fontSize = 11.sp); Text("Customer tags and personal preferences are demo fields.", color = SecondaryText.copy(.6f), fontSize = 10.sp) }
         AuraCard("Booking history") { bookings.forEach { BookingCard(it) { open(it) } } }
     }
 }
@@ -1585,7 +1632,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             var editName by remember(service.id, service.name) { mutableStateOf(service.name) }
             var editPrice by remember(service.id, service.price) { mutableStateOf(service.price.toString()) }
             AuraCard(service.name, service.category) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text(money(service.price), color = Plum, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(if (service.active) "Active" else "Inactive") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(money(service.price), color = PrimaryText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(if (service.active) "Active" else "Inactive") }
                 FormField(editName, { editName = it }, "Service display name")
                 FormField(editPrice, { editPrice = it }, "Service price in ₹", numeric = true)
                 PrimaryAction("Save service changes", {
@@ -1595,7 +1642,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { toggle(service.id) }, modifier = Modifier.weight(1f)) { Text(if (service.active) "Disable service" else "Enable service", fontSize = 10.sp) }
                 }
-                Text("Disabling removes this service from the customer catalogue without deleting existing booking snapshots.", color = Ink.copy(.58f), fontSize = 9.sp)
+                Text("Disabling removes this service from the customer catalogue without deleting existing booking snapshots.", color = SecondaryText.copy(.58f), fontSize = 9.sp)
             }
         }
     }
@@ -1621,12 +1668,12 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         offers.forEachIndexed { i, o -> AuraCard(o.name, o.detail) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (o.discountPercent > 0) "${o.discountPercent}% discount" else if (o.flatDiscount > 0) "${money(o.flatDiscount)} flat discount" else "Promotion", color = Plum, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("Minimum ${o.minSarees} saree(s)", color = Ink.copy(.6f), fontSize = 10.sp)
+                    Text(if (o.discountPercent > 0) "${o.discountPercent}% discount" else if (o.flatDiscount > 0) "${money(o.flatDiscount)} flat discount" else "Promotion", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Minimum ${o.minSarees} saree(s)", color = SecondaryText.copy(.6f), fontSize = 10.sp)
                 }
                 StatusPill(if (o.active) "Active" else "Paused")
             }
-            TextButton(onClick = { toggle(i) }) { Text(if (o.active) "Pause offer" else "Activate offer", color = Burgundy) }
+            TextButton(onClick = { toggle(i) }) { Text(if (o.active) "Pause offer" else "Activate offer", color = AccentRose) }
         } }
     }
 }
@@ -1651,19 +1698,19 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 carouselTitles.forEachIndexed { i, title -> MenuRow("Slide ${i + 1}", title, { setIndex(i); slideTitle = title }, if (index == i) "SELECTED" else null) }
                 FormField(slideTitle, { slideTitle = it }, "Selected slide heading")
                 PrimaryAction("Save selected carousel slide", { if (slideTitle.isNotBlank() && index in carouselTitles.indices) carouselTitles[index] = slideTitle.trim(); save() })
-                Text("At least five slides are retained. The customer home carousel advances every two seconds and loops continuously.", color = Ink.copy(.62f), fontSize = 10.sp)
+                Text("At least five slides are retained. The customer home carousel advances every two seconds and loops continuously.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
             }
             "Banners" -> AuraCard("Promotional banner") {
                 FormField(promoHeadline, onPromoHeadline, "Banner headline")
                 FormField(promoCaption, onPromoCaption, "Banner caption", multiline = true)
                 PrimaryAction("Publish banner to customer home", save)
-                Text("The headline and caption update the customer home hero banner in this demo session.", color = Ink.copy(.62f), fontSize = 10.sp)
+                Text("The headline and caption update the customer home hero banner in this demo session.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
             }
             "Gallery" -> AuraCard("Work gallery & before / after") {
                 FormField(entryTitle, { entryTitle = it }, "Gallery item title")
                 PrimaryAction("Add gallery item", { if (entryTitle.isNotBlank()) { gallery.add(entryTitle.trim()); entryTitle = ""; save() } })
                 gallery.forEachIndexed { i, item -> MenuRow(item, "Customer-facing gallery collection", { gallery.removeAt(i); save() }, "REMOVE") }
-                Text("The title list is shared with the customer gallery. Photos remain approved-board preview crops until original assets are uploaded.", color = Burgundy, fontSize = 10.sp)
+                Text("The title list is shared with the customer gallery. Photos remain approved-board preview crops until original assets are uploaded.", color = AccentRose, fontSize = 10.sp)
             }
             "Testimonials" -> AuraCard("Customer testimonials") {
                 FormField(entryTitle, { entryTitle = it }, "Customer name")
@@ -1678,7 +1725,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 faqs.forEachIndexed { i, item -> MenuRow(item.question, item.answer, { faqs.removeAt(i); save() }, "REMOVE") }
             }
         }
-        Text("Content edits are shared across customer screens for this local demo session. Firebase publishing and cloud image uploads are not connected.", color = Burgundy, fontSize = 10.sp)
+        Text("Content edits are shared across customer screens for this local demo session. Firebase publishing and cloud image uploads are not connected.", color = AccentRose, fontSize = 10.sp)
     }
 }
 @Composable private fun StaffAdminScreen(staff: List<PreviewStaff>, newName: String, onName: (String) -> Unit, add: () -> Unit, toggle: (Int) -> Unit, toggleLeave: (Int) -> Unit, assignment: () -> Unit) {
@@ -1693,13 +1740,13 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             }
         } }
         PrimaryAction("Assign or reassign booking", assignment)
-        Text("Staff demo roles do not have access to financial, refund, customer CRM or business settings screens.", color = Burgundy, fontSize = 10.sp)
+        Text("Staff demo roles do not have access to financial, refund, customer CRM or business settings screens.", color = AccentRose, fontSize = 10.sp)
     }
 }
 @Composable private fun ReportsScreen(bookings: List<PreviewBooking>, revenue: Int, collected: Int, outstanding: Int, expenses: Int, profit: Int, export: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Reports & Exports", "Operational summaries and finance reports · demo records")
-        listOf("Total booking value" to money(bookings.sumOf { it.total }), "Completed revenue" to money(revenue), "Advance collected" to money(collected), "Outstanding balance" to money(outstanding), "Operating expenses" to money(expenses), "Operating result" to money(profit)).forEach { (a, b) -> AuraCard(a) { Text(b, color = Plum, fontWeight = FontWeight.Bold, fontSize = 20.sp) } }
+        listOf("Total booking value" to money(bookings.sumOf { it.total }), "Completed revenue" to money(revenue), "Advance collected" to money(collected), "Outstanding balance" to money(outstanding), "Operating expenses" to money(expenses), "Operating result" to money(profit)).forEach { (a, b) -> AuraCard(a) { Text(b, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 20.sp) } }
         PrimaryAction("Export CSV (demo)", export)
     }
 }
@@ -1707,22 +1754,22 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     var travelInput by remember(travelCharge) { mutableStateOf(travelCharge.toString()) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Business Settings", "Configurable business policies and operating preferences.")
-        AuraCard("Payment settings") { FormField(upi, onUpi, "UPI ID / payment instructions"); Text("Do not use demo payment details for real transactions.", color = Burgundy, fontSize = 10.sp) }
+        AuraCard("Payment settings") { FormField(upi, onUpi, "UPI ID / payment instructions"); Text("Do not use demo payment details for real transactions.", color = AccentRose, fontSize = 10.sp) }
         AuraCard("Support details") { FormField(support, onSupport, "Customer support number") }
-        AuraCard("Availability") { Text("Default capacity per slot: $capacity", color = Plum, fontWeight = FontWeight.Bold); Row { OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }; OutlinedButton(onClick = { onCapacity(capacity + 1) }) { Text("+") } } }
+        AuraCard("Availability") { Text("Default capacity per slot: $capacity", color = PrimaryText, fontWeight = FontWeight.Bold); Row { OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }; OutlinedButton(onClick = { onCapacity(capacity + 1) }) { Text("+") } } }
         AuraCard("Travel charges") {
             FormField(travelInput, { travelInput = it }, "Default home-service travel charge in ₹", numeric = true)
             PrimaryAction("Save travel charge", { travelInput.toIntOrNull()?.takeIf { it >= 0 }?.let(onTravelCharge) })
-            Text("The saved demo charge is reflected in the location screen and booking summary. Admin can still review the final amount.", color = Ink.copy(.62f), fontSize = 10.sp)
+            Text("The saved demo charge is reflected in the location screen and booking summary. Admin can still review the final amount.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
         }
         MenuRow("Cancellation & refund policy", "Review current preview policy", policy)
-        listOf("WhatsApp Business provider configuration", "Language: English / Tamil", "Branch management", "Backup and data export", "Privacy and terms").forEach { Text("•  $it · integration / configuration pending", color = Ink, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp)) }
+        listOf("WhatsApp Business provider configuration", "Language: English / Tamil", "Branch management", "Backup and data export", "Privacy and terms").forEach { Text("•  $it · integration / configuration pending", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp)) }
     }
 }
 @Composable private fun AuditScreen(events: List<String>) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         ScreenTitle("Audit History", "Recent demo actions and booking-state changes.")
-        events.forEachIndexed { i, e -> AuraCard("${i + 1}. $e", "Preview audit event") { Text("Local demo event · not written to a server", color = Ink.copy(.55f), fontSize = 10.sp) } }
+        events.forEachIndexed { i, e -> AuraCard("${i + 1}. $e", "Preview audit event") { Text("Local demo event · not written to a server", color = SecondaryText.copy(.55f), fontSize = 10.sp) } }
     }
 }
 @Composable private fun AdminMoreScreen(navigate: (Page) -> Unit) {
@@ -1738,7 +1785,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Assigned", bookings.size.toString(), Modifier.weight(1f)); MetricCard("In progress", bookings.count { it.status in listOf("Travelling", "Arrived", "In Progress") }.toString(), Modifier.weight(1f)) }
         bookings.forEach { BookingCard(it) { open(it) } }
         PrimaryAction("View all my tasks", tasks)
-        Text("No payments, refunds, revenue, CRM or business settings are exposed in staff workspace.", color = Burgundy, fontSize = 10.sp)
+        Text("No payments, refunds, revenue, CRM or business settings are exposed in staff workspace.", color = AccentRose, fontSize = 10.sp)
     }
 }
 @Composable private fun StaffTasksScreen(bookings: List<PreviewBooking>, open: (PreviewBooking) -> Unit) {
@@ -1753,16 +1800,16 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) attachPhoto(uri) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Appointment Details", b.id, "ASSIGNED")
-        AuraCard("Customer & location") { Text(b.customer, color = Plum, fontWeight = FontWeight.Bold); Text(b.phone, color = Ink.copy(.6f), fontSize = 11.sp); Text("${b.date} · ${b.slot}", color = Ink); Text(b.address, color = Ink.copy(.7f), fontSize = 11.sp); SecondaryAction("Open navigation", { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(b.address)}"))) }); SecondaryAction("Call customer", { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${b.phone}"))) }) }
+        AuraCard("Customer & location") { Text(b.customer, color = PrimaryText, fontWeight = FontWeight.Bold); Text(b.phone, color = SecondaryText.copy(.6f), fontSize = 11.sp); Text("${b.date} · ${b.slot}", color = SecondaryText); Text(b.address, color = SecondaryText.copy(.7f), fontSize = 11.sp); SecondaryAction("Open navigation", { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(b.address)}"))) }); SecondaryAction("Call customer", { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${b.phone}"))) }) }
         AuraCard("Services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", "Included") } }
-        AuraCard("Staff notes") { FormField(note, onNote, "Internal task note", multiline = true); SecondaryAction("Save task note", { saveNote(note) }); if (b.staffNotes.isNotBlank()) Text("Saved note: ${b.staffNotes}", color = Ink.copy(.65f), fontSize = 10.sp) }
+        AuraCard("Staff notes") { FormField(note, onNote, "Internal task note", multiline = true); SecondaryAction("Save task note", { saveNote(note) }); if (b.staffNotes.isNotBlank()) Text("Saved note: ${b.staffNotes}", color = SecondaryText.copy(.65f), fontSize = 10.sp) }
         AuraCard("Task progress") {
             val steps = listOf("Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
-            steps.forEachIndexed { i, name -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (i <= b.staffStep) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (i <= b.staffStep) Success else Blush); Spacer(Modifier.width(7.dp)); Text(name, color = Ink, fontSize = 12.sp) } }
+            steps.forEachIndexed { i, name -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (i <= b.staffStep) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (i <= b.staffStep) Success else BorderSubtle); Spacer(Modifier.width(7.dp)); Text(name, color = SecondaryText, fontSize = 12.sp) } }
             val next = (b.staffStep + 1).coerceAtMost(steps.lastIndex)
             PrimaryAction(if (b.staffStep >= steps.lastIndex) "Task completed" else "Mark ${steps[next]}", { update(next) }, enabled = b.staffStep < steps.lastIndex)
         }
-        AuraCard("Completion") { SecondaryAction("Add completion photo", { photoPicker.launch("image/*") }); if (photoAttached) StatusPill("Photo attached") else Text("No completion photo selected.", color = Ink.copy(.6f), fontSize = 10.sp); Text("Photo selection is local preview only; upload storage will be connected with Firebase.", color = Ink.copy(.6f), fontSize = 10.sp) }
+        AuraCard("Completion") { SecondaryAction("Add completion photo", { photoPicker.launch("image/*") }); if (photoAttached) StatusPill("Photo attached") else Text("No completion photo selected.", color = SecondaryText.copy(.6f), fontSize = 10.sp); Text("Photo selection is local preview only; upload storage will be connected with Firebase.", color = SecondaryText.copy(.6f), fontSize = 10.sp) }
     }
 }
 
@@ -1777,7 +1824,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         ScreenTitle("Business Intelligence", "Performance insights · illustrative December 2026 data", "DEMO")
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("This Month", "Last Month", "This Year").forEach { FilterChip(selected = dateRange == it, onClick = { onDateRange(it) }, label = { Text(it, fontSize = 9.sp) }) } }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { tabs.forEach { t -> FilterChip(selected = active == t, onClick = { onActive(t) }, label = { Text(t, fontSize = 10.sp) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Plum, selectedLabelColor = Color.White)) } }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { tabs.forEach { t -> FilterChip(selected = active == t, onClick = { onActive(t) }, label = { Text(t, fontSize = 10.sp) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Champagne, selectedLabelColor = OnChampagne)) } }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (active) {
                 "Overview" -> {
@@ -1788,7 +1835,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                     AuraCard("Revenue & Profit Trends", "Total revenue and net operating profit · monthly") { LineTrendChart() }
                     AuraCard("Revenue Split", "Advance received 20% · Balance received 80%") { DonutSummary(listOf("Advance received" to "20%", "Balance received" to "80%")) }
                     AuraCard("Payment Collection") { ProgressLine("Actual cash collected", 88.3f); ProgressLine("Outstanding balance", 11.7f) }
-                    Text("These BI board values are fixed illustrative reference figures and are separate from the demo booking ledger.", color = Burgundy, fontSize = 10.sp)
+                    Text("These BI board values are fixed illustrative reference figures and are separate from the demo booking ledger.", color = AccentRose, fontSize = 10.sp)
                 }
                 "Revenue" -> {
                     MetricCard("Total Revenue", money(demoRevenue), Modifier.fillMaxWidth(), "+18.4% vs previous period")
@@ -1805,7 +1852,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 "Services" -> {
                     var serviceMeasure by remember { mutableStateOf("By Bookings") }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { listOf("By Bookings", "By Revenue", "By Margin").forEach { t -> FilterChip(selected = serviceMeasure == t, onClick = { serviceMeasure = t }, label = { Text(t, fontSize = 9.sp) }) } }
-                    Text("Showing service performance ${serviceMeasure.lowercase()}.", color = Ink.copy(.6f), fontSize = 10.sp)
+                    Text("Showing service performance ${serviceMeasure.lowercase()}.", color = SecondaryText.copy(.6f), fontSize = 10.sp)
                     listOf(Triple("Bridal Draping", "56 bookings · 32.6%", "₹2,24,000"), Triple("Madisar Draping", "28 bookings · 16.3%", "₹1,12,000"), Triple("Bridesmaid Draping", "38 bookings · 22.1%", "₹1,14,000"), Triple("Pre-pleated Saree Draping", "34 bookings · 19.8%", "₹1,70,000"), Triple("Pressed Pleats", "22 bookings · 12.8%", "₹1,10,000"), Triple("Fluffy Pleats", "18 bookings · 10.5%", "₹1,08,000")).forEachIndexed { i, row -> BiServiceRow(row.first, row.second, row.third, i) }
                 }
                 "Customers" -> {
@@ -1833,7 +1880,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 "Forecast" -> {
                     AuraCard("Forecast — Estimate", "Next 3 months · projected values") { ChartBars(listOf(70, 78, 88, 96), listOf("Dec", "Jan", "Feb", "Mar")) }
                     AuraCard("Key Forecast Insights") { PriceRow("Estimated revenue", "₹23,31,000"); PriceRow("Estimated bookings", "642"); PriceRow("Expected profit", "₹15,18,000"); PriceRow("Projected growth", "+28.6%", true) }
-                    Text("Forecast figures are estimates for design preview, not financial commitments.", fontSize = 10.sp, color = Burgundy)
+                    Text("Forecast figures are estimates for design preview, not financial commitments.", fontSize = 10.sp, color = AccentRose)
                 }
                 "Alerts" -> {
                     BIAlert("Low Conversion Rate", "Approval to confirmation dropped to 86.9% (−4.8%).", "Today")
@@ -1844,7 +1891,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             }
             Spacer(Modifier.height(10.dp))
         }
-        Text("DEMO DATA · BI board values are illustrative and are not live financial records.", color = Burgundy, fontSize = 9.sp, modifier = Modifier.padding(vertical = 5.dp))
+        Text("DEMO DATA · BI board values are illustrative and are not live financial records.", color = AccentRose, fontSize = 9.sp, modifier = Modifier.padding(vertical = 5.dp))
     }
 }
 @Composable private fun ChartBars(values: List<Int>, labels: List<String>) {
@@ -1852,9 +1899,9 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth().height(128.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
             values.forEachIndexed { i, v -> Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                Text(v.toString(), fontSize = 9.sp, color = Ink.copy(.55f))
-                Box(Modifier.width(25.dp).fillMaxHeight((v / max).coerceIn(.08f, 1f)).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(if (i == values.lastIndex) Burgundy else Blush))
-                Spacer(Modifier.height(5.dp)); Text(labels.getOrElse(i) { "" }, fontSize = 9.sp, color = Ink.copy(.65f))
+                Text(v.toString(), fontSize = 9.sp, color = SecondaryText.copy(.55f))
+                Box(Modifier.width(25.dp).fillMaxHeight((v / max).coerceIn(.08f, 1f)).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(if (i == values.lastIndex) AccentRose else BorderSubtle))
+                Spacer(Modifier.height(5.dp)); Text(labels.getOrElse(i) { "" }, fontSize = 9.sp, color = SecondaryText.copy(.65f))
             } }
         }
     }
@@ -1866,14 +1913,14 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     val labels = listOf("Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(Burgundy)); Spacer(Modifier.width(5.dp)); Text("Total Revenue", fontSize = 9.sp, color = Ink) }
-            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(Champagne)); Spacer(Modifier.width(5.dp)); Text("Net Operating Profit", fontSize = 9.sp, color = Ink) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(AccentRose)); Spacer(Modifier.width(5.dp)); Text("Total Revenue", fontSize = 9.sp, color = SecondaryText) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(Champagne)); Spacer(Modifier.width(5.dp)); Text("Net Operating Profit", fontSize = 9.sp, color = SecondaryText) }
         }
         Canvas(Modifier.fillMaxWidth().height(142.dp).padding(horizontal = 4.dp, vertical = 5.dp)) {
             val left = 12f; val right = size.width - 10f; val top = 8f; val bottom = size.height - 9f
             repeat(4) { i ->
                 val y = top + (bottom - top) * i / 3f
-                drawLine(Blush.copy(alpha = .65f), Offset(left, y), Offset(right, y), strokeWidth = 1f)
+                drawLine(BorderSubtle.copy(alpha = .65f), Offset(left, y), Offset(right, y), strokeWidth = 1f)
             }
             fun pathFor(values: List<Float>): Path {
                 val path = Path()
@@ -1884,19 +1931,19 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 }
                 return path
             }
-            drawPath(pathFor(revenue), Burgundy, style = Stroke(width = 3.2f, cap = StrokeCap.Round))
+            drawPath(pathFor(revenue), AccentRose, style = Stroke(width = 3.2f, cap = StrokeCap.Round))
             drawPath(pathFor(profit), Color(0xFFB88945), style = Stroke(width = 3f, cap = StrokeCap.Round))
-            listOf(revenue to Burgundy, profit to Color(0xFFB88945)).forEach { (series, color) -> series.forEachIndexed { i, value ->
+            listOf(revenue to AccentRose, profit to Color(0xFFB88945)).forEach { (series, color) -> series.forEachIndexed { i, value ->
                 val x = left + (right - left) * i / (series.size - 1); val y = bottom - (bottom - top) * (value / 80f)
                 drawCircle(Color.White, radius = 4.5f, center = Offset(x, y)); drawCircle(color, radius = 3.2f, center = Offset(x, y))
             } }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { labels.forEach { Text(it, fontSize = 9.sp, color = Ink.copy(.62f)) } }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { labels.forEach { Text(it, fontSize = 9.sp, color = SecondaryText.copy(.62f)) } }
     }
 }
 
 @Composable private fun DonutSummary(rows: List<Pair<String, String>>) {
-    val palette = listOf(Burgundy, Champagne, Blush, Plum, Color(0xFFB77A91), Color(0xFF9D8069))
+    val palette = listOf(AccentRose, Champagne, BorderSubtle, PrimaryText, Color(0xFFB77A91), Color(0xFF9D8069))
     val amounts = rows.map { it.second.filter { ch -> ch.isDigit() || ch == '.' }.toFloatOrNull() ?: 0f }
     val total = amounts.sum().takeIf { it > 0f } ?: rows.size.toFloat().coerceAtLeast(1f)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1911,24 +1958,24 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                     start += sweep
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(rows.firstOrNull()?.second ?: "", color = Plum, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text("Breakdown", color = Ink.copy(.58f), fontSize = 8.sp) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(rows.firstOrNull()?.second ?: "", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text("Breakdown", color = SecondaryText.copy(.58f), fontSize = 8.sp) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            rows.forEachIndexed { i, row -> Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(palette[i % palette.size])); Spacer(Modifier.width(6.dp)); Text(row.first, Modifier.weight(1f), color = Ink, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(row.second, color = Plum, fontSize = 9.sp, fontWeight = FontWeight.Bold) } }
+            rows.forEachIndexed { i, row -> Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(palette[i % palette.size])); Spacer(Modifier.width(6.dp)); Text(row.first, Modifier.weight(1f), color = SecondaryText, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(row.second, color = PrimaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold) } }
         }
     }
 }
 
 @Composable private fun BookingFunnel() {
     val funnel = listOf(Triple("Requests", 214, "100%"), Triple("Approved", 198, "92.5%"), Triple("Confirmed", 186, "86.9%"), Triple("Completed", 172, "80.4%"))
-    val colors = listOf(Plum, Burgundy, Color(0xFFB85C8B), Color(0xFFD68DAE))
+    val colors = listOf(PrimaryText, AccentRose, Color(0xFFB85C8B), Color(0xFFD68DAE))
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         funnel.forEachIndexed { i, row ->
             Box(Modifier.fillMaxWidth((1f - i * .13f).coerceAtLeast(.5f)).height(30.dp).clip(RoundedCornerShape(5.dp)).background(colors[i]), contentAlignment = Alignment.Center) {
                 Text("${row.first}   ${row.second}   ·   ${row.third}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
             }
         }
-        Text("Approval 92.5%     Completion 80.4%     Cancellation 5.6%", color = Ink.copy(.65f), fontSize = 9.sp, textAlign = TextAlign.Center)
+        Text("Approval 92.5%     Completion 80.4%     Cancellation 5.6%", color = SecondaryText.copy(.65f), fontSize = 9.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -1937,27 +1984,27 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     AuraCard(name) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Image(painterResource(artwork), contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(bookings, color = Ink.copy(.68f), fontSize = 10.sp); Text(revenue, color = Plum, fontWeight = FontWeight.Bold, fontSize = 13.sp); ProgressLine("Performance index", (92f - index * 8).coerceAtLeast(35f)) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(bookings, color = SecondaryText.copy(.68f), fontSize = 10.sp); Text(revenue, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp); ProgressLine("Performance index", (92f - index * 8).coerceAtLeast(35f)) }
         }
     }
 }
 
 @Composable private fun ProgressLine(label: String, value: Float) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Row { Text(label, Modifier.weight(1f), color = Ink, fontSize = 10.sp); Text("${value.toInt()}%", color = Plum, fontWeight = FontWeight.Bold, fontSize = 10.sp) }; LinearProgressIndicator(progress = { (value / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = Burgundy, trackColor = Blush) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Row { Text(label, Modifier.weight(1f), color = SecondaryText, fontSize = 10.sp); Text("${value.toInt()}%", color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 10.sp) }; LinearProgressIndicator(progress = { (value / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = AccentRose, trackColor = BorderSubtle) }
 }
 @Composable private fun BIAlert(title: String, desc: String, date: String) {
-    AuraCard(title, desc) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.WarningAmber, null, tint = Warning); Spacer(Modifier.weight(1f)); Text(date, color = Ink.copy(.5f), fontSize = 10.sp) } }
+    AuraCard(title, desc) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.WarningAmber, null, tint = Warning); Spacer(Modifier.weight(1f)); Text(date, color = SecondaryText.copy(.5f), fontSize = 10.sp) } }
 }
 @Composable private fun EmptyScreen(message: String) {
-    Box(Modifier.fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) { Text(message, color = Ink.copy(.6f), textAlign = TextAlign.Center, fontSize = 12.sp) }
+    Box(Modifier.fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) { Text(message, color = SecondaryText.copy(.6f), textAlign = TextAlign.Center, fontSize = 12.sp) }
 }
 
 @Composable private fun CancellationReviewScreen(refundAmount: String, onRefundAmount: (String) -> Unit, submit: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Cancellation Review", "Admin reviews the customer request and determines any refund under the configured policy.")
-        AuraCard("Review checklist") { Text("• Confirm requested appointment and current status", color = Ink, fontSize = 11.sp); Text("• Apply the approved policy version for this booking", color = Ink, fontSize = 11.sp); Text("• Enter the refund amount authorised by the owner", color = Ink, fontSize = 11.sp) }
+        AuraCard("Review checklist") { Text("• Confirm requested appointment and current status", color = SecondaryText, fontSize = 11.sp); Text("• Apply the approved policy version for this booking", color = SecondaryText, fontSize = 11.sp); Text("• Enter the refund amount authorised by the owner", color = SecondaryText, fontSize = 11.sp) }
         FormField(refundAmount, onRefundAmount, "Approved refund amount in ₹ (0 if none)", numeric = true)
-        Text("No percentage is pre-filled because the final cancellation percentages have not been confirmed.", color = Burgundy, fontSize = 10.sp)
+        Text("No percentage is pre-filled because the final cancellation percentages have not been confirmed.", color = AccentRose, fontSize = 10.sp)
         PrimaryAction("Save cancellation decision", submit)
     }
 }
@@ -1974,7 +2021,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 @Composable private fun AdminRescheduleReviewScreen(b: PreviewBooking, date: String, onDate: (String) -> Unit, slot: String, onSlot: (String) -> Unit, approve: () -> Unit, reject: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Reschedule Review", b.id)
-        AuraCard("Current appointment") { Text("${b.date} · ${b.slot}", color = Plum, fontWeight = FontWeight.Bold); Text("${b.customer} · ${b.location}", fontSize = 11.sp) }
+        AuraCard("Current appointment") { Text("${b.date} · ${b.slot}", color = PrimaryText, fontWeight = FontWeight.Bold); Text("${b.customer} · ${b.location}", fontSize = 11.sp) }
         AuraCard("Confirm new slot") {
             listOf("22 Dec 2026", "23 Dec 2026", "24 Dec 2026", "26 Dec 2026").forEach { FilterChip(selected = date == it, onClick = { onDate(it) }, label = { Text(it) }) }
             listOf("09:30 AM", "11:00 AM", "02:00 PM", "04:00 PM").forEach { FilterChip(selected = slot == it, onClick = { onSlot(it) }, label = { Text(it) }) }

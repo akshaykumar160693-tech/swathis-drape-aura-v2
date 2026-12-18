@@ -5,19 +5,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Shared visual tokens for Swathi's Drape Aura.
- * Centralizes the existing boutique palette and reusable layout values.
+ * Shared dark-luxury design tokens for Swathi's Drape Aura.
+ * Deep plum-charcoal surfaces, warm ivory typography and restrained champagne accents.
  */
 object AuraPalette {
-    val Plum = Color(0xFF380D2E)
-    val Burgundy = Color(0xFF7A2E44)
+    val TextPrimary = Color(0xFFF4ECE7)
+    val TextSecondary = Color(0xFFC2B6BF)
+    val AccentRose = Color(0xFFD19AAF)
     val Champagne = Color(0xFFD5B17D)
-    val Ivory = Color(0xFFF8EFE7)
-    val Blush = Color(0xFFE6C1C9)
-    val Ink = Color(0xFF241A20)
-    val SoftRose = Color(0xFFF3E3E6)
-    val Success = Color(0xFF2D7754)
-    val Warning = Color(0xFFB47728)
+    val Background = Color(0xFF100D12)
+    val Surface = Color(0xFF1B161E)
+    val SurfaceRaised = Color(0xFF251C27)
+    val Header = Color(0xFF1A1019)
+    val ImageOverlay = Color(0xFF21151F)
+    val AccentPanel = Color(0xFF351B2A)
+    val SurfaceSelected = Color(0xFF302330)
+    val Border = Color(0xFF493743)
+    val OnChampagne = Color(0xFF281B22)
+    val QrInk = Color(0xFF281B22)
+    val Success = Color(0xFF70C99D)
+    val Warning = Color(0xFFE7B96E)
+    val Error = Color(0xFFE7A0A7)
 }
 
 object AuraSpacing {
