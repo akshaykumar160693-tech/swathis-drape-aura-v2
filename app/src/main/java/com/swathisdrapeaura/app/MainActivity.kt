@@ -819,16 +819,22 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                 },
                 label = "homeBannerCarousel"
             ) { slideIndex ->
-            Row(Modifier.fillMaxWidth().height(184.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 17.dp, top = 15.dp, bottom = 12.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(promoHeadline, color = Champagne, fontSize = 9.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold)
-                    Text(carouselTitles.getOrElse(slideIndex) { "Celebrate every occasion in style" }, color = Color.White, fontSize = 20.sp, lineHeight = 23.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text(promoCaption, color = Color.White.copy(.82f), fontSize = 10.sp, lineHeight = 13.sp)
-                    Button(onClick = book, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = Plum), shape = RoundedCornerShape(10.dp)) { Text("Book now", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                }
-                Image(painter = painterResource(when (slideIndex) { 0 -> R.drawable.banner_1; 1 -> R.drawable.banner_2; 2 -> R.drawable.banner_3; 3 -> R.drawable.banner_4; 4 -> R.drawable.banner_5; 5 -> R.drawable.banner_6; 6 -> R.drawable.banner_7; else -> R.drawable.banner_8 }),
-                    contentDescription = "Saree draping showcase", contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.width(112.dp).fillMaxHeight().clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)))
+            Box(Modifier.fillMaxWidth().height(184.dp)) {
+                Image(
+                    painter = painterResource(when (slideIndex) {
+                        0 -> R.drawable.banner_1
+                        1 -> R.drawable.banner_2
+                        2 -> R.drawable.banner_3
+                        3 -> R.drawable.banner_4
+                        4 -> R.drawable.banner_5
+                        5 -> R.drawable.banner_6
+                        6 -> R.drawable.banner_7
+                        else -> R.drawable.banner_8
+                    }),
+                    contentDescription = "Swathi's Drape Aura banner ${slideIndex + 1}",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))
+                )
             }
             }
         }
