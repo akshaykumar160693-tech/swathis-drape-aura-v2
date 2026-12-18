@@ -199,7 +199,7 @@ class FirebaseMediaRepository private constructor(
 
     private suspend fun requireAdmin() {
         val user = auth.currentUser ?: throw SecurityException("Sign in with the Owner Admin account first.")
-        if (!hasAdminClaim(user.getIdToken(false).await().claims)) {
+        if (!hasAdminClaim(user.getIdToken(true).await().claims)) {
             auth.signOut()
             throw SecurityException("Owner Admin permission is required for media changes.")
         }
