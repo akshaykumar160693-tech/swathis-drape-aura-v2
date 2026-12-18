@@ -73,7 +73,7 @@ class FirebaseMediaRepository private constructor(
 
     override suspend fun isCurrentUserAdmin(): Boolean {
         val user = auth.currentUser ?: return false
-        return runCatching { hasAdminClaim(user.getIdToken(false).await().claims) }.getOrDefault(false)
+        return runCatching { hasAdminClaim(user.getIdToken(true).await().claims) }.getOrDefault(false)
     }
 
     override fun currentUserEmail(): String? = auth.currentUser?.email
@@ -218,7 +218,23 @@ class FirebaseMediaRepository private constructor(
                 if (column >= 0 && !cursor.isNull(column)) return cursor.getLong(column)
             }
         }
-        return context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+        val descriptorSize = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+        if (descriptorSize > 0L) return descriptorSize
+
+        // Some content providers do not report file length. Count bytes from the stream
+        // instead of rejecting valid SAF/Photo Picker URIs with an unknown size.
+        val input = context.contentResolver.openInputStream(uri) ?: return -1L
+        input.use { stream ->
+            val buffer = ByteArray(8 * 1024)
+            var total = 0L
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MAX_IMAGE_BYTES) return total
+            }
+            return total
+        }
     }
 
     private fun com.google.firebase.firestore.DocumentSnapshot.toMediaAsset(
