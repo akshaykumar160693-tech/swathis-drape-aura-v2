@@ -538,7 +538,7 @@ private fun AuraDemoApp() {
                         onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD },
                         onStaff = { workspace = Workspace.STAFF; page = Page.STAFF_DASHBOARD }
                     )
-                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { count -> bannerIndex = (bannerIndex + 1) % count }, { count -> bannerIndex = (bannerIndex - 1 + count) % count }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
                     Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
                     Page.STYLE_DISCOVERY -> StyleDiscoveryScreen({ selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
@@ -852,8 +852,8 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     val useRemoteBanners = remoteBanners.size >= 5
     val slideCount = if (useRemoteBanners) remoteBanners.size else 8
     val currentIndex = index.coerceIn(0, slideCount - 1)
-    val moveNext = { slideDirection = 1; next(slideCount) }
-    val movePrevious = { slideDirection = -1; previous(slideCount) }
+    val moveNext = { slideDirection = 1; next((currentIndex + 1) % slideCount) }
+    val movePrevious = { slideDirection = -1; previous((currentIndex - 1 + slideCount) % slideCount) }
     LaunchedEffect(currentIndex, slideCount) { delay(2000); moveNext() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column { Text("Hi, ${customerName.trim().takeIf { it.isNotBlank() && !it.equals("Guest Customer", ignoreCase = true) } ?: "Guest"}!", color = PrimaryText, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = SecondaryText.copy(.6f), fontSize = 12.sp) }
