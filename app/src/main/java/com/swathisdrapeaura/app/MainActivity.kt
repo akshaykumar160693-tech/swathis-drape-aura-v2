@@ -858,7 +858,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column { Text("Hi, ${customerName.trim().takeIf { it.isNotBlank() && !it.equals("Guest Customer", ignoreCase = true) } ?: "Guest"}!", color = PrimaryText, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = SecondaryText.copy(.6f), fontSize = 12.sp) }
         Card(
-            modifier = Modifier.pointerInput(index) {
+            modifier = Modifier.pointerInput(currentIndex, slideCount) {
                 var dragDistance = 0f
                 detectHorizontalDragGestures(
                     onHorizontalDrag = { change, dragAmount -> change.consume(); dragDistance += dragAmount },
