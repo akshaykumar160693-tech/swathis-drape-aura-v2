@@ -881,7 +881,17 @@ private fun serviceArtwork(service: BoutiqueService): Int {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf(Triple("Draping", R.drawable.drape, services), Triple("Pre-pleating", R.drawable.press_pleat, services), Triple("Bridal looks", R.drawable.bridal_look, styles), Triple("Our work", R.drawable.our_work, gallery)).forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(58.dp).clip(CircleShape).then(if (item.first == "Draping") Modifier.border(1.dp, Champagne, CircleShape) else Modifier)) { Image(painterResource(item.second), contentDescription = item.first, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { val zoom = if (item.first == "Draping") 1.24f else 1f; scaleX = zoom; scaleY = zoom }) }
+                    Box(Modifier.size(64.dp).clip(CircleShape)) {
+                        Image(
+                            painter = painterResource(item.second),
+                            contentDescription = item.first,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                scaleX = 1.22f
+                                scaleY = 1.22f
+                            }
+                        )
+                    }
                     Text(item.first, color = PrimaryText, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
                 }
             }
