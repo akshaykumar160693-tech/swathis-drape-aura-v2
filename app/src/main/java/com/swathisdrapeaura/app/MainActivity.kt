@@ -1002,7 +1002,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), color = SurfaceOverlay.copy(alpha = .92f), shape = RoundedCornerShape(10.dp)) { Text("SWATHI’S WORK · DEMO IMAGE", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
+            Surface(Modifier.align(Alignment.BottomStart).padding(12.dp), color = SurfaceOverlay.copy(alpha = .92f), shape = RoundedCornerShape(10.dp)) { Text("SWATHI’S SIGNATURE WORK", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
         }
         Text(service.category.uppercase(), color = AccentRose, letterSpacing = 1.4.sp, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text(service.name, fontSize = 27.sp, color = PrimaryText, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
@@ -1524,7 +1524,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             PrimaryAction("Review all bookings", { navigate(Page.ADMIN_BOOKINGS) })
         }
         AuraCard("Quick management") {
-            listOf("Calendar & Availability" to Page.CALENDAR, "Payment Verification" to Page.PAYMENTS, "Staff Management" to Page.STAFF_ADMIN, "Payment Ledger" to Page.PAYMENT_LEDGER, "Expenses" to Page.EXPENSES, "Business Intelligence" to Page.BI).forEach { (n, p) -> MenuRow(n, onClick = { navigate(p) }) }
+            listOf("Calendar & Availability" to Page.CALENDAR, "Payment Verification" to Page.PAYMENTS, "Image & Media Management" to Page.MEDIA_MANAGEMENT, "Staff Management" to Page.STAFF_ADMIN, "Payment Ledger" to Page.PAYMENT_LEDGER, "Expenses" to Page.EXPENSES, "Business Intelligence" to Page.BI).forEach { (n, p) -> MenuRow(n, onClick = { navigate(p) }) }
         }
     }
 }
