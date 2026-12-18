@@ -63,6 +63,8 @@ import com.swathisdrapeaura.app.ui.theme.AuraPalette
 import com.swathisdrapeaura.app.domain.model.MediaCollection
 import com.swathisdrapeaura.app.ui.media.FirebaseMediaImage
 import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
+import com.swathisdrapeaura.app.ui.media.rememberPublishedMediaAssets
+import coil.compose.AsyncImage
 
 private val PrimaryText = AuraPalette.TextPrimary
 private val AccentRose = AuraPalette.AccentRose
@@ -536,7 +538,7 @@ private fun AuraDemoApp() {
                         onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD },
                         onStaff = { workspace = Workspace.STAFF; page = Page.STAFF_DASHBOARD }
                     )
-                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { bannerIndex = (bannerIndex + 1) % 8 }, { bannerIndex = (bannerIndex + 7) % 8 }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { count -> bannerIndex = (bannerIndex + 1) % count }, { count -> bannerIndex = (bannerIndex - 1 + count) % count }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
                     Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
                     Page.STYLE_DISCOVERY -> StyleDiscoveryScreen({ selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
@@ -843,11 +845,16 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     }
 }
 
-@Composable private fun HomeScreen(customerName: String, index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: () -> Unit, previous: () -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
+@Composable private fun HomeScreen(customerName: String, index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: (Int) -> Unit, previous: (Int) -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
     var slideDirection by remember { mutableStateOf(1) }
-    val moveNext = { slideDirection = 1; next() }
-    val movePrevious = { slideDirection = -1; previous() }
-    LaunchedEffect(index) { delay(2000); moveNext() }
+    val remoteBanners = rememberPublishedMediaAssets(MediaCollection.BANNERS)
+    // Keep the bundled 8-slide carousel until at least the minimum five remote slides are published.
+    val useRemoteBanners = remoteBanners.size >= 5
+    val slideCount = if (useRemoteBanners) remoteBanners.size else 8
+    val currentIndex = index.coerceIn(0, slideCount - 1)
+    val moveNext = { slideDirection = 1; next(slideCount) }
+    val movePrevious = { slideDirection = -1; previous(slideCount) }
+    LaunchedEffect(currentIndex, slideCount) { delay(2000); moveNext() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column { Text("Hi, ${customerName.trim().takeIf { it.isNotBlank() && !it.equals("Guest Customer", ignoreCase = true) } ?: "Guest"}!", color = PrimaryText, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = SecondaryText.copy(.6f), fontSize = 12.sp) }
         Card(
@@ -873,7 +880,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
             border = null
         ) {
             AnimatedContent(
-                targetState = index,
+                targetState = currentIndex,
                 transitionSpec = {
                     if (slideDirection > 0) {
                         (slideInHorizontally(tween(450)) { it } + fadeIn(tween(350))) togetherWith
@@ -890,33 +897,45 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     .height(184.dp)
                     .clip(RoundedCornerShape(22.dp))
             ) {
-                FirebaseMediaImage(
-                    collection = MediaCollection.BANNERS,
-                    assetId = "banner_${slideIndex + 1}",
-                    fallbackRes = when (slideIndex) {
-                        0 -> R.drawable.banner_1
-                        1 -> R.drawable.banner_2
-                        2 -> R.drawable.banner_3
-                        3 -> R.drawable.banner_4
-                        4 -> R.drawable.banner_5
-                        5 -> R.drawable.banner_6
-                        6 -> R.drawable.banner_7
-                        else -> R.drawable.banner_8
-                    },
-                    contentDescription = "Swathi's Drape Aura banner ${slideIndex + 1}",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        // Preserve the edge trim while remote assets are migrated.
-                        val edgeTrim = if (slideIndex in 4..6) 1.025f else 1f
-                        scaleX = edgeTrim
-                        scaleY = edgeTrim
-                    }
-                )
+                val fallbackBanner = when (slideIndex) {
+                    0 -> R.drawable.banner_1
+                    1 -> R.drawable.banner_2
+                    2 -> R.drawable.banner_3
+                    3 -> R.drawable.banner_4
+                    4 -> R.drawable.banner_5
+                    5 -> R.drawable.banner_6
+                    6 -> R.drawable.banner_7
+                    else -> R.drawable.banner_8
+                }
+                val remoteBanner = if (useRemoteBanners) remoteBanners.getOrNull(slideIndex) else null
+                val imageModifier = Modifier.fillMaxSize().graphicsLayer {
+                    // Preserve the edge trim while the original banner artwork is migrated.
+                    val edgeTrim = if (slideIndex in 4..6) 1.025f else 1f
+                    scaleX = edgeTrim
+                    scaleY = edgeTrim
+                }
+                if (remoteBanner == null) {
+                    Image(
+                        painter = painterResource(fallbackBanner),
+                        contentDescription = "Swathi's Drape Aura banner ${slideIndex + 1}",
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = imageModifier
+                    )
+                } else {
+                    AsyncImage(
+                        model = remoteBanner.downloadUrl,
+                        contentDescription = remoteBanner.title,
+                        placeholder = painterResource(fallbackBanner),
+                        error = painterResource(fallbackBanner),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = imageModifier
+                    )
+                }
             }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            (0..7).forEach { slide -> Box(Modifier.padding(horizontal = 3.dp).size(if (slide == index) 19.dp else 6.dp, 6.dp).clip(CircleShape).background(if (slide == index) AccentRose else BorderSubtle)) }
+            (0 until slideCount).forEach { slide -> Box(Modifier.padding(horizontal = 3.dp).size(if (slide == currentIndex) 19.dp else 6.dp, 6.dp).clip(CircleShape).background(if (slide == currentIndex) AccentRose else BorderSubtle)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = PrimaryText, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
