@@ -860,7 +860,11 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                 },
                 label = "homeBannerCarousel"
             ) { slideIndex ->
-            Box(Modifier.fillMaxWidth().height(184.dp)) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .height(184.dp)
+                    .clip(RoundedCornerShape(22.dp))
+            ) {
                 Image(
                     painter = painterResource(when (slideIndex) {
                         0 -> R.drawable.banner_1
@@ -874,7 +878,13 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     }),
                     contentDescription = "Swathi's Drape Aura banner ${slideIndex + 1}",
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        // Banners 5–7 contain a very thin light matte at their image edges.
+                        // Overscan inside the fixed clipped viewport to hide it without editing the originals.
+                        val edgeTrim = if (slideIndex in 4..6) 1.025f else 1f
+                        scaleX = edgeTrim
+                        scaleY = edgeTrim
+                    }
                 )
             }
             }
