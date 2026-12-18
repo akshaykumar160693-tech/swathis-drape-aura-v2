@@ -844,7 +844,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
         }
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = Plum, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(Triple("Draping", R.drawable.bridesmaid_draping, services), Triple("Pre-pleating", R.drawable.prepleated_saree, services), Triple("Bridal looks", R.drawable.bridal_draping, styles), Triple("Our work", R.drawable.madisar_draping, gallery)).forEach { item ->
+            listOf(Triple("Draping", R.drawable.drape, services), Triple("Pre-pleating", R.drawable.press_pleat, services), Triple("Bridal looks", R.drawable.bridal_look, styles), Triple("Our work", R.drawable.our_work, gallery)).forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Image(painterResource(item.second), contentDescription = item.first, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(58.dp).clip(CircleShape))
                     Text(item.first, color = Plum, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
