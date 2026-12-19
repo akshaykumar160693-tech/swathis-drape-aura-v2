@@ -11,37 +11,6 @@ service cloud.firestore {
     }
     match /services/{id} { allow read: if true; allow write: if admin(); }
     match /content/{id} { allow read: if true; allow write: if admin(); }
-    match /media/{collectionId}/items/{assetId} {
-      function validMediaDocument() {
-        return collectionId in ['banners', 'services', 'gallery', 'offers']
-          && request.resource.data.keys().hasAll([
-            'assetId', 'collection', 'title', 'storagePath', 'downloadUrl',
-            'sortOrder', 'published', 'version', 'contentType', 'sizeBytes',
-            'updatedAt', 'updatedBy'
-          ])
-          && request.resource.data.assetId == assetId
-          && request.resource.data.collection == collectionId
-          && request.resource.data.title is string
-          && request.resource.data.title.size() > 0
-          && request.resource.data.title.size() <= 100
-          && request.resource.data.storagePath is string
-          && request.resource.data.storagePath.matches("^public/" + collectionId + "/" + assetId + "/v[0-9]+[.](jpg|png|webp)$")
-          && request.resource.data.downloadUrl is string
-          && request.resource.data.downloadUrl.matches("^https://firebasestorage[.]googleapis[.]com/.*$")
-          && request.resource.data.sortOrder is int
-          && request.resource.data.sortOrder >= 0
-          && request.resource.data.published is bool
-          && request.resource.data.version is int
-          && request.resource.data.version > 0
-          && request.resource.data.contentType in ['image/jpeg', 'image/png', 'image/webp']
-          && request.resource.data.sizeBytes is int
-          && request.resource.data.sizeBytes > 0
-          && request.resource.data.sizeBytes <= 12582912;
-      }
-      allow get, list: if admin() || resource.data.published == true;
-      allow create, update: if admin() && validMediaDocument();
-      allow delete: if admin();
-    }
     match /bookings/{id} {
       allow create: if customer() && request.resource.data.customerUid == request.auth.uid
         && request.resource.data.status == 'REQUESTED'
