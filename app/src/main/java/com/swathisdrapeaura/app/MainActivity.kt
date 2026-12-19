@@ -51,7 +51,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.unit.*
@@ -465,7 +464,7 @@ private fun AuraDemoApp() {
                                     }
                                 }
                             }
-                            Image(painterResource(R.drawable.swathi_drape_aura_logo), contentDescription = "Swathi’s Drape Aura", modifier = Modifier.size(38.dp))
+                            GitHubMediaImage(collection = MediaCollection.BRANDING, assetId = "swathi_drape_aura_logo", contentDescription = "Swathi’s Drape Aura", contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(38.dp))
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Swathi’s Drape Aura", color = Champagne, fontFamily = FontFamily.Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -741,7 +740,7 @@ private fun serviceArtworkId(service: BoutiqueService): String {
         "prepleated" in name || "pre-pleated" in name -> "prepleated_saree"
         "pressed pleats" in name -> "lpressed_pleats"
         "fluffy pleats" in name -> "fluffy_pleats"
-        else -> "photo_saree_detail"
+        else -> "bridal_draping"
     }
 }
 private fun galleryAssetId(index: Int): String = listOf(
@@ -749,26 +748,12 @@ private fun galleryAssetId(index: Int): String = listOf(
     "prepleated_saree", "lpressed_pleats", "fluffy_pleats"
 ).getOrElse(index) { "bridal_draping" }
 
-private fun serviceArtwork(service: BoutiqueService): Int {
-    return when (serviceArtworkId(service)) {
-        "bridal_draping" -> R.drawable.bridal_draping
-        "madisar_draping" -> R.drawable.madisar_draping
-        "bridesmaid_draping" -> R.drawable.bridesmaid_draping
-        "prepleated_saree" -> R.drawable.prepleated_saree
-        "lpressed_pleats" -> R.drawable.lpressed_pleats
-        "fluffy_pleats" -> R.drawable.fluffy_pleats
-        else -> R.drawable.photo_saree_detail
-    }
-}
-
 @Composable private fun ServiceTile(service: BoutiqueService, onOpen: () -> Unit, onSave: () -> Unit, saved: Boolean) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val artwork = serviceArtwork(service)
             GitHubMediaImage(
                 collection = MediaCollection.SERVICES,
                 assetId = serviceArtworkId(service),
-                fallbackRes = artwork,
                 contentDescription = service.name,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.size(76.dp).clip(RoundedCornerShape(13.dp))
@@ -804,9 +789,11 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     }
     Box(Modifier.fillMaxSize().background(SurfaceHeader), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
-            Image(
-                painterResource(R.drawable.swathi_drape_aura_logo),
+            GitHubMediaImage(
+                collection = MediaCollection.BRANDING,
+                assetId = "swathi_drape_aura_logo",
                 contentDescription = "Swathi’s Drape Aura",
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 modifier = Modifier.size(174.dp).graphicsLayer {
                     alpha = logoAlpha
                     scaleX = logoScale
@@ -821,7 +808,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
 @Composable private fun OnboardingScreen(next: () -> Unit, skip: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(25.dp))) {
-            Image(painterResource(R.drawable.photo_hero), contentDescription = "Saree styling inspiration", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            GitHubMediaImage(collection = MediaCollection.EDITORIAL, assetId = "photo_hero", contentDescription = "Saree styling inspiration", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(16.dp), horizontalAlignment = Alignment.Start) {
                 Text("SWATHI’S DRAPE AURA", color = Champagne, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 Text("The art of a beautiful drape", color = Color.White, fontFamily = FontFamily.Serif, fontSize = 23.sp, lineHeight = 26.sp)
@@ -849,8 +836,8 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     var slideDirection by remember { mutableStateOf(1) }
     val remoteBanners = rememberPublishedMediaAssets(MediaCollection.BANNERS)
     // Keep the bundled 8-slide carousel until at least the minimum five remote slides are published.
-    val useRemoteBanners = remoteBanners.size >= 5
-    val slideCount = if (useRemoteBanners) remoteBanners.size else 8
+    val useRemoteBanners = remoteBanners.isNotEmpty()
+    val slideCount = remoteBanners.size.coerceAtLeast(1)
     val currentIndex = index.coerceIn(0, slideCount - 1)
     val moveNext = { slideDirection = 1; next((currentIndex + 1) % slideCount) }
     val movePrevious = { slideDirection = -1; previous((currentIndex - 1 + slideCount) % slideCount) }
@@ -897,36 +884,19 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     .height(184.dp)
                     .clip(RoundedCornerShape(22.dp))
             ) {
-                val fallbackBanner = when (slideIndex) {
-                    0 -> R.drawable.banner_1
-                    1 -> R.drawable.banner_2
-                    2 -> R.drawable.banner_3
-                    3 -> R.drawable.banner_4
-                    4 -> R.drawable.banner_5
-                    5 -> R.drawable.banner_6
-                    6 -> R.drawable.banner_7
-                    else -> R.drawable.banner_8
-                }
-                val remoteBanner = if (useRemoteBanners) remoteBanners.getOrNull(slideIndex) else null
+                val remoteBanner = remoteBanners.getOrNull(slideIndex)
                 val imageModifier = Modifier.fillMaxSize().graphicsLayer {
-                    // Preserve the edge trim while the original banner artwork is migrated.
+                    // Preserve the original edge trim for the final three banner compositions.
                     val edgeTrim = if (slideIndex in 4..6) 1.025f else 1f
                     scaleX = edgeTrim
                     scaleY = edgeTrim
                 }
                 if (remoteBanner == null) {
-                    Image(
-                        painter = painterResource(fallbackBanner),
-                        contentDescription = "Swathi's Drape Aura banner ${slideIndex + 1}",
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = imageModifier
-                    )
+                    Box(imageModifier.background(SurfaceHeader))
                 } else {
                     AsyncImage(
                         model = remoteBanner.downloadUrl,
                         contentDescription = remoteBanner.title,
-                        placeholder = painterResource(fallbackBanner),
-                        error = painterResource(fallbackBanner),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = imageModifier
                     )
@@ -939,18 +909,12 @@ private fun serviceArtwork(service: BoutiqueService): Int {
         }
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = PrimaryText, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(Triple("Draping", R.drawable.drape, services), Triple("Pre-pleating", R.drawable.press_pleat, services), Triple("Bridal looks", R.drawable.bridal_look, styles), Triple("Our work", R.drawable.our_work, gallery)).forEach { item ->
+            listOf(Triple("Draping", "draping", services), Triple("Pre-pleating", "prepleating", services), Triple("Bridal looks", "bridal_looks", styles), Triple("Our work", "our_work", gallery)).forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(64.dp).clip(CircleShape)) {
                         GitHubMediaImage(
                             collection = MediaCollection.SERVICES,
-                            assetId = when (item.first) {
-                                "Draping" -> "draping"
-                                "Pre-pleating" -> "prepleating"
-                                "Bridal looks" -> "bridal_looks"
-                                else -> "our_work"
-                            },
-                            fallbackRes = item.second,
+                            assetId = item.second,
                             contentDescription = item.first,
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -1016,7 +980,6 @@ private fun serviceArtwork(service: BoutiqueService): Int {
             GitHubMediaImage(
                 collection = MediaCollection.SERVICES,
                 assetId = serviceArtworkId(service),
-                fallbackRes = serviceArtwork(service),
                 contentDescription = service.name,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -1043,19 +1006,15 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     }
 }
 @Composable private fun GalleryScreen(galleryTitles: List<String>, openServices: () -> Unit) {
-    val artwork = listOf(
-        R.drawable.bridal_draping,
-        R.drawable.madisar_draping,
-        R.drawable.bridesmaid_draping,
-        R.drawable.prepleated_saree,
-        R.drawable.lpressed_pleats,
-        R.drawable.fluffy_pleats
+    val artworkIds = listOf(
+        "bridal_draping", "madisar_draping", "bridesmaid_draping",
+        "prepleated_saree", "lpressed_pleats", "fluffy_pleats"
     )
     var selectedArtwork by remember { mutableIntStateOf(-1) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Work Gallery", "A showcase of draping, pleating and styling inspiration.")
         galleryTitles.forEachIndexed { index, label ->
-            if (index < artwork.size) {
+            if (index < artworkIds.size) {
                 Card(
                     Modifier.fillMaxWidth().height(190.dp).clickable { selectedArtwork = index },
                     shape = RoundedCornerShape(16.dp)
@@ -1063,8 +1022,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     Box(Modifier.fillMaxSize()) {
                         GitHubMediaImage(
                             collection = MediaCollection.GALLERY,
-                            assetId = galleryAssetId(index),
-                            fallbackRes = artwork[index],
+                            assetId = artworkIds[index],
                             contentDescription = label,
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -1085,8 +1043,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 GitHubMediaImage(
                     collection = MediaCollection.GALLERY,
-                    assetId = galleryAssetId(selectedArtwork),
-                    fallbackRes = artwork[selectedArtwork],
+                    assetId = artworkIds[selectedArtwork],
                     contentDescription = galleryTitles.getOrElse(selectedArtwork) { "Gallery image" },
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
@@ -2070,10 +2027,10 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 }
 
 @Composable private fun BiServiceRow(name: String, bookings: String, revenue: String, index: Int) {
-    val artwork = when (index % 4) { 0 -> R.drawable.photo_hero; 1 -> R.drawable.photo_bridal; 2 -> R.drawable.photo_promo; else -> R.drawable.photo_saree_detail }
+    val artworkId = listOf("photo_hero", "photo_bridal", "photo_promo", "photo_saree_detail")[index % 4]
     AuraCard(name) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Image(painterResource(artwork), contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)))
+            GitHubMediaImage(collection = MediaCollection.EDITORIAL, assetId = artworkId, contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(bookings, color = SecondaryText.copy(.68f), fontSize = 10.sp); Text(revenue, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp); ProgressLine("Performance index", (92f - index * 8).coerceAtLeast(35f)) }
         }
     }
