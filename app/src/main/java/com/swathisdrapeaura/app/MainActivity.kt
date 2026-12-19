@@ -61,7 +61,7 @@ import java.util.Locale
 
 import com.swathisdrapeaura.app.ui.theme.AuraPalette
 import com.swathisdrapeaura.app.domain.model.MediaCollection
-import com.swathisdrapeaura.app.ui.media.FirebaseMediaImage
+import com.swathisdrapeaura.app.ui.media.GitHubMediaImage
 import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
 import com.swathisdrapeaura.app.ui.media.rememberPublishedMediaAssets
 import coil.compose.AsyncImage
@@ -765,7 +765,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val artwork = serviceArtwork(service)
-            FirebaseMediaImage(
+            GitHubMediaImage(
                 collection = MediaCollection.SERVICES,
                 assetId = serviceArtworkId(service),
                 fallbackRes = artwork,
@@ -942,7 +942,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
             listOf(Triple("Draping", R.drawable.drape, services), Triple("Pre-pleating", R.drawable.press_pleat, services), Triple("Bridal looks", R.drawable.bridal_look, styles), Triple("Our work", R.drawable.our_work, gallery)).forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(64.dp).clip(CircleShape)) {
-                        FirebaseMediaImage(
+                        GitHubMediaImage(
                             collection = MediaCollection.SERVICES,
                             assetId = when (item.first) {
                                 "Draping" -> "draping"
@@ -1013,7 +1013,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
 @Composable private fun ServiceDetailScreen(service: BoutiqueService, saved: Boolean, toggleSave: () -> Unit, add: () -> Unit, gallery: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Box(Modifier.fillMaxWidth().height(235.dp).clip(RoundedCornerShape(22.dp))) {
-            FirebaseMediaImage(
+            GitHubMediaImage(
                 collection = MediaCollection.SERVICES,
                 assetId = serviceArtworkId(service),
                 fallbackRes = serviceArtwork(service),
@@ -1061,7 +1061,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        FirebaseMediaImage(
+                        GitHubMediaImage(
                             collection = MediaCollection.GALLERY,
                             assetId = galleryAssetId(index),
                             fallbackRes = artwork[index],
@@ -1083,7 +1083,7 @@ private fun serviceArtwork(service: BoutiqueService): Int {
     if (selectedArtwork in artwork.indices) {
         Dialog(onDismissRequest = { selectedArtwork = -1 }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                FirebaseMediaImage(
+                GitHubMediaImage(
                     collection = MediaCollection.GALLERY,
                     assetId = galleryAssetId(selectedArtwork),
                     fallbackRes = artwork[selectedArtwork],
