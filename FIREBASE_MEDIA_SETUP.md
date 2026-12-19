@@ -1,66 +1,55 @@
-# Firebase media management setup
+# Free GitHub media management
 
-This feature adds Firebase-backed media delivery and an Owner Admin media manager. The repository intentionally does not contain `google-services.json`; the file is ignored by Git.
+The app loads optional public marketing images from `media/media.json` in this repository. It does not use Firebase Storage, Firestore media documents, Firebase Hosting, a paid image CDN, or a paid subscription for image delivery.
 
-## Firebase project requirements
+## Update images from an Android phone
 
-1. In Firebase Console, confirm that the Android app is registered with package name `com.swathisdrapeaura.app`.
-2. Download the matching `google-services.json` and place it at `app/google-services.json` for local builds.
-3. Enable **Authentication → Email/Password** and provision the Owner Admin account using your trusted process. Do not add public admin registration.
-4. Ensure the Owner Admin account has a server-issued Firebase custom claim: `role: "admin"`. The app checks this claim after sign-in; the UI's demo Admin switch is not an authorization mechanism.
-5. Create/enable Cloud Firestore and the default Cloud Storage bucket in the existing Firebase project.
-6. Confirm the project is on the **Blaze pay-as-you-go plan**. Firebase currently requires Blaze to provision or continue accessing Cloud Storage for Firebase; eligible no-cost usage quotas still apply, but usage beyond them can incur charges. Set budget alerts before publishing images.
-7. Deploy both `firestore.rules` and `storage.rules` using the Firebase CLI.
+1. Open the repository in the GitHub app or browser.
+2. Upload an optimized JPG, PNG or WebP image to `media/images/`. Keep marketing images public and avoid customer/private images.
+3. Use a new filename when replacing an image (for example, `banner_1-v2.webp`) so image caches cannot keep showing the previous file.
+4. Open `media/media.json` and add or update the matching object in the `assets` array.
+5. Commit the image and manifest changes to the `main` branch. The app will use the new image the next time it fetches the manifest; no APK release is required.
 
-## GitHub Actions configuration
+## Manifest format
 
-To let CI build the Firebase-enabled variant without committing the config file:
+Each entry has these fields:
 
-1. Convert the downloaded file to a one-line Base64 value. On macOS/Linux: `base64 < app/google-services.json | tr -d '\n'`.
-2. In GitHub repository Settings → Secrets and variables → Actions, create `GOOGLE_SERVICES_JSON_BASE64` with that value.
-3. The Android workflow restores the ignored file on the runner before Gradle starts. Without this secret, CI deliberately tests the local-fallback preview build.
+- `id`: stable image identifier used by the app.
+- `collection`: one of `banners`, `services`, `gallery`, or `offers`.
+- `title`: accessible/display title.
+- `url`: full HTTPS URL to the image, normally the raw.githubusercontent.com URL for the file in this repository.
+- `sortOrder`: ascending display order.
+- `published`: set to `true` to show the image; `false` to hide it.
 
-The Firebase config file contains app/project identifiers rather than service-account credentials, but it is still kept out of Git to separate environments and avoid accidental project changes.
+Example:
 
-## Media data layout
-
-- Firestore: `media/{banners|services|gallery|offers}/items/{assetId}`
-- Storage: `public/{collection}/{assetId}/v{version}.{jpg|png|webp}`
-
-Firestore stores the active download URL, storage path, display title, sort order, publication state and version. Storage holds the binary image.
-
-## Owner Admin claim
-
-Only trusted Admin SDK code should assign custom claims. After verifying the Owner Admin's identity and Firebase Auth UID, a trusted environment can set the claim with Firebase Admin SDK:
-
-```ts
-const user = await getAuth().getUser(ownerUid);
-await getAuth().setCustomUserClaims(ownerUid, {
-  ...(user.customClaims ?? {}),
-  role: "admin"
-});
+```json
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "banner_1",
+      "collection": "banners",
+      "title": "Homepage banner 1",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_1-v2.webp",
+      "sortOrder": 1,
+      "published": true
+    }
+  ]
+}
 ```
 
-The account must sign in again (or refresh its ID token) before the new claim is visible. Do not expose an endpoint that lets a user set their own role.
+## Supported image IDs
 
-## Publishing behavior
+- Homepage banners: `banner_1` through `banner_8`. The remote carousel is used once at least five published banners exist; otherwise the existing eight bundled banners remain active.
+- Service-category tiles: `draping`, `prepleating`, `bridal_looks`, `our_work` (collection: `services`).
+- Service catalogue: `bridal_draping`, `madisar_draping`, `bridesmaid_draping`, `prepleated_saree`, `lpressed_pleats`, `fluffy_pleats` (collection: `services`).
+- Gallery: the same six service IDs (collection: `gallery`).
 
-The Android media manager:
-- validates JPG, PNG and WebP files and limits uploads to 12 MiB;
-- uploads a new versioned Storage object first;
-- publishes its Firestore document only after upload succeeds;
-- leaves the previous published document unchanged if the new upload/publish fails;
-- supports hide/show and reordering for each collection;
-- requires the verified `role=admin` token before any management write.
+Keep the launcher icon and core app branding bundled locally. Every remote image has its existing local drawable as an offline/error fallback.
 
-Customer-facing images are read from published Firestore documents and loaded through Coil with the existing drawable kept as the placeholder/error fallback.
+## Cost and limitations
 
-## Initial content migration
+This uses the existing public GitHub repository, so there is no additional hosting subscription or Firebase Storage billing. Public repository contents and image URLs are visible to anyone. GitHub raw URLs are convenient for a small, low-traffic app but are not a dedicated image CDN and do not promise unlimited bandwidth; optimize images and keep file sizes reasonable. For higher traffic, move to a proper CDN only if the business later needs it.
 
-The existing images remain in the APK until each matching asset is uploaded and published from the Admin media screen. Use these stable IDs:
-- Banners: `banner_1` … `banner_8`
-- Service-category tiles: `draping`, `prepleating`, `bridal_looks`, `our_work`
-- Service catalogue: `bridal_draping`, `madisar_draping`, `bridesmaid_draping`, `prepleated_saree`, `lpressed_pleats`, `fluffy_pleats`
-- Gallery: the same six service IDs above
-
-Keep the launcher icon and main app logo bundled locally.
+The app caches the media manifest for five minutes in memory. Use new image filenames when replacing files to avoid stale image cache entries.
