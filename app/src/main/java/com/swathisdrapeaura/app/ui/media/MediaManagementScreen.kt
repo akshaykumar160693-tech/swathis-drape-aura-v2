@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.swathisdrapeaura.app.ui.theme.AuraPalette
 
 private const val MEDIA_FOLDER_URL =
-    "https://github.com/akshaykumar160693-tech/swathis-drape-aura-v2/tree/main/media"
+    "https://github.com/akshaykumar160693-tech/swathis-drape-aura-v2/tree/main/media/images"
 private const val MANIFEST_URL =
     "https://github.com/akshaykumar160693-tech/swathis-drape-aura-v2/blob/main/media/media.json"
 
