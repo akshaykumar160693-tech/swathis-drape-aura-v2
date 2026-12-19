@@ -14,7 +14,9 @@ enum class MediaCollection(val key: String, val displayName: String) {
     BANNERS("banners", "Homepage banners"),
     SERVICES("services", "Service images"),
     GALLERY("gallery", "Our Work gallery"),
-    OFFERS("offers", "Promotional images");
+    OFFERS("offers", "Promotional images"),
+    BRANDING("branding", "Brand identity"),
+    EDITORIAL("editorial", "Editorial photography");
 
     companion object {
         fun fromKey(value: String): MediaCollection? = entries.firstOrNull { it.key == value }
