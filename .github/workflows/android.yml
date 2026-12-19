@@ -46,7 +46,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Build attempt $attempt"
-            ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug && exit 0
+            ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease && exit 0
             if [ "$attempt" -lt 3 ]; then
               echo "Retrying after dependency resolution failure..."
               sleep 30
@@ -57,5 +57,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: swathi-drape-aura-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: swathi-drape-aura-apks
+          path: app/build/outputs/apk/
