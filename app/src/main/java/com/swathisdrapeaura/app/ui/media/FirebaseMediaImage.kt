@@ -1,27 +1,27 @@
 package com.swathisdrapeaura.app.ui.media
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import com.swathisdrapeaura.app.data.remote.GitHubMediaRepository
 import com.swathisdrapeaura.app.domain.model.MediaAsset
 import com.swathisdrapeaura.app.domain.model.MediaCollection
 
 /**
- * Loads a public image from the GitHub manifest and always retains the bundled
- * drawable as an offline/error fallback.
+ * Loads photography and brand artwork exclusively from the public GitHub media manifest.
+ * No photographic or logo fallback is bundled in the APK; the neutral surface preserves
+ * the layout footprint while offline or while the remote manifest is loading.
  */
 @Composable
 fun GitHubMediaImage(
     collection: MediaCollection,
     assetId: String,
-    @DrawableRes fallbackRes: Int,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
@@ -30,18 +30,15 @@ fun GitHubMediaImage(
         value = runCatching { GitHubMediaRepository.loadAssets() }.getOrDefault(emptyList())
     }
     val asset = assets.firstOrNull { it.collection == collection && it.id == assetId }
-    val fallback = painterResource(fallbackRes)
 
     if (asset == null) {
-        Image(fallback, contentDescription, modifier = modifier, contentScale = contentScale)
+        Box(modifier = modifier.background(Color(0xFF241A23)))
     } else {
         AsyncImage(
             model = asset.downloadUrl,
             contentDescription = contentDescription ?: asset.title,
-            placeholder = fallback,
-            error = fallback,
             contentScale = contentScale,
-            modifier = modifier
+            modifier = modifier.background(Color(0xFF241A23))
         )
     }
 }
