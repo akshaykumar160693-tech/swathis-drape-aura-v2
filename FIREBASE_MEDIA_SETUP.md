@@ -50,7 +50,7 @@ Example:
 - Branding: `swathi_drape_aura_logo`.
 - Editorial thumbnails: `photo_hero`, `photo_bridal`, `photo_promo`, `photo_saree_detail`.
 
-The initial migrated files are referenced by immutable Git commit URLs so they continue to load after the original drawable files are removed from the current app source. New uploads should go into `media/images/` and use the same stable IDs in the manifest.
+All migrated image files are stored in `media/images/` on the main branch. The manifest uses stable raw GitHub URLs under that folder. New uploads should go into `media/images/` and use the same stable IDs in the manifest.
 
 ## Offline behavior and limitations
 

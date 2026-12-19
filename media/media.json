@@ -1,11 +1,11 @@
 {
-  "version": 2,
+  "version": 3,
   "assets": [
     {
       "id": "banner_1",
       "collection": "banners",
       "title": "Homepage banner 1",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/banner_1.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_1.png",
       "sortOrder": 1,
       "published": true
     },
@@ -13,7 +13,7 @@
       "id": "banner_2",
       "collection": "banners",
       "title": "Homepage banner 2",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/banner_2.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_2.png",
       "sortOrder": 2,
       "published": true
     },
@@ -21,7 +21,7 @@
       "id": "banner_3",
       "collection": "banners",
       "title": "Homepage banner 3",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/banner_3.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_3.png",
       "sortOrder": 3,
       "published": true
     },
@@ -29,7 +29,7 @@
       "id": "banner_4",
       "collection": "banners",
       "title": "Homepage banner 4",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/banner_4.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_4.png",
       "sortOrder": 4,
       "published": true
     },
@@ -37,7 +37,7 @@
       "id": "banner_5",
       "collection": "banners",
       "title": "Homepage banner 5",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/banner_5.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_5.png",
       "sortOrder": 5,
       "published": true
     },
@@ -45,7 +45,7 @@
       "id": "banner_6",
       "collection": "banners",
       "title": "Homepage banner 6",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/banner_6.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_6.png",
       "sortOrder": 6,
       "published": true
     },
@@ -53,7 +53,7 @@
       "id": "banner_7",
       "collection": "banners",
       "title": "Homepage banner 7",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/banner_7.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_7.png",
       "sortOrder": 7,
       "published": true
     },
@@ -61,7 +61,7 @@
       "id": "banner_8",
       "collection": "banners",
       "title": "Homepage banner 8",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/banner_8.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_8.png",
       "sortOrder": 8,
       "published": true
     },
@@ -69,7 +69,7 @@
       "id": "draping",
       "collection": "services",
       "title": "Draping category",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/drape.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/drape.png",
       "sortOrder": 1,
       "published": true
     },
@@ -77,7 +77,7 @@
       "id": "prepleating",
       "collection": "services",
       "title": "Pre-pleating category",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/press_pleat.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/press_pleat.png",
       "sortOrder": 2,
       "published": true
     },
@@ -85,7 +85,7 @@
       "id": "bridal_looks",
       "collection": "services",
       "title": "Bridal looks category",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/bridal_look.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridal_look.png",
       "sortOrder": 3,
       "published": true
     },
@@ -93,7 +93,7 @@
       "id": "our_work",
       "collection": "services",
       "title": "Our work category",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/our_work.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/our_work.png",
       "sortOrder": 4,
       "published": true
     },
@@ -101,7 +101,7 @@
       "id": "bridal_draping",
       "collection": "services",
       "title": "Bridal draping",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/bridal_draping.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridal_draping.png",
       "sortOrder": 5,
       "published": true
     },
@@ -109,7 +109,7 @@
       "id": "madisar_draping",
       "collection": "services",
       "title": "Madisar draping",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/madisar_draping.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/madisar_draping.png",
       "sortOrder": 6,
       "published": true
     },
@@ -117,7 +117,7 @@
       "id": "bridesmaid_draping",
       "collection": "services",
       "title": "Bridesmaid draping",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/bridesmaid_draping.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridesmaid_draping.png",
       "sortOrder": 7,
       "published": true
     },
@@ -125,7 +125,7 @@
       "id": "prepleated_saree",
       "collection": "services",
       "title": "Pre-pleated saree",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/prepleated_saree.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/prepleated_saree.png",
       "sortOrder": 8,
       "published": true
     },
@@ -133,7 +133,7 @@
       "id": "lpressed_pleats",
       "collection": "services",
       "title": "Pressed pleats",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/lpressed_pleats.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/lpressed_pleats.png",
       "sortOrder": 9,
       "published": true
     },
@@ -141,7 +141,7 @@
       "id": "fluffy_pleats",
       "collection": "services",
       "title": "Fluffy pleats",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/fluffy_pleats.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/fluffy_pleats.png",
       "sortOrder": 10,
       "published": true
     },
@@ -149,7 +149,7 @@
       "id": "bridal_draping",
       "collection": "gallery",
       "title": "Bridal draping",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/bridal_draping.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridal_draping.png",
       "sortOrder": 1,
       "published": true
     },
@@ -157,7 +157,7 @@
       "id": "madisar_draping",
       "collection": "gallery",
       "title": "Madisar draping",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/madisar_draping.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/madisar_draping.png",
       "sortOrder": 2,
       "published": true
     },
@@ -165,7 +165,7 @@
       "id": "bridesmaid_draping",
       "collection": "gallery",
       "title": "Bridesmaid draping",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/bridesmaid_draping.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridesmaid_draping.png",
       "sortOrder": 3,
       "published": true
     },
@@ -173,7 +173,7 @@
       "id": "prepleated_saree",
       "collection": "gallery",
       "title": "Pre-pleated saree",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/prepleated_saree.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/prepleated_saree.png",
       "sortOrder": 4,
       "published": true
     },
@@ -181,7 +181,7 @@
       "id": "lpressed_pleats",
       "collection": "gallery",
       "title": "Pressed pleats",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/lpressed_pleats.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/lpressed_pleats.png",
       "sortOrder": 5,
       "published": true
     },
@@ -189,7 +189,7 @@
       "id": "fluffy_pleats",
       "collection": "gallery",
       "title": "Fluffy pleats",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/fluffy_pleats.png",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/fluffy_pleats.png",
       "sortOrder": 6,
       "published": true
     },
@@ -197,7 +197,7 @@
       "id": "swathi_drape_aura_logo",
       "collection": "branding",
       "title": "Swathi’s Drape Aura logo",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/swathi_drape_aura_logo.webp",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/swathi_drape_aura_logo.webp",
       "sortOrder": 1,
       "published": true
     },
@@ -205,7 +205,7 @@
       "id": "photo_hero",
       "collection": "editorial",
       "title": "Saree styling inspiration",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/photo_hero.jpg",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/photo_hero.jpg",
       "sortOrder": 1,
       "published": true
     },
@@ -213,7 +213,7 @@
       "id": "photo_bridal",
       "collection": "editorial",
       "title": "Bridal editorial photo",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/photo_bridal.jpg",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/photo_bridal.jpg",
       "sortOrder": 2,
       "published": true
     },
@@ -221,7 +221,7 @@
       "id": "photo_promo",
       "collection": "editorial",
       "title": "Promotional editorial photo",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/photo_promo.jpg",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/photo_promo.jpg",
       "sortOrder": 3,
       "published": true
     },
@@ -229,7 +229,7 @@
       "id": "photo_saree_detail",
       "collection": "editorial",
       "title": "Saree detail photo",
-      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/b9949a03a9457c7a0c3ce8dbfdf11ff4b5421c94/app/src/main/res/drawable-nodpi/photo_saree_detail.jpg",
+      "url": "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/photo_saree_detail.jpg",
       "sortOrder": 4,
       "published": true
     }

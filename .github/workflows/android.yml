@@ -54,6 +54,19 @@ jobs:
           done
           exit 1
       
+      - name: Report APK sizes
+        if: success()
+        run: |
+          {
+            echo "## APK size report"
+            for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+              if [ -f "$apk" ]; then
+                bytes=$(stat -c%s "$apk")
+                human=$(numfmt --to=iec-i --suffix=B "$bytes")
+                echo "- $apk: $human ($bytes bytes)"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
