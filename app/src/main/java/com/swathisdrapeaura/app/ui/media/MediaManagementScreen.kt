@@ -56,7 +56,7 @@ fun MediaManagementScreen() {
                 Text("1. Open the media folder in this GitHub repository.", color = AuraPalette.TextSecondary, fontSize = 12.sp)
                 Text("2. Add your optimized JPG, PNG or WebP image under media/images/. Use a new filename when replacing an image so cached copies do not linger.", color = AuraPalette.TextSecondary, fontSize = 12.sp)
                 Text("3. Open media/media.json and update the matching asset's url. Commit the changes to the main branch.", color = AuraPalette.TextSecondary, fontSize = 12.sp)
-                Text("4. The app checks for updated media when it loads the manifest; existing bundled images remain as offline fallbacks.", color = AuraPalette.TextSecondary, fontSize = 12.sp)
+                Text("4. The app checks for updated media when it loads the manifest. Marketing photos and the in-app logo are remote-only; offline image areas show a neutral placeholder.", color = AuraPalette.TextSecondary, fontSize = 12.sp)
             }
         }
         Button(
