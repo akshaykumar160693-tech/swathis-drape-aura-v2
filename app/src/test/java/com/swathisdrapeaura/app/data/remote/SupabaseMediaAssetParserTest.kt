@@ -44,7 +44,7 @@ class SupabaseMediaAssetParserTest {
             """[
                 {"id":"bad-collection","collection":"unknown","source_url":"https://cdn.example.com/a.png"},
                 {"id":"no-url","collection":"gallery","source_url":"http://insecure.example/a.png","storage_path":null},
-                {"id":"missing-id","collection":"gallery","source_url":"https://cdn.example.com/b.png"},
+                {"collection":"gallery","source_url":"https://cdn.example.com/b.png"},
                 {"id":"good","collection":"gallery","source_url":"https://cdn.example.com/good.png"}
             ]""",
             baseUrl,
