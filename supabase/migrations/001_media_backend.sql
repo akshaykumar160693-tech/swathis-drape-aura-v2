@@ -42,11 +42,13 @@ create table if not exists public.media_assets (
     id uuid primary key default gen_random_uuid(),
     collection text not null check (collection in ('banners', 'offers', 'services', 'gallery', 'branding', 'editorial')),
     title text not null,
-    storage_path text not null unique,
+    storage_path text unique,
+    source_url text,
     sort_order integer not null default 0,
     published boolean not null default false,
     created_at timestamptz not null default now(),
-    updated_at timestamptz not null default now()
+    updated_at timestamptz not null default now(),
+    constraint media_assets_has_source check (storage_path is not null or source_url is not null)
 );
 
 create index if not exists media_assets_public_order_idx
@@ -131,3 +133,39 @@ using (bucket_id = 'sda-media' and public.is_media_admin());
 
 -- No public INSERT/UPDATE/DELETE policy is created.
 -- Public bucket URLs allow customers to display published images without signing in.
+
+
+-- Import the current GitHub-hosted media so the app keeps its existing images
+-- immediately after the backend is enabled. New uploads will use Storage paths.
+insert into public.media_assets (collection, title, storage_path, source_url, sort_order, published)
+values
+('banners', 'Homepage banner 1', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_1.png', 1, true),
+('banners', 'Homepage banner 2', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_2.png', 2, true),
+('banners', 'Homepage banner 3', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_3.png', 3, true),
+('banners', 'Homepage banner 4', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_4.png', 4, true),
+('banners', 'Homepage banner 5', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_5.png', 5, true),
+('banners', 'Homepage banner 6', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_6.png', 6, true),
+('banners', 'Homepage banner 7', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_7.png', 7, true),
+('banners', 'Homepage banner 8', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/banner_8.png', 8, true),
+('services', 'Draping category', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/drape.png', 1, true),
+('services', 'Pre-pleating category', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/press_pleat.png', 2, true),
+('services', 'Bridal looks category', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridal_look.png', 3, true),
+('services', 'Our work category', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/our_work.png', 4, true),
+('services', 'Bridal draping', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridal_draping.png', 5, true),
+('services', 'Madisar draping', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/madisar_draping.png', 6, true),
+('services', 'Bridesmaid draping', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridesmaid_draping.png', 7, true),
+('services', 'Pre-pleated saree', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/prepleated_saree.png', 8, true),
+('services', 'Pressed pleats', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/lpressed_pleats.png', 9, true),
+('services', 'Fluffy pleats', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/fluffy_pleats.png', 10, true),
+('gallery', 'Bridal draping', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridal_draping.png', 1, true),
+('gallery', 'Madisar draping', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/madisar_draping.png', 2, true),
+('gallery', 'Bridesmaid draping', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/bridesmaid_draping.png', 3, true),
+('gallery', 'Pre-pleated saree', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/prepleated_saree.png', 4, true),
+('gallery', 'Pressed pleats', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/lpressed_pleats.png', 5, true),
+('gallery', 'Fluffy pleats', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/fluffy_pleats.png', 6, true),
+('branding', 'Swathi’s Drape Aura logo', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/swathi_drape_aura_logo.webp', 1, true),
+('editorial', 'Saree styling inspiration', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/photo_hero.jpg', 1, true),
+('editorial', 'Bridal editorial photo', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/photo_bridal.jpg', 2, true),
+('editorial', 'Promotional editorial photo', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/photo_promo.jpg', 3, true),
+('editorial', 'Saree detail photo', null, 'https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/images/photo_saree_detail.jpg', 4, true)
+on conflict do nothing;
