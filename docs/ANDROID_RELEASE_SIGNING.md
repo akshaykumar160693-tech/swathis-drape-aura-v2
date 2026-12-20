@@ -7,6 +7,8 @@ release APK is not suitable for installation.
 
 ## Configure repository secrets
 
+First review and merge this pull request into `main`. Then:
+
 1. Open the repository on GitHub.
 2. Go to **Settings → Secrets and variables → Actions**.
 3. Select **New repository secret** and add each of the four values from the private
@@ -15,8 +17,8 @@ release APK is not suitable for installation.
    - `ANDROID_KEYSTORE_PASSWORD`
    - `ANDROID_KEY_ALIAS`
    - `ANDROID_KEY_PASSWORD`
-4. After all four secrets are saved, open **Actions → Android CI** and run the
-   workflow manually, or push a new commit. The artifact should then contain
+4. After all four secrets are saved, open **Actions → Android CI** on `main` and run
+   the workflow manually, or push a new commit. The artifact should then contain
    `app/build/outputs/apk/release/app-release.apk` (signed).
 
 The secret values are not part of the repository or build logs. The workflow decodes
