@@ -1,13 +1,15 @@
 package com.swathisdrapeaura.app.domain.model
 
-/** Public media metadata loaded from the repository's versioned JSON manifest. */
+/** Public media metadata loaded from Supabase, with legacy GitHub URL support during migration. */
 data class MediaAsset(
     val id: String,
     val collection: MediaCollection,
     val title: String,
     val downloadUrl: String,
     val sortOrder: Int,
-    val published: Boolean
+    val published: Boolean,
+    val storagePath: String? = null,
+    val sourceUrl: String? = null
 )
 
 enum class MediaCollection(val key: String, val displayName: String) {
