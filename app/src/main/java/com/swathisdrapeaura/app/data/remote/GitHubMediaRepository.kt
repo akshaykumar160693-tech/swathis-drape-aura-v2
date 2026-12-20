@@ -9,13 +9,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Reads public marketing media from this repository. No Firebase Storage,
- * Firestore, API key, token, or paid hosting is required.
+ * Supabase is the primary source for published media. The GitHub manifest is
+ * retained as a temporary availability fallback until the Supabase schema is
+ * installed and the initial media rows are available.
  */
 object GitHubMediaRepository {
-    private const val MANIFEST_URL =
+    private const val LEGACY_MANIFEST_URL =
         "https://raw.githubusercontent.com/akshaykumar160693-tech/swathis-drape-aura-v2/main/media/media.json"
-    private const val CACHE_TTL_MS = 5 * 60 * 1000L
+    private const val CACHE_TTL_MS = 60 * 1000L
 
     @Volatile private var cachedAssets: List<MediaAsset> = emptyList()
     @Volatile private var cachedAtMillis: Long = 0L
@@ -26,7 +27,15 @@ object GitHubMediaRepository {
             return@withContext cachedAssets
         }
 
-        val connection = (URL(MANIFEST_URL).openConnection() as HttpURLConnection).apply {
+        val loaded = runCatching { SupabaseMediaRepository.loadPublishedAssets() }
+            .getOrElse { loadLegacyManifest() }
+        cachedAssets = loaded
+        cachedAtMillis = now
+        loaded
+    }
+
+    private fun loadLegacyManifest(): List<MediaAsset> {
+        val connection = (URL(LEGACY_MANIFEST_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 7000
             readTimeout = 10000
             useCaches = false
@@ -37,11 +46,11 @@ object GitHubMediaRepository {
         try {
             connection.connect()
             if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("Media manifest request failed: HTTP ${connection.responseCode}")
+                throw IllegalStateException("Legacy media manifest request failed: HTTP ${connection.responseCode}")
             }
             val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val array = root.optJSONArray("assets")
-            val parsed = buildList {
+            return buildList {
                 if (array != null) {
                     for (index in 0 until array.length()) {
                         val item = array.optJSONObject(index) ?: continue
@@ -56,15 +65,15 @@ object GitHubMediaRepository {
                                 title = item.optString("title", id),
                                 downloadUrl = imageUrl,
                                 sortOrder = item.optInt("sortOrder", 0),
-                                published = item.optBoolean("published", true)
+                                published = item.optBoolean("published", true),
+                                sourceUrl = imageUrl
                             )
                         )
                     }
                 }
-            }.filter { it.published }.sortedWith(compareBy<MediaAsset> { it.collection.key }.thenBy { it.sortOrder })
-            cachedAssets = parsed
-            cachedAtMillis = now
-            parsed
+            }.filter { it.published }.sortedWith(
+                compareBy<MediaAsset> { it.collection.key }.thenBy { it.sortOrder }
+            )
         } finally {
             connection.disconnect()
         }
