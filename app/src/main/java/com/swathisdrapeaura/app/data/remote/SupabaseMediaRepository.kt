@@ -44,6 +44,11 @@ object SupabaseMediaRepository {
         )
     }
 
+    suspend fun isMediaAdmin(session: SupabaseMediaSession): Boolean = withContext(Dispatchers.IO) {
+        val query = "select=user_id&user_id=eq.${encodeQuery(session.userId)}&limit=1"
+        JSONArray(request("/rest/v1/media_admins?$query", "GET", bearer = session.accessToken)).length() == 1
+    }
+
     suspend fun loadAdminAssets(session: SupabaseMediaSession): List<MediaAsset> = withContext(Dispatchers.IO) {
         val query = "select=id,collection,title,storage_path,source_url,sort_order,published" +
             "&order=collection.asc,sort_order.asc,created_at.asc"
