@@ -124,7 +124,7 @@ object SupabaseMediaRepository {
     suspend fun updateSortOrder(session: SupabaseMediaSession, asset: MediaAsset, sortOrder: Int) =
         withContext(Dispatchers.IO) {
             request(
-                "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}",
+                "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}&collection=eq.${encodeQuery(asset.collection.key)}",
                 "PATCH",
                 bearer = session.accessToken,
                 body = JSONObject().put("sort_order", sortOrder).toString(),
@@ -143,7 +143,7 @@ object SupabaseMediaRepository {
             )
         }
         request(
-            "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}",
+            "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}&collection=eq.${encodeQuery(asset.collection.key)}",
             "DELETE",
             bearer = session.accessToken,
             extraHeaders = mapOf("Prefer" to "return=minimal")
