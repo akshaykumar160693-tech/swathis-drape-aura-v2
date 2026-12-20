@@ -11,7 +11,7 @@ Project: `swathis-drape-aura-media` (Mumbai / `ap-south-1`)
 5. Run it and confirm it completes successfully.
 
 This creates:
-- `public.media_assets` — image metadata and publishing order.
+- `public.media_assets` — image metadata and publishing order. The migration imports the existing 29 manifest entries with their stable IDs and GitHub URLs, so existing app imagery remains visible during the transition.
 - `public.media_admins` — explicit allowlist of admin Auth user IDs.
 - `sda-media` — public image delivery bucket, limited to JPEG, PNG and WebP, 8 MiB per file.
 - RLS policies: public users can read published metadata; only allowlisted authenticated users can create, update or delete metadata and upload/delete files.
@@ -50,7 +50,7 @@ Never place a Supabase Secret key in Android code, GitHub, an APK, or a client-s
 
 - Collections: `banners`, `offers`, `services`, `gallery`, `branding`, `editorial`.
 - Only `published = true` rows are returned to customer screens.
-- `sort_order` controls the order within each collection.
+- `sort_order` controls the order within each collection. Existing gallery/service/logo IDs are preserved so current screens continue to resolve their images.
 - Uploads use unique object paths. Replacements should upload a new path, update the row, and only then remove the old object.
 - Public image delivery means anyone who obtains an image URL can view that image. Do not store private/customer images in this bucket.
 
