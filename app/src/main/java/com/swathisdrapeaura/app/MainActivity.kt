@@ -789,16 +789,13 @@ private fun galleryAssetId(index: Int): String = listOf(
     }
     Box(Modifier.fillMaxSize().background(SurfaceHeader), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
-            GitHubMediaImage(
-                collection = MediaCollection.BRANDING,
-                assetId = "swathi_drape_aura_logo",
+            // Keep the startup brand mark bundled locally so it is visible immediately,
+            // without waiting for the Supabase manifest or image download.
+            Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.swathi_drape_aura_logo),
                 contentDescription = "Swathi’s Drape Aura",
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                modifier = Modifier.size(174.dp).graphicsLayer {
-                    alpha = logoAlpha
-                    scaleX = logoScale
-                    scaleY = logoScale
-                }
+                modifier = Modifier.size(174.dp)
             )
             Text("THE ART OF A BEAUTIFUL DRAPE", color = Champagne.copy(alpha = logoAlpha), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
             Text("Saree Draping · Pre-pleating · Styling", color = Color.White.copy(alpha = .78f * logoAlpha), fontSize = 11.sp)
