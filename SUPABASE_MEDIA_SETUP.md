@@ -21,6 +21,7 @@ Run the SQL migrations in order:
 
    The six Gallery photos are also referenced by Services records. Upload each of those files once under `gallery/`; the records share the same object path.
 5. Only after all 23 objects are uploaded, run `supabase/migrations/003_finalize_media_storage_paths.sql`. It checks that every required object exists before switching all 29 records from GitHub URLs to Supabase Storage paths.
+6. Run `supabase/migrations/004_harden_media_admin_rls.sql`. It changes the admin-check helper to `SECURITY INVOKER`, restricts its execution to signed-in users, and optimizes the RLS policies without changing the admin allowlist.
 
 The completed inventory is **29 database records backed by 23 unique Storage objects** (approximately 34.9 MB). For this project, all 23 objects have already been uploaded and checksum-verified, and all 29 records now point to Storage.
 
