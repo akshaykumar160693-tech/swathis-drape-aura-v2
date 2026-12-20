@@ -133,21 +133,31 @@ object SupabaseMediaRepository {
         }
 
     suspend fun deleteAsset(session: SupabaseMediaSession, asset: MediaAsset) = withContext(Dispatchers.IO) {
-        // Remove the Storage object first. Legacy seeded assets have no Storage object.
-        asset.storagePath?.let { objectPath ->
-            request(
-                "/storage/v1/object/${SupabaseMediaConfig.MEDIA_BUCKET}",
-                "DELETE",
-                bearer = session.accessToken,
-                body = JSONObject().put("prefixes", JSONArray().put(objectPath)).toString()
-            )
-        }
+        // A Storage object can be shared by records in more than one collection
+        // (for example, the same photo can appear in Gallery and Services).
+        // Delete this metadata reference first, then remove the object only when
+        // no other media record points to it.
         request(
             "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}&collection=eq.${encodeQuery(asset.collection.key)}",
             "DELETE",
             bearer = session.accessToken,
             extraHeaders = mapOf("Prefer" to "return=minimal")
         )
+
+        asset.storagePath?.let { objectPath ->
+            val query = "select=id&storage_path=eq.${encodeQuery(objectPath)}&limit=1"
+            val remainingReferences = JSONArray(
+                request("/rest/v1/media_assets?$query", "GET", bearer = session.accessToken)
+            )
+            if (remainingReferences.length() == 0) {
+                request(
+                    "/storage/v1/object/${SupabaseMediaConfig.MEDIA_BUCKET}",
+                    "DELETE",
+                    bearer = session.accessToken,
+                    body = JSONObject().put("prefixes", JSONArray().put(objectPath)).toString()
+                )
+            }
+        }
     }
 
     private fun parseAssets(raw: String): List<MediaAsset> =
