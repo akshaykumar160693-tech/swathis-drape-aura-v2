@@ -203,7 +203,7 @@ object SupabaseMediaRepository {
                 setRequestProperty("Content-Type", "application/json")
             }
         }
-        try {
+        return try {
             if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -237,7 +237,7 @@ object SupabaseMediaRepository {
             setRequestProperty("x-upsert", "false")
             extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
         }
-        try {
+        return try {
             connection.outputStream.use { it.write(bytes) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
