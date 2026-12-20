@@ -150,6 +150,9 @@ fun MediaManagementScreen() {
                                 busy = true
                                 runCatching {
                                     val signedIn = SupabaseMediaRepository.signIn(email, password)
+                                    check(SupabaseMediaRepository.isMediaAdmin(signedIn)) {
+                                        "This account is not enabled for media management yet. Add its Auth user ID to public.media_admins in Supabase SQL Editor."
+                                    }
                                     val loaded = SupabaseMediaRepository.loadAdminAssets(signedIn)
                                     session = signedIn
                                     assets = loaded
