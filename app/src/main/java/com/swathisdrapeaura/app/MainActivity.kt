@@ -840,9 +840,15 @@ private fun galleryAssetId(index: Int): String = listOf(
     val currentIndex = index.coerceIn(0, slideCount - 1)
     val moveNext = { slideDirection = 1; next((currentIndex + 1) % slideCount) }
     val movePrevious = { slideDirection = -1; previous((currentIndex - 1 + slideCount) % slideCount) }
-    LaunchedEffect(currentIndex, slideCount) { delay(2000); moveNext() }
+    LaunchedEffect(currentIndex, slideCount, remoteBanners.size) {
+        if (remoteBanners.isNotEmpty()) {
+            delay(2000)
+            moveNext()
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column { Text("Hi, ${customerName.trim().takeIf { it.isNotBlank() && !it.equals("Guest Customer", ignoreCase = true) } ?: "Guest"}!", color = PrimaryText, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Discover our services", color = SecondaryText.copy(.6f), fontSize = 12.sp) }
+        if (remoteBanners.isNotEmpty()) {
         Card(
             modifier = Modifier.pointerInput(currentIndex, slideCount) {
                 var dragDistance = 0f
@@ -905,6 +911,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             (0 until slideCount).forEach { slide -> Box(Modifier.padding(horizontal = 3.dp).size(if (slide == currentIndex) 19.dp else 6.dp, 6.dp).clip(CircleShape).background(if (slide == currentIndex) AccentRose else BorderSubtle)) }
+        }
         }
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = PrimaryText, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
