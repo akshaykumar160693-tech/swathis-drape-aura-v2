@@ -835,8 +835,7 @@ private fun galleryAssetId(index: Int): String = listOf(
 @Composable private fun HomeScreen(customerName: String, index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: (Int) -> Unit, previous: (Int) -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
     var slideDirection by remember { mutableStateOf(1) }
     val remoteBanners = rememberPublishedMediaAssets(MediaCollection.BANNERS)
-    // Keep the bundled 8-slide carousel until at least the minimum five remote slides are published.
-    val useRemoteBanners = remoteBanners.isNotEmpty()
+    // The carousel count follows the currently published remote banner records.
     val slideCount = remoteBanners.size.coerceAtLeast(1)
     val currentIndex = index.coerceIn(0, slideCount - 1)
     val moveNext = { slideDirection = 1; next((currentIndex + 1) % slideCount) }
@@ -1059,10 +1058,31 @@ private fun galleryAssetId(index: Int): String = listOf(
     }
 }
 @Composable private fun OffersScreen(offers: List<PreviewOffer>, choose: (PreviewOffer) -> Unit) {
+    val offerBanners = rememberPublishedMediaAssets(MediaCollection.OFFERS)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Offers & Promotions", "Current promotional offers configured by the business.")
+        if (offerBanners.isNotEmpty()) {
+            Text("Latest promotions", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            offerBanners.forEach { banner ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceCard)
+                ) {
+                    Column {
+                        AsyncImage(
+                            model = banner.downloadUrl,
+                            contentDescription = banner.title,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(170.dp)
+                        )
+                        Text(banner.title, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                    }
+                }
+            }
+        }
         offers.forEach { offer -> AuraCard(offer.name, offer.detail) { StatusPill("Active offer"); PrimaryAction("Book with this offer", { choose(offer) }) } }
-        if (offers.isEmpty()) EmptyScreen("No active offers are available right now.")
+        if (offers.isEmpty() && offerBanners.isEmpty()) EmptyScreen("No active offers are available right now.")
     }
 }
 @Composable private fun FaqScreen(items: List<ContentFaq>, back: () -> Unit) {
