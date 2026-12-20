@@ -108,7 +108,7 @@ object SupabaseMediaRepository {
     suspend fun setPublished(session: SupabaseMediaSession, asset: MediaAsset, published: Boolean) =
         withContext(Dispatchers.IO) {
             request(
-                "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}",
+                "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}&collection=eq.${encodeQuery(asset.collection.key)}",
                 "PATCH",
                 bearer = session.accessToken,
                 body = JSONObject().put("published", published).toString(),
