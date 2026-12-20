@@ -150,35 +150,8 @@ object SupabaseMediaRepository {
         )
     }
 
-    private fun parseAssets(raw: String): List<MediaAsset> {
-        val array = JSONArray(raw)
-        return buildList {
-            for (index in 0 until array.length()) {
-                val row = array.optJSONObject(index) ?: continue
-                val collection = MediaCollection.fromKey(row.optString("collection")) ?: continue
-                val storagePath = row.optString("storage_path").takeIf { it.isNotBlank() && it != "null" }
-                val sourceUrl = row.optString("source_url").takeIf { it.startsWith("https://") }
-                val imageUrl = sourceUrl ?: storagePath?.let { path ->
-                    val encoded = path.split("/").joinToString("/") {
-                        URLEncoder.encode(it, Charsets.UTF_8.name()).replace("+", "%20")
-                    }
-                    "$baseUrl/storage/v1/object/public/${SupabaseMediaConfig.MEDIA_BUCKET}/$encoded"
-                } ?: continue
-                add(
-                    MediaAsset(
-                        id = row.optString("id"),
-                        collection = collection,
-                        title = row.optString("title"),
-                        downloadUrl = imageUrl,
-                        sortOrder = row.optInt("sort_order"),
-                        published = row.optBoolean("published"),
-                        storagePath = storagePath,
-                        sourceUrl = sourceUrl
-                    )
-                )
-            }
-        }
-    }
+    private fun parseAssets(raw: String): List<MediaAsset> =
+        SupabaseMediaAssetParser.parse(raw, baseUrl, SupabaseMediaConfig.MEDIA_BUCKET)
 
     private fun encodeQuery(value: String): String =
         URLEncoder.encode(value, Charsets.UTF_8.name())
