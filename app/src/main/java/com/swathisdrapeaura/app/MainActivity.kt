@@ -1044,7 +1044,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         if (galleryTitles.isEmpty()) EmptyScreen("The work gallery is being updated.")
         PrimaryAction("Browse services", openServices)
     }
-    if (selectedArtwork in artwork.indices) {
+    if (selectedArtwork in artworkIds.indices) {
         Dialog(onDismissRequest = { selectedArtwork = -1 }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 GitHubMediaImage(
