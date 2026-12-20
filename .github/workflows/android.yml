@@ -1,4 +1,3 @@
-
 name: Android CI
 
 on:
@@ -41,7 +40,32 @@ jobs:
             echo "Firebase config secret is not set; building the local-fallback preview."
           fi
 
-      
+      - name: Restore Android release signing key (optional)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Release signing secrets are incomplete or missing; the release APK will remain unsigned."
+            echo "Add all four ANDROID_KEYSTORE_* / ANDROID_KEY_* repository secrets to produce an installable signed release APK."
+            echo "Release APK status: unsigned (signing secrets not configured)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          KEYSTORE_PATH="$RUNNER_TEMP/swathis-drape-aura-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "Release signing key restored and validated." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build and test APK
         run: |
           for attempt in 1 2 3; do
@@ -53,20 +77,27 @@ jobs:
             fi
           done
           exit 1
-      
+
       - name: Report APK sizes
         if: success()
         run: |
           {
             echo "## APK size report"
-            for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+            for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
               if [ -f "$apk" ]; then
                 bytes=$(stat -c%s "$apk")
                 human=$(numfmt --to=iec-i --suffix=B "$bytes")
-                echo "- $apk: $human ($bytes bytes)"
+                if [[ "$apk" == *"-unsigned.apk" ]]; then
+                  echo "- $apk: $human ($bytes bytes) — unsigned"
+                elif [[ "$apk" == *"release"* ]]; then
+                  echo "- $apk: $human ($bytes bytes) — signed release"
+                else
+                  echo "- $apk: $human ($bytes bytes)"
+                fi
               fi
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
