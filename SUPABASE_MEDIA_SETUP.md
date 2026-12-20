@@ -4,17 +4,25 @@ Project: `swathis-drape-aura-media` (Mumbai / `ap-south-1`)
 
 ## 1. Create the schema and Storage bucket
 
-1. Open the Supabase project.
-2. Open **SQL Editor**.
-3. Create a new query.
-4. Paste the complete contents of `supabase/migrations/001_media_backend.sql`.
-5. Run it and confirm it completes successfully.
+Run the SQL migrations in order:
 
-This creates:
-- `public.media_assets` — image metadata and publishing order. The migration imports the existing 29 manifest entries with their stable IDs and GitHub URLs, so existing app imagery remains visible during the transition.
-- `public.media_admins` — explicit allowlist of admin Auth user IDs.
-- `sda-media` — public image delivery bucket, limited to JPEG, PNG and WebP, 8 MiB per file.
-- RLS policies: public users can read published metadata; only allowlisted authenticated users can create, update or delete metadata and upload/delete files.
+1. Open Supabase **SQL Editor**.
+2. Run `supabase/migrations/001_media_backend.sql`. This creates the media tables, public Storage bucket, RLS policies and seeds the 29 stable media records with their original GitHub image URLs.
+3. Run `supabase/migrations/002_shared_storage_paths_and_backend_grants.sql`. This allows multiple collection records to reference the same physical image and grants the trusted backend role the required metadata access. Do not put backend secret keys in the Android app.
+4. Open **Storage → sda-media** and upload the 23 unique files from `media/images/` using these exact object paths:
+
+| Storage folder | Files |
+| --- | --- |
+| `banners/` | `banner_1.png` through `banner_8.png` |
+| `branding/` | `swathi_drape_aura_logo.webp` |
+| `editorial/` | `photo_hero.jpg`, `photo_bridal.jpg`, `photo_promo.jpg`, `photo_saree_detail.jpg` |
+| `gallery/` | `bridal_draping.png`, `madisar_draping.png`, `bridesmaid_draping.png`, `prepleated_saree.png`, `lpressed_pleats.png`, `fluffy_pleats.png` |
+| `services/` | `drape.png`, `press_pleat.png`, `bridal_look.png`, `our_work.png` |
+
+   The six Gallery photos are also referenced by Services records. Upload each of those files once under `gallery/`; the records share the same object path.
+5. Only after all 23 objects are uploaded, run `supabase/migrations/003_finalize_media_storage_paths.sql`. It checks that every required object exists before switching all 29 records from GitHub URLs to Supabase Storage paths.
+
+The completed inventory is **29 database records backed by 23 unique Storage objects** (approximately 34.9 MB). For this project, all 23 objects have already been uploaded and checksum-verified, and all 29 records now point to Storage.
 
 ## 2. Create the owner login
 
