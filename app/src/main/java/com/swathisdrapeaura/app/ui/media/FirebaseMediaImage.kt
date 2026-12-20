@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import com.swathisdrapeaura.app.data.remote.GitHubMediaRepository
@@ -27,7 +28,10 @@ fun GitHubMediaImage(
     contentScale: ContentScale = ContentScale.Crop
 ) {
     val assets by produceState<List<MediaAsset>>(initialValue = emptyList(), collection, assetId) {
-        value = runCatching { GitHubMediaRepository.loadAssets() }.getOrDefault(emptyList())
+        while (true) {
+            value = runCatching { GitHubMediaRepository.loadAssets() }.getOrDefault(emptyList())
+            delay(60_000L)
+        }
     }
     val asset = assets.firstOrNull { it.collection == collection && it.id == assetId }
 
@@ -47,7 +51,10 @@ fun GitHubMediaImage(
 @Composable
 fun rememberPublishedMediaAssets(collection: MediaCollection): List<MediaAsset> {
     val assets by produceState<List<MediaAsset>>(initialValue = emptyList(), collection) {
-        value = runCatching { GitHubMediaRepository.loadAssets() }.getOrDefault(emptyList())
+        while (true) {
+            value = runCatching { GitHubMediaRepository.loadAssets() }.getOrDefault(emptyList())
+            delay(60_000L)
+        }
     }
     return assets.filter { it.collection == collection }.sortedBy { it.sortOrder }
 }
