@@ -9,12 +9,12 @@ internal data class CartLine(val id: Int, val saree: String, val service: Boutiq
 internal data class PreviewBooking(
     val id: String, val customer: String, val phone: String, val date: String, val slot: String,
     val location: String, val address: String, val lines: List<CartLine>, val status: String,
-    val utr: String = "", val staff: String = "Unassigned", val staffStep: Int = 0,
+    val utr: String = "", val staff: String = "Unassigned",
     val travel: Int = 0, val discount: Int = 0, val balanceSettled: Boolean = false,
     val refund: Int = 0, val feedback: Int = 0, val source: String = "Instagram",
     val instructions: String = "", val policyAccepted: Boolean = true,
     val balanceCollected: Int = 0, val rescheduleFromStatus: String? = null, val balanceMethod: String = "",
-    val referencePhotos: List<String> = emptyList(), val staffNotes: String = ""
+    val referencePhotos: List<String> = emptyList()
 ) {
     val subtotal: Int get() = lines.sumOf { it.service.price }
     val total: Int get() = (subtotal + travel - discount).coerceAtLeast(0)
