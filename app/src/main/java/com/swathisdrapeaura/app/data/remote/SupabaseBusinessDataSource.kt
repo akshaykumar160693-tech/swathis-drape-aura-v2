@@ -6,14 +6,109 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import java.util.UUID
 
-/** Typed Android boundary for the trusted Supabase Postgres RPC workflows. */
+/** Typed Android boundary for the trusted Supabase Postgres RPC workflows and live data reads. */
 class SupabaseBusinessDataSource(
     private val client: io.github.jan.supabase.SupabaseClient = SupabaseAdminAuth.client
 ) {
+    suspend fun loadSnapshot(): BusinessSnapshot {
+        val serviceRows = client.postgrest.from("service_catalog").select().decodeList<JsonObject>()
+        val offerRows = client.postgrest.from("offers").select().decodeList<JsonObject>()
+        val bookingRows = client.postgrest.from("bookings").select().decodeList<JsonObject>()
+        val itemRows = client.postgrest.from("booking_items").select().decodeList<JsonObject>()
+
+        // Assignment and staff data are Admin-only. Customer sessions correctly receive
+        // an empty list under RLS rather than being granted staff-directory access.
+        val staffRows = runCatching {
+            client.postgrest.from("staff_members").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
+        val assignmentRows = runCatching {
+            client.postgrest.from("booking_assignments").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
+        val expenseRows = runCatching {
+            client.postgrest.from("expenses").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
+        val settingRows = runCatching {
+            client.postgrest.from("business_settings").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
+
+        val staff = staffRows.map { it.toRemoteStaff() }
+        val activeStaffById = staff.associateBy { it.id }
+        val assignedStaffByBooking = assignmentRows
+            .filter { it.boolean("active", true) }
+            .associate { row -> row.text("booking_id") to (activeStaffById[row.text("staff_id")]?.name ?: "Unassigned") }
+        val itemsByBooking = itemRows.groupBy { it.text("booking_id") }
+
+        val services = serviceRows.map { it.toRemoteService() }
+        val serviceById = services.associateBy { it.id }
+        val bookings = bookingRows.map { row ->
+            val id = row.text("id")
+            val lines = itemsByBooking[id].orEmpty().mapIndexed { index, item ->
+                val serviceId = item.text("service_id")
+                val service = serviceById[serviceId] ?: RemoteService(
+                    id = serviceId,
+                    name = item.text("service_name", "Service"),
+                    category = "Other",
+                    description = "",
+                    priceRupees = (item.number("unit_price_paise") / 100L).toInt(),
+                    active = true,
+                    sortOrder = index
+                )
+                RemoteBookingItem(
+                    service = service,
+                    sareeLabel = item.text("saree_label", "Saree"),
+                    quantity = item.number("quantity").toInt().coerceAtLeast(1)
+                )
+            }
+            RemoteBooking(
+                id = id,
+                bookingCode = row.text("booking_code", id),
+                customerId = row.text("customer_id"),
+                customerName = row.text("customer_name"),
+                customerPhone = row.text("customer_phone"),
+                eventDate = row.text("event_date"),
+                timeSlot = row.text("time_slot"),
+                locationType = row.text("location_type"),
+                address = row.text("address"),
+                instructions = row.text("instructions"),
+                source = row.text("source", "DIRECT"),
+                status = row.text("status", "REQUESTED"),
+                subtotalRupees = (row.number("subtotal_paise") / 100L).toInt(),
+                travelRupees = (row.number("travel_fee_paise") / 100L).toInt(),
+                discountRupees = (row.number("discount_paise") / 100L).toInt(),
+                totalRupees = (row.number("total_paise") / 100L).toInt(),
+                advanceDueRupees = (row.number("advance_due_paise") / 100L).toInt(),
+                advancePaidRupees = (row.number("advance_paid_paise") / 100L).toInt(),
+                balanceDueRupees = (row.number("balance_due_paise") / 100L).toInt(),
+                utr = row.text("utr"),
+                staffName = assignedStaffByBooking[id] ?: "Unassigned",
+                items = lines
+            )
+        }
+
+        val settings = settingRows.associate { it.text("setting_key") to it["setting_value"] }
+        val slotCapacity = settings["booking_slot_capacity"]?.jsonObject?.get("capacity")
+            ?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 4
+        val travelFeePaise = settings["travel_charge_paise"]?.jsonObject?.get("amountPaise")
+            ?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 15000L
+
+        return BusinessSnapshot(
+            services = services.sortedBy { it.sortOrder },
+            offers = offerRows.map { it.toRemoteOffer() },
+            bookings = bookings.sortedByDescending { it.eventDate + it.timeSlot },
+            staff = staff,
+            expenses = expenseRows.map { it.toRemoteExpense() }.sortedByDescending { it.expenseDate },
+            slotCapacity = slotCapacity,
+            travelChargeRupees = (travelFeePaise / 100L).toInt()
+        )
+    }
+
     suspend fun submitBooking(request: BookingRequest): BookingSubmissionResult {
+        SupabaseAdminAuth.ensureCustomerSession()
         val params = buildJsonObject {
             put("p_customer_name", request.customerName)
             put("p_customer_phone", request.customerPhone)
@@ -23,7 +118,9 @@ class SupabaseBusinessDataSource(
             put("p_address", request.address)
             put("p_instructions", request.instructions)
             put("p_source", request.source)
-            put("p_travel_fee_paise", request.travelFeePaise)
+            // The database derives travel charges from business_settings and validates
+            // discounts against active offers. These client values are not authoritative.
+            put("p_travel_fee_paise", 0)
             put("p_discount_paise", request.discountPaise)
             put("p_items", JsonArray(request.items.map { item ->
                 buildJsonObject {
@@ -38,8 +135,11 @@ class SupabaseBusinessDataSource(
             bookingId = response.requiredText("bookingId"),
             bookingCode = response.requiredText("bookingCode"),
             status = response.requiredText("status"),
-            totalPaise = response["totalPaise"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
-            advanceDuePaise = response["advanceDuePaise"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
+            subtotalPaise = response.number("subtotalPaise"),
+            travelFeePaise = response.number("travelFeePaise"),
+            discountPaise = response.number("discountPaise"),
+            totalPaise = response.number("totalPaise"),
+            advanceDuePaise = response.number("advanceDuePaise")
         )
     }
 
@@ -110,12 +210,168 @@ class SupabaseBusinessDataSource(
                 put("p_vendor", expense.vendor)
                 put("p_payment_method", expense.paymentMethod)
                 put("p_recurring", expense.recurring)
-                put("p_receipt_path", expense.receiptPath?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)
-                put("p_notes", expense.notes?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)
+                put("p_receipt_path", expense.receiptPath)
+                put("p_notes", expense.notes)
             }
         ).decodeAs<String>()
     }
+
+    suspend fun saveService(service: RemoteService): String {
+        val id = service.id.ifBlank { UUID.randomUUID().toString() }
+        val payload = buildJsonObject {
+            put("id", id)
+            put("name", service.name)
+            put("category", service.category)
+            put("description", service.description)
+            put("price_paise", service.priceRupees * 100L)
+            put("active", service.active)
+            put("sort_order", service.sortOrder)
+        }
+        if (service.id.isBlank()) client.postgrest.from("service_catalog").insert(payload)
+        else client.postgrest.from("service_catalog").update({
+            set("name", service.name)
+            set("category", service.category)
+            set("description", service.description)
+            set("price_paise", service.priceRupees * 100L)
+            set("active", service.active)
+            set("sort_order", service.sortOrder)
+        }) { filter { eq("id", id) } }
+        return id
+    }
+
+    suspend fun saveOffer(offer: RemoteOffer): String {
+        val id = offer.id.ifBlank { UUID.randomUUID().toString() }
+        val payload = buildJsonObject {
+            put("id", id)
+            put("name", offer.name)
+            put("description", offer.description)
+            put("discount_type", offer.discountType)
+            put("discount_value", offer.discountValue)
+            put("minimum_sarees", offer.minimumSarees)
+            put("active", offer.active)
+        }
+        if (offer.id.isBlank()) client.postgrest.from("offers").insert(payload)
+        else client.postgrest.from("offers").update({
+            set("name", offer.name)
+            set("description", offer.description)
+            set("discount_type", offer.discountType)
+            set("discount_value", offer.discountValue)
+            set("minimum_sarees", offer.minimumSarees)
+            set("active", offer.active)
+        }) { filter { eq("id", id) } }
+        return id
+    }
+
+    suspend fun saveStaff(staff: RemoteStaff): String {
+        val id = staff.id.ifBlank { UUID.randomUUID().toString() }
+        val payload = buildJsonObject {
+            put("id", id)
+            put("full_name", staff.name)
+            put("role_title", staff.title)
+            put("phone", staff.phone)
+            put("active", staff.active)
+            put("availability_status", staff.availabilityStatus)
+        }
+        if (staff.id.isBlank()) client.postgrest.from("staff_members").insert(payload)
+        else client.postgrest.from("staff_members").update({
+            set("full_name", staff.name)
+            set("role_title", staff.title)
+            set("phone", staff.phone)
+            set("active", staff.active)
+            set("availability_status", staff.availabilityStatus)
+        }) { filter { eq("id", id) } }
+        return id
+    }
+
+    suspend fun updateExpenseStatus(id: String, status: String) {
+        client.postgrest.from("expenses").update({ set("status", status) }) {
+            filter { eq("id", id) }
+        }
+    }
+
+    suspend fun deleteExpense(id: String) {
+        client.postgrest.from("expenses").delete { filter { eq("id", id) } }
+    }
 }
+
+data class BusinessSnapshot(
+    val services: List<RemoteService>,
+    val offers: List<RemoteOffer>,
+    val bookings: List<RemoteBooking>,
+    val staff: List<RemoteStaff>,
+    val expenses: List<RemoteExpense>,
+    val slotCapacity: Int,
+    val travelChargeRupees: Int
+)
+
+data class RemoteService(
+    val id: String,
+    val name: String,
+    val category: String,
+    val description: String,
+    val priceRupees: Int,
+    val active: Boolean,
+    val sortOrder: Int
+)
+
+data class RemoteOffer(
+    val id: String,
+    val name: String,
+    val description: String,
+    val discountType: String,
+    val discountValue: Int,
+    val minimumSarees: Int,
+    val active: Boolean
+)
+
+data class RemoteStaff(
+    val id: String,
+    val name: String,
+    val title: String,
+    val phone: String,
+    val active: Boolean,
+    val availabilityStatus: String
+)
+
+data class RemoteExpense(
+    val id: String,
+    val title: String,
+    val category: String,
+    val expenseDate: String,
+    val amountRupees: Int,
+    val status: String,
+    val vendor: String,
+    val paymentMethod: String,
+    val recurring: Boolean,
+    val receiptPath: String
+)
+
+data class RemoteBooking(
+    val id: String,
+    val bookingCode: String,
+    val customerId: String,
+    val customerName: String,
+    val customerPhone: String,
+    val eventDate: String,
+    val timeSlot: String,
+    val locationType: String,
+    val address: String,
+    val instructions: String,
+    val source: String,
+    val status: String,
+    val subtotalRupees: Int,
+    val travelRupees: Int,
+    val discountRupees: Int,
+    val totalRupees: Int,
+    val advanceDueRupees: Int,
+    val advancePaidRupees: Int,
+    val balanceDueRupees: Int,
+    val utr: String,
+    val staffName: String,
+    val items: List<RemoteBookingItem>
+)
+
+data class RemoteBookingItem(val service: RemoteService, val sareeLabel: String, val quantity: Int)
 
 data class BookingRequest(
     val customerName: String,
@@ -126,7 +382,6 @@ data class BookingRequest(
     val address: String = "",
     val instructions: String = "",
     val source: String = "DIRECT",
-    val travelFeePaise: Long = 0,
     val discountPaise: Long = 0,
     val items: List<BookingItemRequest>
 )
@@ -154,10 +409,63 @@ data class BookingSubmissionResult(
     val bookingId: String,
     val bookingCode: String,
     val status: String,
+    val subtotalPaise: Long,
+    val travelFeePaise: Long,
+    val discountPaise: Long,
     val totalPaise: Long,
     val advanceDuePaise: Long
 )
 
 private fun JsonObject.requiredText(key: String): String =
-    this[key]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-        ?: error("Missing '$key' in Supabase RPC response.")
+    text(key).takeIf { it.isNotBlank() } ?: error("Missing '$key' in Supabase response.")
+
+private fun JsonObject.text(key: String, default: String = ""): String =
+    this[key]?.jsonPrimitive?.contentOrNull ?: default
+
+private fun JsonObject.number(key: String, default: Long = 0L): Long =
+    text(key).toLongOrNull() ?: default
+
+private fun JsonObject.boolean(key: String, default: Boolean = false): Boolean =
+    text(key).toBooleanStrictOrNull() ?: default
+
+private fun JsonObject.toRemoteService() = RemoteService(
+    id = text("id"),
+    name = text("name"),
+    category = text("category"),
+    description = text("description"),
+    priceRupees = (number("price_paise") / 100L).toInt(),
+    active = boolean("active"),
+    sortOrder = number("sort_order").toInt()
+)
+
+private fun JsonObject.toRemoteOffer() = RemoteOffer(
+    id = text("id"),
+    name = text("name"),
+    description = text("description"),
+    discountType = text("discount_type", "PERCENTAGE"),
+    discountValue = number("discount_value").toInt(),
+    minimumSarees = number("minimum_sarees", 1).toInt(),
+    active = boolean("active")
+)
+
+private fun JsonObject.toRemoteStaff() = RemoteStaff(
+    id = text("id"),
+    name = text("full_name"),
+    title = text("role_title", "Draper"),
+    phone = text("phone"),
+    active = boolean("active"),
+    availabilityStatus = text("availability_status", "AVAILABLE")
+)
+
+private fun JsonObject.toRemoteExpense() = RemoteExpense(
+    id = text("id"),
+    title = text("title"),
+    category = text("category"),
+    expenseDate = text("expense_date"),
+    amountRupees = (number("amount_paise") / 100L).toInt(),
+    status = text("status", "PAID"),
+    vendor = text("vendor"),
+    paymentMethod = text("payment_method", "UPI"),
+    recurring = boolean("recurring"),
+    receiptPath = text("receipt_path")
+)
