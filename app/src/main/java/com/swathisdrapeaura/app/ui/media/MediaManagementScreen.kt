@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.swathisdrapeaura.app.SupabaseAdminAuth
 import com.swathisdrapeaura.app.data.remote.SupabaseMediaRepository
 import com.swathisdrapeaura.app.data.remote.SupabaseMediaSession
 import com.swathisdrapeaura.app.domain.model.MediaAsset
@@ -56,9 +58,7 @@ import kotlinx.coroutines.launch
 fun MediaManagementScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var session by remember { mutableStateOf<SupabaseMediaSession?>(null) }
+    var session by remember { mutableStateOf<SupabaseAdminAuth.mediaSessionOrNull()) }
     var assets by remember { mutableStateOf<List<MediaAsset>>(emptyList()) }
     var selectedCollection by remember { mutableStateOf(MediaCollection.BANNERS) }
     var title by remember { mutableStateOf("") }
@@ -69,11 +69,20 @@ fun MediaManagementScreen() {
     fun refreshAssets(activeSession: SupabaseMediaSession) {
         scope.launch {
             busy = true
-            runCatching { SupabaseMediaRepository.loadAdminAssets(activeSession) }
+            runCatching {
+                check(SupabaseMediaRepository.isMediaAdmin(activeSession)) {
+                    "This signed-in account is not on the media Admin allowlist."
+                }
+                SupabaseMediaRepository.loadAdminAssets(activeSession)
+            }
                 .onSuccess { assets = it; message = "Media list refreshed." }
-                .onFailure { message = it.message ?: "Unable to load media. Check admin access and SQL setup." }
+                .onFailure { message = it.message ?: "Unable to load media. Check Admin access and SQL setup." }
             busy = false
         }
+    }
+
+    LaunchedEffect(Unit) {
+        session?.let { refreshAssets(it) }
     }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -127,56 +136,18 @@ fun MediaManagementScreen() {
         if (session == null) {
             Card(colors = CardDefaults.cardColors(containerColor = AuraPalette.Surface), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Owner sign-in", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Text("Use the Supabase Auth user that has been explicitly granted media-admin access.", color = AuraPalette.TextSecondary, fontSize = 11.sp)
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Admin email") }
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        label = { Text("Password") }
-                    )
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                busy = true
-                                runCatching {
-                                    val signedIn = SupabaseMediaRepository.signIn(email, password)
-                                    check(SupabaseMediaRepository.isMediaAdmin(signedIn)) {
-                                        "This account is not enabled for media management yet. Add its Auth user ID to public.media_admins in Supabase SQL Editor."
-                                    }
-                                    val loaded = SupabaseMediaRepository.loadAdminAssets(signedIn)
-                                    session = signedIn
-                                    assets = loaded
-                                    password = ""
-                                    "Signed in. You can now manage media."
-                                }.onSuccess { message = it }
-                                    .onFailure { message = it.message ?: "Sign-in failed. Confirm the Auth user is on the media-admin allowlist." }
-                                busy = false
-                            }
-                        },
-                        enabled = !busy && email.isNotBlank() && password.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AuraPalette.Champagne, contentColor = AuraPalette.OnChampagne)
-                    ) { Text("Sign in securely") }
+                    Text("Admin sign-in required", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Open media management from the Owner Admin workspace after signing in through My Account. Media management uses that same Supabase session and Admin allowlist.", color = AuraPalette.TextSecondary, fontSize = 11.sp)
                 }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Signed in", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Text(session?.email.orEmpty(), color = AuraPalette.TextSecondary, fontSize = 11.sp)
+                    Text("Signed in with Owner Admin session", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Supabase Auth · media_admins allowlist", color = AuraPalette.TextSecondary, fontSize = 11.sp)
                 }
-                TextButton(onClick = { session = null; assets = emptyList(); password = ""; message = "Signed out." }) {
-                    Text("Sign out", color = AuraPalette.Champagne)
+                TextButton(onClick = { session?.let(::refreshAssets) }, enabled = !busy) {
+                    Text("Refresh", color = AuraPalette.Champagne)
                 }
             }
 
