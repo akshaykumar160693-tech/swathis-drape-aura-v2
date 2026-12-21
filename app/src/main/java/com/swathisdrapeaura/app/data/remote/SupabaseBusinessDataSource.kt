@@ -89,6 +89,11 @@ class SupabaseBusinessDataSource(
                 advanceDueRupees = (row.number("advance_due_paise") / 100L).toInt(),
                 advancePaidRupees = (row.number("advance_paid_paise") / 100L).toInt(),
                 balanceDueRupees = (row.number("balance_due_paise") / 100L).toInt(),
+                refundRupees = (row.number("refund_amount_paise") / 100L).toInt(),
+                feedbackRating = row.number("feedback_rating").toInt(),
+                feedbackText = row.text("feedback_text"),
+                balanceMethod = row.text("balance_method"),
+                statusBeforeRequest = row.text("status_before_request"),
                 utr = row.text("utr"),
                 staffName = assignedStaffByBooking[id] ?: "Unassigned",
                 items = lines
@@ -190,6 +195,50 @@ class SupabaseBusinessDataSource(
                 put("p_payment_method", method)
             }
         )
+    }
+
+    suspend fun requestCancellation(bookingId: String, reason: String) {
+        client.postgrest.rpc("customer_request_cancellation", buildJsonObject {
+            put("p_booking_id", bookingId)
+            put("p_reason", reason)
+        })
+    }
+
+    suspend fun reviewCancellation(bookingId: String, refundAmountPaise: Long) {
+        client.postgrest.rpc("admin_review_cancellation", buildJsonObject {
+            put("p_booking_id", bookingId)
+            put("p_refund_amount_paise", refundAmountPaise)
+        })
+    }
+
+    suspend fun processRefund(bookingId: String, method: String = "MANUAL") {
+        client.postgrest.rpc("admin_process_refund", buildJsonObject {
+            put("p_booking_id", bookingId)
+            put("p_method", method)
+        })
+    }
+
+    suspend fun requestReschedule(bookingId: String, eventDate: String, timeSlot: String) {
+        client.postgrest.rpc("customer_request_reschedule", buildJsonObject {
+            put("p_booking_id", bookingId)
+            put("p_event_date", eventDate)
+            put("p_time_slot", timeSlot)
+        })
+    }
+
+    suspend fun reviewReschedule(bookingId: String, approved: Boolean) {
+        client.postgrest.rpc("admin_review_reschedule", buildJsonObject {
+            put("p_booking_id", bookingId)
+            put("p_approved", approved)
+        })
+    }
+
+    suspend fun submitFeedback(bookingId: String, rating: Int, feedbackText: String) {
+        client.postgrest.rpc("customer_submit_feedback", buildJsonObject {
+            put("p_booking_id", bookingId)
+            put("p_rating", rating)
+            put("p_feedback_text", feedbackText)
+        })
     }
 
     suspend fun assignStaff(bookingId: String, staffId: String) {
@@ -407,6 +456,11 @@ data class RemoteBooking(
     val advanceDueRupees: Int,
     val advancePaidRupees: Int,
     val balanceDueRupees: Int,
+    val refundRupees: Int = 0,
+    val feedbackRating: Int = 0,
+    val feedbackText: String = "",
+    val balanceMethod: String = "",
+    val statusBeforeRequest: String = "",
     val utr: String,
     val staffName: String,
     val items: List<RemoteBookingItem>
