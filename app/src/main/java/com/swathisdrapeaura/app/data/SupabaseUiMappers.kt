@@ -84,12 +84,17 @@ internal fun RemoteBooking.toPreviewBooking(services: Map<String, BoutiqueServic
         "RESCHEDULE_REQUESTED" -> "Reschedule Requested"
         else -> status
     }
+    val displayDate = if (status == "RESCHEDULE_REQUESTED") {
+        rescheduleRequestedEventDate?.let { runCatching { LocalDate.parse(it).format(bookingDateFormatter) }.getOrDefault(it) }
+    } else null
+    val displaySlot = if (status == "RESCHEDULE_REQUESTED") rescheduleRequestedTimeSlot else null
+
     return PreviewBooking(
         id = bookingCode,
         customer = customerName,
         phone = customerPhone,
-        date = runCatching { LocalDate.parse(eventDate).format(bookingDateFormatter) }.getOrDefault(eventDate),
-        slot = timeSlot,
+        date = displayDate ?: runCatching { LocalDate.parse(eventDate).format(bookingDateFormatter) }.getOrDefault(eventDate),
+        slot = displaySlot ?: timeSlot,
         location = if (locationType == "STUDIO_VISIT") "Studio visit" else "Home service",
         address = address,
         lines = lines,
