@@ -4,11 +4,11 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.firebase.crashlytics")
 }
 
-// The local Firebase config is intentionally git-ignored. CI and local builds can still
-// compile in preview mode when it is absent; Firebase services activate when supplied.
+// Firebase configuration remains optional for retained push-notification and diagnostics SDKs.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
@@ -26,6 +26,16 @@ val releaseSigningConfigured = listOf(
     releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
+val localProperties = java.util.Properties().apply {
+    val propertiesFile = rootProject.file("local.properties")
+    if (propertiesFile.exists()) propertiesFile.inputStream().use { load(it) }
+}
+fun quotedBuildConfig(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+val supabaseUrl = localProperties.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: ""
+val supabasePublishableKey = localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY")
+    ?: System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""
+
 android {
     namespace = "com.swathisdrapeaura.app"
     compileSdk = 35
@@ -35,6 +45,8 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "1.2.0-design-preview"
+        buildConfigField("String", "SUPABASE_URL", quotedBuildConfig(supabaseUrl))
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", quotedBuildConfig(supabasePublishableKey))
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -42,16 +54,6 @@ android {
     }
 
     buildFeatures { compose = true; buildConfig = true }
-
-    val localProperties = java.util.Properties().apply {
-        val propertiesFile = rootProject.file("local.properties")
-        if (propertiesFile.exists()) propertiesFile.inputStream().use { load(it) }
-    }
-    fun configValue(name: String): String = (localProperties.getProperty(name) ?: System.getenv(name) ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
-    defaultConfig {
-        buildConfigField("String", "SUPABASE_URL", "\"${configValue("SUPABASE_URL")}\"")
-        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${configValue("SUPABASE_PUBLISHABLE_KEY")}\"")
-    }
 
     signingConfigs {
         if (releaseSigningConfigured) {
