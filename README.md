@@ -64,7 +64,7 @@ This is a **debug APK**, not a signed production release.
 
 This deliverable is a local-data design/flow preview, **not a production-connected app**:
 
-- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments and most Admin operations remain local preview data. The legacy `functions/` folder and `firestore.rules` are not called by the Android app; migrate or retire them after the Supabase RPC/Edge Function equivalents are connected. See `FIREBASE_MEDIA_SETUP.md` for the separate GitHub media manifest workflow.
+- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments and most Admin operations remain local preview data. Supabase Postgres RPCs now replace the former Firebase callable operations for booking creation, UTR submission, Admin review, advance verification, team assignment, balance settlement and expense creation. See `FIREBASE_MEDIA_SETUP.md` for the separate GitHub media manifest workflow.
 - Admin login uses Supabase Auth Phone OTP or phone/password authentication and checks the existing server-controlled `media_admins` allowlist. Configure the Supabase phone provider, SMS sender and the existing Auth user by following `ADMIN_AUTH_SETUP.md`. Firebase Auth, Firestore and Firebase Functions have been removed from the Android app and repository. Firebase Messaging remains available for push notifications; Crashlytics and Analytics remain optional diagnostics.
 - Customer WhatsApp messages are represented in screen copy only. No WhatsApp provider is configured and no message is sent.
 - The UPI ID and QR on the advance screen are explicitly demo placeholders. Do not send money to them.
@@ -78,7 +78,7 @@ This deliverable is a local-data design/flow preview, **not a production-connect
 
 ## Production work still required
 
-Connect the remaining booking, service, payment, content and operations repositories to the new Supabase tables; implement trusted booking creation, server-validated slot capacity and lifecycle transitions; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
+Connect the remaining Compose screens to Supabase read/write repositories and the trusted RPCs; implement remaining customer/profile, calendar, payment-history, BI and content query flows; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
 
 ## Design references
 
