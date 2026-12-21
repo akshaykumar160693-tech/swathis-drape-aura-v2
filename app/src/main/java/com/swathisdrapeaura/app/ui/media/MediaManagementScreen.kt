@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 fun MediaManagementScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var session by remember { mutableStateOf<SupabaseAdminAuth.mediaSessionOrNull()) }
+    var session by remember { mutableStateOf(SupabaseAdminAuth.mediaSessionOrNull()) }
     var assets by remember { mutableStateOf<List<MediaAsset>>(emptyList()) }
     var selectedCollection by remember { mutableStateOf(MediaCollection.BANNERS) }
     var title by remember { mutableStateOf("") }
