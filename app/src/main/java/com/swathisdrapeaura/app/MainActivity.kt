@@ -509,7 +509,7 @@ private fun AuraDemoApp() {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (targetPage) {
                     Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
-                    Page.ONBOARDING -> OnboardingScreen({ page = Page.LOGIN }, { page = Page.HOME })
+                    Page.ONBOARDING -> OnboardingScreen({ workspace = Workspace.CUSTOMER; page = Page.HOME }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
                     Page.LOGIN -> LoginScreen(
                         onRequestAdminOtp = { mobile -> SupabaseMediaRepository.requestPhoneOtp(mobile) },
                         onVerifyAdminOtp = { mobile, code ->
