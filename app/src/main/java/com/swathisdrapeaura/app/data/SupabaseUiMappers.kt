@@ -101,6 +101,8 @@ internal fun RemoteBooking.toPreviewBooking(services: Map<String, BoutiqueServic
         balanceSettled = balanceDueRupees == 0 && advancePaidRupees > 0 && status in setOf("COMPLETED", "COMPLETED_AWAITING_BALANCE"),
         source = source,
         instructions = instructions,
+        balanceMethod = balanceMethod,
+        rescheduleFromStatus = statusBeforeRequest.takeIf { status == "RESCHEDULE_REQUESTED" },
         backendId = id
     )
 }
