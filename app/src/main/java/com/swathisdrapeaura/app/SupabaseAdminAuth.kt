@@ -15,7 +15,7 @@ import kotlinx.serialization.json.JsonObject
  * the client never writes its own role or trusts user-editable metadata.
  */
 internal object SupabaseAdminAuth {
-    private val client by lazy {
+    internal val client by lazy {
         require(BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
             "Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to local.properties."
         }
