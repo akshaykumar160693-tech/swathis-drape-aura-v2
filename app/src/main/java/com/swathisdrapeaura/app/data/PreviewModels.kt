@@ -13,13 +13,14 @@ internal data class PreviewBooking(
     val travel: Int = 0, val discount: Int = 0, val balanceSettled: Boolean = false,
     val refund: Int = 0, val feedback: Int = 0, val source: String = "Instagram",
     val instructions: String = "", val policyAccepted: Boolean = true,
-    val balanceCollected: Int = 0, val rescheduleFromStatus: String? = null, val balanceMethod: String = "",
+    val balanceCollected: Int = 0, val advanceCollected: Int = 0, val balanceDueOverride: Int? = null,
+    val rescheduleFromStatus: String? = null, val balanceMethod: String = "",
     val referencePhotos: List<String> = emptyList(), val backendId: String? = null
 ) {
     val subtotal: Int get() = lines.sumOf { it.service.price }
     val total: Int get() = (subtotal + travel - discount).coerceAtLeast(0)
     val advance: Int get() = (total + 4) / 5
-    val balance: Int get() = if (balanceSettled || status in listOf("Rejected", "Cancelled", "Cancelled – Refund Processed", "Refund Pending")) 0 else (total - if (status.contains("Advance Verified") || status == "Assigned" || status in listOf("Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled")) advance else 0).coerceAtLeast(0)
+    val balance: Int get() = balanceDueOverride ?: if (balanceSettled || status in listOf("Rejected", "Cancelled", "Cancelled – Refund Processed", "Refund Pending")) 0 else (total - if (status.contains("Advance Verified") || status == "Assigned" || status in listOf("Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled")) advance else 0).coerceAtLeast(0)
 }
 internal data class PreviewExpense(
     val id: String, val title: String, val category: String, val date: String,
