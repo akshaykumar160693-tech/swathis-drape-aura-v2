@@ -238,7 +238,7 @@ private fun AuraDemoApp() {
         }
     }
 
-    fun updateBooking(updated: PreviewBooking) {
+    fun updateBooking(updated: PreviewBooking, onSaved: (() -> Unit)? = null) {
         val original = booking(updated.id)
         val index = bookings.indexOfFirst { it.id == updated.id }
         val backendId = original?.backendId
@@ -283,6 +283,7 @@ private fun AuraDemoApp() {
             }.onSuccess {
                 refreshBusinessData()
                 notify("${updated.id}: ${updated.status} saved.")
+                onSaved?.invoke()
             }.onFailure { error ->
                 refreshBusinessData()
                 notify(error.message ?: "Unable to save this booking update.")
@@ -475,6 +476,13 @@ private fun AuraDemoApp() {
         if (isSubmittingBooking) return
         if (cart.isEmpty()) { notify("Add at least one saree and service first"); page = Page.SERVICES; return }
         if (!cancellationAccepted) { notify("Please accept the cancellation and refund policy"); return }
+        if (customerName.trim().length < 3 || customerName.trim().equals("Guest Customer", ignoreCase = true) ||
+            phone.filter { it.isDigit() }.takeLast(10).length != 10 ||
+            phone.filter { it.isDigit() }.takeLast(10) == "9876543210") {
+            notify("Add your real name and 10-digit mobile number in My Account before booking.")
+            page = Page.PROFILE
+            return
+        }
         if (eventDate.isBlank() || (serviceLocation == "Home service" && address.isBlank())) { notify("Complete event date and service address"); return }
         if (cart.any { it.service.backendId.isNullOrBlank() }) {
             notify("The service catalogue is still loading. Refresh and try again.")
@@ -794,7 +802,15 @@ private fun AuraDemoApp() {
                         { id -> wishlist.remove(id) }, wishlist.toSet(),
                         title = "Saved services"
                     )
-                    Page.PROFILE -> ProfileScreen(customerName, phone, workspace == Workspace.ADMIN, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, { authScope.launch { runCatching { SupabaseAdminAuth.signOut() }; workspace = Workspace.CUSTOMER; page = Page.HOME } }, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" })
+                    Page.PROFILE -> ProfileScreen(customerName, phone, workspace == Workspace.ADMIN, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, { authScope.launch { runCatching { SupabaseAdminAuth.signOut() }; workspace = Workspace.CUSTOMER; page = Page.HOME } }, onJoin = { memberName, memberPhone ->
+                        customerName = memberName
+                        phone = "+91 $memberPhone"
+                        authScope.launch {
+                            runCatching { SupabaseAdminAuth.ensureCustomerSession() }
+                                .onSuccess { notify("Your details are ready for booking.") }
+                                .onFailure { notify(it.message ?: "Unable to prepare your customer session.") }
+                        }
+                    })
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
@@ -815,22 +831,22 @@ private fun AuraDemoApp() {
                     ) } ?: EmptyScreen("Choose a booking to view its details")
                     Page.RECEIPT -> currentBooking?.let { ReceiptScreen(it) } ?: EmptyScreen("No booking selected")
                     Page.UPI_PAYMENT -> currentBooking?.let { UpiPaymentScreen(it) { page = Page.UTR_SUBMISSION } } ?: EmptyScreen("No booking selected")
-                    Page.UTR_SUBMISSION -> currentBooking?.let { b -> UtrScreen(utr, { utr = it }, paymentScreenshotUri.isNotBlank(), { uri -> paymentScreenshotUri = uri.toString() }, { updateBooking(b.copy(utr = utr, status = "UTR Submitted – Awaiting Verification")); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
+                    Page.UTR_SUBMISSION -> currentBooking?.let { b -> UtrScreen(utr, { utr = it }, paymentScreenshotUri.isNotBlank(), { uri -> paymentScreenshotUri = uri.toString() }, { updateBooking(b.copy(utr = utr, status = "UTR Submitted – Awaiting Verification")) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
                     Page.CANCELLATION_POLICY -> CancellationPolicyScreen({ page = previousPage })
-                    Page.CANCELLATION_REQUEST -> currentBooking?.let { b -> CancellationRequestScreen(cancellationReason, { cancellationReason = it }, { updateBooking(b.copy(status = "Cancellation Requested", instructions = "Cancellation reason: $cancellationReason")); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
-                    Page.CANCELLATION_REVIEW -> currentBooking?.let { b -> CancellationReviewScreen(refundAmountInput, { refundAmountInput = it }, { val amount = (refundAmountInput.toIntOrNull() ?: 0).coerceIn(0, b.total); updateBooking(b.copy(status = if (amount > 0) "Refund Pending" else "Cancelled", refund = amount)); refundAmountInput = ""; page = Page.REFUND_MANAGEMENT }) } ?: EmptyScreen("No booking selected")
-                    Page.REFUND_MANAGEMENT -> RefundManagementScreen(bookings, { b -> updateBooking(b.copy(status = "Cancelled – Refund Processed")); notify("Refund marked as processed for ${b.id}") })
+                    Page.CANCELLATION_REQUEST -> currentBooking?.let { b -> CancellationRequestScreen(cancellationReason, { cancellationReason = it }, { updateBooking(b.copy(status = "Cancellation Requested", instructions = "Cancellation reason: $cancellationReason")) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
+                    Page.CANCELLATION_REVIEW -> currentBooking?.let { b -> CancellationReviewScreen(refundAmountInput, { refundAmountInput = it }, { val amount = (refundAmountInput.toIntOrNull() ?: 0).coerceIn(0, b.total); updateBooking(b.copy(status = if (amount > 0) "Refund Pending" else "Cancelled", refund = amount)) { refundAmountInput = ""; page = Page.REFUND_MANAGEMENT } }) } ?: EmptyScreen("No booking selected")
+                    Page.REFUND_MANAGEMENT -> RefundManagementScreen(bookings, { b -> updateBooking(b.copy(status = "Cancelled – Refund Processed")) { notify("Refund marked as processed for ${b.id}") } })
                     Page.RESCHEDULE_REVIEW -> currentBooking?.let { b -> AdminRescheduleReviewScreen(b, eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { reviewReschedule(b, true); page = Page.ADMIN_BOOKINGS }, { reviewReschedule(b, false); page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("No booking selected")
                     Page.RESCHEDULE_REQUEST -> currentBooking?.let { b -> RescheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { updateBooking(b.copy(status = "Reschedule Requested", rescheduleFromStatus = b.status)); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
-                    Page.FEEDBACK -> currentBooking?.let { b -> FeedbackScreen(feedbackRating, { feedbackRating = it }, feedbackText, { feedbackText = it }, { updateBooking(b.copy(feedback = feedbackRating)); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
+                    Page.FEEDBACK -> currentBooking?.let { b -> FeedbackScreen(feedbackRating, { feedbackRating = it }, feedbackText, { feedbackText = it }, { updateBooking(b.copy(feedback = feedbackRating)) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
 
                     Page.ADMIN_DASHBOARD -> AdminDashboard(bookings, revenue, collected, outstanding, expenseTotal, profit, { page = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) })
                     Page.ADMIN_BOOKINGS -> AdminBookingsScreen(bookings, selectedFilter, { selectedFilter = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) }, { b, status -> updateBooking(b.copy(status = status)) })
-                    Page.ADMIN_BOOKING_DETAIL -> currentBooking?.let { b -> AdminBookingDetailScreen(b, staff.map { it.name }, { updateBooking(b.copy(status = "Approved – Awaiting Advance")); page = Page.ADMIN_BOOKINGS }, { updateBooking(b.copy(status = "Rejected")); page = Page.ADMIN_BOOKINGS }, { page = Page.STAFF_ASSIGNMENT }, { page = Page.CANCELLATION_REVIEW }, { page = Page.RESCHEDULE_REVIEW }, { page = Page.PAYMENTS }) } ?: EmptyScreen("Select a booking")
+                    Page.ADMIN_BOOKING_DETAIL -> currentBooking?.let { b -> AdminBookingDetailScreen(b, staff.map { it.name }, { updateBooking(b.copy(status = "Approved – Awaiting Advance")) { page = Page.ADMIN_BOOKINGS } }, { updateBooking(b.copy(status = "Rejected")) { page = Page.ADMIN_BOOKINGS } }, { page = Page.STAFF_ASSIGNMENT }, { page = Page.CANCELLATION_REVIEW }, { page = Page.RESCHEDULE_REVIEW }, { page = Page.PAYMENTS }) } ?: EmptyScreen("Select a booking")
                     Page.CALENDAR -> CalendarAvailabilityScreen(bookings, slotCapacity, { slotCapacity = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) })
-                    Page.STAFF_ASSIGNMENT -> currentBooking?.let { b -> StaffAssignmentScreen(b, staff.filter { it.active }, { name -> updateBooking(b.copy(staff = name, status = "Assigned")); page = Page.ADMIN_BOOKINGS }, { page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("Select a booking before assigning staff")
-                    Page.PAYMENTS -> PaymentVerificationScreen(bookings, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) }, { b -> updateBooking(b.copy(status = "Advance Verified – Confirmed")); page = Page.PAYMENT_LEDGER }, { b -> updateBooking(b.copy(status = "Approved – Awaiting Advance", utr = "")) })
-                    Page.PAYMENT_LEDGER -> PaymentLedgerScreen(bookings, balancePaymentMethod, { balancePaymentMethod = it }, { b, method -> updateBooking(b.copy(status = "Completed – Balance Settled", balanceSettled = true, balanceCollected = b.balance, balanceMethod = method)); page = Page.PAYMENT_LEDGER })
+                    Page.STAFF_ASSIGNMENT -> currentBooking?.let { b -> StaffAssignmentScreen(b, staff.filter { it.active }, { name -> updateBooking(b.copy(staff = name, status = "Assigned")) { page = Page.ADMIN_BOOKINGS } }, { page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("Select a booking before assigning staff")
+                    Page.PAYMENTS -> PaymentVerificationScreen(bookings, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) }, { b -> updateBooking(b.copy(status = "Advance Verified – Confirmed")) { page = Page.PAYMENT_LEDGER } }, { b -> updateBooking(b.copy(status = "Approved – Awaiting Advance", utr = "")) })
+                    Page.PAYMENT_LEDGER -> PaymentLedgerScreen(bookings, balancePaymentMethod, { balancePaymentMethod = it }, { b, method -> updateBooking(b.copy(status = "Completed – Balance Settled", balanceSettled = true, balanceCollected = b.balance, balanceMethod = method)) { page = Page.PAYMENT_LEDGER } })
                     Page.EXPENSES -> ExpensesManagementScreen(
                         expenses,
                         save = { item -> saveExpense(item) },
