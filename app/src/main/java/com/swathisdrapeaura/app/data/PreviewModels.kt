@@ -26,7 +26,7 @@ internal data class PreviewExpense(
     val id: String, val title: String, val category: String, val date: String,
     val amount: Int, val status: String, val vendor: String, val method: String, val recurring: Boolean = false, val receiptUri: String = "", val backendId: String? = null
 )
-internal data class PreviewStaff(val name: String, val title: String, val active: Boolean = true, val leave: String = "Available", val backendId: String? = null)
+internal data class PreviewStaff(val name: String, val title: String, val active: Boolean = true, val leave: String = "Available", val backendId: String? = null, val phone: String = "")
 internal data class PreviewOffer(val name: String, val detail: String, val active: Boolean = true, val discountPercent: Int = 0, val flatDiscount: Int = 0, val minSarees: Int = 1, val backendId: String? = null)
 internal data class ContentFaq(val question: String, val answer: String)
 internal data class ContentTestimonial(val author: String, val quote: String)
