@@ -476,13 +476,12 @@ private fun AuraDemoApp() {
         if (cart.isEmpty()) { notify("Add at least one saree and service first"); page = Page.SERVICES; return }
         if (!cancellationAccepted) { notify("Please accept the cancellation and refund policy"); return }
         if (eventDate.isBlank() || (serviceLocation == "Home service" && address.isBlank())) { notify("Complete event date and service address"); return }
+        if (cart.any { it.service.backendId.isNullOrBlank() }) {
+            notify("The service catalogue is still loading. Refresh and try again.")
+            return
+        }
         val requestItems = cart.map { line ->
-            val serviceId = line.service.backendId
-            if (serviceId.isNullOrBlank()) {
-                notify("The service catalogue is still loading. Refresh and try again.")
-                return
-            }
-            BookingItemRequest(serviceId = serviceId, sareeLabel = line.saree)
+            BookingItemRequest(serviceId = requireNotNull(line.service.backendId), sareeLabel = line.saree)
         }
         val isoDate = runCatching { toIsoBookingDate(eventDate) }.getOrElse {
             notify("Choose a valid event date before submitting.")
