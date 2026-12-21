@@ -41,7 +41,7 @@ For Indian SMS delivery, complete the provider's required sender ID, DLT registr
 
 Guest browsing and checkout use Supabase Anonymous Sign-Ins. This lets a guest create a customer-scoped profile, address and booking without having to create a password or sign in with a phone number first.
 
-Before using guest checkout, open Supabase Dashboard → Authentication → Providers and enable **Anonymous Sign-Ins**. Also enable CAPTCHA protection (Cloudflare Turnstile or hCaptcha) and review the Auth rate limits before exposing the booking flow publicly. Anonymous Auth uses the `authenticated` Postgres role; the database RLS policies scope profile, address and booking access to the current Auth user.
+Before using guest checkout, open Supabase Dashboard → Authentication → Providers and enable **Anonymous Sign-Ins**. Review and tighten Auth rate limits before public use. CAPTCHA is recommended by Supabase, but this Android client does not yet collect and pass a CAPTCHA token to the anonymous sign-in or OTP request; do not make CAPTCHA mandatory for these flows until that token integration is implemented. Anonymous Auth uses the `authenticated` Postgres role; the database RLS policies scope profile, address and booking access to the current Auth user.
 
 **Guest-account limitation:** an anonymous user is a real Auth identity. The guest's bookings and profile remain tied to that identity. If the user signs out, clears app data/reinstalls, or switches devices before a permanent sign-in/linking flow is added, they cannot recover that anonymous account through the current app. The app does not yet provide account conversion/linking or a customer phone-login recovery flow. Do not promise cross-device booking recovery for guest accounts until that is implemented.
 
