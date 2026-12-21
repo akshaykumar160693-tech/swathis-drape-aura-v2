@@ -1,96 +1,82 @@
-# Admin Firebase Authentication Setup
+# Supabase Admin Authentication Setup
 
-This repository supports one Owner/Admin account. The separate Staff login and Staff workspace are removed. Admin-facing management screens (including Staff Management and booking assignment) remain in the Admin workspace to avoid removing existing Admin functionality.
+The Android app now uses Supabase Auth for Admin sign-in. Firebase Authentication and Firebase callable functions are no longer used by the Android Admin login flow.
 
-## Authentication behaviour
+The app supports:
+- **Phone OTP:** Supabase sends an SMS OTP to the registered Admin phone number. OTP requests use `createUser = false`; an unknown phone cannot self-register through this screen.
+- **Password:** Supabase Auth verifies the same registered phone number and its password. The app does not send passwords to a custom function or store password hashes itself.
+- **Admin authorization:** After either sign-in method, the app checks the authenticated user's UUID against the existing `public.media_admins` allowlist. The app cannot insert or edit this allowlist. Existing Admin media permissions and the media backend are retained.
 
-- **Phone OTP:** The Android app uses Firebase Phone Authentication. After Firebase verifies the SMS code, a callable Cloud Function checks the verified E.164 phone number against the configured owner number and grants the admin custom claim.
-- **Password:** The Android app sends the mobile number and password to the adminPasswordLogin callable function. The function validates the owner number and compares a salted scrypt hash stored in Firebase Secret Manager. It then returns a Firebase custom token with the admin claim.
-- **Authorization:** Firestore rules and existing Admin Cloud Functions require the server-issued admin claim. The password and its hash are never placed in the Android APK or Firestore. The callable also limits password attempts to five per owner number in a 15-minute window.
+## 1. Configure the Android app
 
-The configured Admin number defaults to **+919790924803** in functions/src/index.ts. Change that configuration only through a reviewed server-side deployment change.
+Create or update the root `local.properties` file (do not commit it):
 
-## 1. Configure Firebase Android app
-
-1. Open Firebase Console and select the Firebase project linked to this repository.
-2. In **Authentication → Sign-in method**, enable **Phone**.
-3. In **Project settings → Your apps → Android**, confirm the package name is **com.swathisdrapeaura.app**.
-4. Add the SHA-1 and SHA-256 signing fingerprints for the debug and release certificates. Generate local fingerprints with:
-
-~~~bash
-./gradlew signingReport
+~~~properties
+SUPABASE_URL=https://ysxveppqyxqawlwfpvvr.supabase.co
+SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
 ~~~
 
-5. Download the matching google-services.json and place it at app/google-services.json. This file is intentionally not committed to the repository.
-6. Confirm the Firebase Functions SDK and Firebase Auth SDK are enabled in the project.
+Use the publishable key from Supabase Dashboard → Project Settings → API Keys. A publishable key is designed for client apps; never put a Supabase secret/service-role key in the APK.
 
-For development, Firebase Console supports configured test phone numbers and fixed test codes. Use those only in development; do not use test numbers for the live owner account.
+The Gradle build also accepts `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` environment variables for CI. If they are absent, the project still compiles in preview mode, but the Supabase login screen cannot authenticate.
 
-## 2. Set the Admin password in Firebase Secret Manager
+## 2. Prepare the existing Admin Auth user
 
-Do not put the password in Kotlin, TypeScript, Firestore documents, GitHub Actions variables that are exposed to build logs, or a committed environment file.
+**Keep the same Auth user UUID that is already present in `public.media_admins`.** Admin authorization is tied to that UUID. Do not delete the current user and create a replacement without migrating the allowlist membership.
 
-From an interactive terminal:
+In Supabase Dashboard → Authentication → Users:
 
-~~~bash
-cd functions
-npm install
-npm run hash-admin-password
-~~~
+1. Locate the existing user associated with the current `media_admins` membership.
+2. Add/confirm the Admin's E.164 phone number (`+91` followed by the 10-digit mobile number).
+3. Set a strong password on that same Auth user.
+4. Confirm the phone number as verified through the supported Auth Admin workflow.
+5. Confirm that the user's UUID remains present in `public.media_admins`.
 
-The script asks for the password with terminal echo disabled and prints a salted scrypt hash. It does not print the password.
+Do not put the Admin password, access token, refresh token, service-role key or SMS provider credentials in Git, the APK, or this chat.
 
-Copy the generated salt:hash value, then run from the repository root:
+## 3. Enable phone OTP delivery
 
-~~~bash
-firebase functions:secrets:set ADMIN_PASSWORD_HASH
-~~~
+In Supabase Dashboard → Authentication → Providers → Phone:
 
-Paste the generated hash when the Firebase CLI prompts for the secret value. The secret is stored in Google Secret Manager and is only mounted into the password-login Cloud Function.
+1. Enable phone authentication.
+2. Configure an SMS provider (for example Twilio, Vonage, MessageBird, or a supported local provider).
+3. Add the provider credentials in the Supabase dashboard's protected provider settings.
+4. Configure the OTP expiration to **300 seconds** if the setting is available for the selected provider/project version, so it matches the app's five-minute entry timer.
+5. Review the OTP request rate limit and configure a sensible resend policy.
 
-Choose a strong, unique password before setting the secret. If the password previously shared in a chat is still in use, rotate it to a new one before production.
+For Indian SMS delivery, complete the provider's required sender ID, DLT registration and approved message-template setup before production testing. Provider configuration and SMS charges are separate from the Supabase SDK.
 
-## 3. Deploy the authentication and Firestore security changes
+The app timer is a user-interface countdown. Supabase Auth remains authoritative for whether a code is valid or expired; do not treat the timer alone as proof of server-side expiry.
 
-Make sure the Firebase CLI is authenticated and the correct Firebase project is selected:
+## 4. Protect the Admin allowlist
 
-~~~bash
-firebase login
-firebase use --add
-~~~
+The app reads `media_admins` under the existing RLS policy that only permits an authenticated user to read their own membership. The Admin UUID is maintained through a trusted dashboard/server workflow, not from the Android client.
 
-Deploy the Admin authentication functions and Firestore rules:
+Keep RLS enabled on `media_admins` and do not grant `anon` insert/update/delete access. Never use user-editable `user_metadata` as an authorization source.
 
-~~~bash
-firebase deploy --only functions:validateAdminPhone,functions:ensureAdminAccess,functions:adminPasswordLogin
-firebase deploy --only firestore:rules
-~~~
+Enable Supabase leaked-password protection in Authentication → Security / Password settings before production use.
 
-The Functions runtime parameter defaults the Admin phone number to +919790924803. The password hash is read from the Secret Manager version configured above.
-
-## 4. Build and test
-
-Build the Android debug APK:
+## 5. Build and test
 
 ~~~bash
 ./gradlew --no-daemon :app:assembleDebug
 ~~~
 
-Test these flows on a real Android device:
+Test on a real Android device:
 
 1. Open **My Account → Login as Admin**.
-2. Enter fewer than 10 digits: **Send OTP** must remain disabled.
-3. Enter the registered 10-digit owner number and send an SMS code.
-4. Confirm the OTP field appears and the five-minute entry countdown starts.
-5. Enter a valid SMS code and confirm the Admin Dashboard opens.
-6. Sign out of Firebase Auth (or clear app data), then test the password path using the same owner mobile number.
-7. Try a different mobile number and confirm both OTP authorization and password login are denied.
-8. Confirm a signed-in Admin can still access Dashboard, Bookings, Calendar, Staff Management, Services & Pricing, Payments, Expenses, BI, Reports and Settings.
+2. Enter fewer than 10 digits and confirm Send OTP remains disabled.
+3. Enter the registered 10-digit number and request an OTP.
+4. Confirm the OTP field and five-minute countdown appear.
+5. Verify the SMS code and confirm the Admin Dashboard opens.
+6. Sign out and test the same phone number with its password.
+7. Try a different phone number and confirm it cannot enter the Admin workspace.
+8. Confirm Dashboard, Bookings, Calendar, Staff Management, Services & Pricing, Payments, Expenses, BI, Reports, Settings and Media Management remain available to Admin.
 
-## Important OTP timer detail
+## Backend boundaries
 
-The app displays a five-minute OTP entry window and disables its Verify button when that countdown ends. Firebase Phone Authentication controls the actual SMS verification-code lifetime and automatic SMS retrieval timeout; the Android SDK does not expose a setting that guarantees the provider's code itself expires at exactly five minutes. The app therefore treats five minutes as the requested UI entry window, while Firebase remains the authority for whether a submitted code is valid.
+The existing Supabase project now has additive operational tables for profiles, customer addresses, service catalogue, offers, staff directory, bookings, booking items, assignments, payments, expenses, content, business settings and audit events. All new tables have RLS enabled. The existing `media_assets` and `media_admins` tables and media migration function are preserved.
 
-## Deployment boundaries
+This schema is the backend foundation, not a claim that every Compose screen is already connected to live data. The current app still has preview/local state in several customer and Admin workflows. The next integration stage must connect those screens to Supabase repositories and move booking state transitions into trusted server-side RPC/Edge Function operations before production use.
 
-This change activates Admin authentication only. The repository's booking, payment, service, content, reporting and Admin management data still include local preview/demo state until their Firestore repositories and server workflows are connected and tested. Do not treat the full business application as production-persisted solely because Admin authentication is active.
+Firebase Messaging is retained for Android push notifications. Crashlytics and Analytics are optional diagnostics/measurement SDKs; Firebase Auth, Firestore and Firebase Functions are not the target data/auth architecture.
