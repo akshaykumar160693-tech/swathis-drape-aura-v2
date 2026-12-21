@@ -40,6 +40,9 @@ class SupabaseBusinessDataSource(
         val settingRows = runCatching {
             client.postgrest.from("business_settings").select().decodeList<JsonObject>()
         }.getOrDefault(emptyList())
+        val auditRows = runCatching {
+            client.postgrest.from("audit_events").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
 
         val staff = staffRows.map { it.toRemoteStaff() }
         val activeStaffById = staff.associateBy { it.id }
@@ -113,7 +116,10 @@ class SupabaseBusinessDataSource(
             staff = staff,
             expenses = expenseRows.map { it.toRemoteExpense() }.sortedByDescending { it.expenseDate },
             slotCapacity = slotCapacity,
-            travelChargeRupees = (travelFeePaise / 100L).toInt()
+            travelChargeRupees = (travelFeePaise / 100L).toInt(),
+            auditEvents = auditRows.sortedByDescending { it.text("created_at") }.map { row ->
+                "${row.text("created_at")} · ${row.text("action")} · ${row.text("entity_type")} ${row.text("entity_id")}".trim()
+            }
         )
     }
 
@@ -393,7 +399,8 @@ data class BusinessSnapshot(
     val staff: List<RemoteStaff>,
     val expenses: List<RemoteExpense>,
     val slotCapacity: Int,
-    val travelChargeRupees: Int
+    val travelChargeRupees: Int,
+    val auditEvents: List<String>
 )
 
 data class RemoteService(
