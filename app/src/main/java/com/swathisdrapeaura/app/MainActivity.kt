@@ -64,6 +64,12 @@ import com.swathisdrapeaura.app.ui.media.GitHubMediaImage
 import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
 import com.swathisdrapeaura.app.ui.media.rememberPublishedMediaAssets
 import coil.compose.AsyncImage
+import com.google.firebase.FirebaseException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.PhoneAuthOptions
+import com.google.firebase.auth.PhoneAuthProvider
+import com.google.firebase.functions.FirebaseFunctions
+import java.util.concurrent.TimeUnit
 
 private val PrimaryText = AuraPalette.TextPrimary
 private val AccentRose = AuraPalette.AccentRose
@@ -97,7 +103,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Workspace { CUSTOMER, ADMIN, STAFF }
+private enum class Workspace { CUSTOMER, ADMIN }
 private enum class Page {
     SPLASH, ONBOARDING, LOGIN, HOME, SERVICES, SERVICE_DETAIL, STYLE_DISCOVERY, GALLERY, OFFERS, FAQ,
     WISHLIST, PROFILE, ADDRESSES, BOOKING_CART, BOOKING_SCHEDULE, BOOKING_LOCATION, BOOKING_SUMMARY,
@@ -105,8 +111,7 @@ private enum class Page {
     CANCELLATION_REQUEST, CANCELLATION_REVIEW, REFUND_MANAGEMENT, RESCHEDULE_REQUEST, RESCHEDULE_REVIEW, FEEDBACK,
     ADMIN_DASHBOARD, ADMIN_BOOKINGS, ADMIN_BOOKING_DETAIL, CALENDAR, STAFF_ASSIGNMENT, PAYMENTS,
     PAYMENT_LEDGER, EXPENSES, CUSTOMERS, CUSTOMER_DETAIL, SERVICE_ADMIN, OFFERS_ADMIN, CONTENT_ADMIN,
-    STAFF_ADMIN, REPORTS, BI, SETTINGS, AUDIT, ADMIN_MORE, MEDIA_MANAGEMENT,
-    STAFF_DASHBOARD, STAFF_TASKS, STAFF_TASK_DETAIL, STAFF_SCHEDULE
+    STAFF_ADMIN, REPORTS, BI, SETTINGS, AUDIT, ADMIN_MORE, MEDIA_MANAGEMENT
 }
 
 @Composable
@@ -197,8 +202,6 @@ private fun AuraDemoApp() {
     var toast by remember { mutableStateOf("") }
     var paymentScreenshotUri by remember { mutableStateOf("") }
     val referencePhotoUris = remember { mutableStateListOf<String>() }
-    var staffTaskNote by remember { mutableStateOf("") }
-    var completionPhotoUri by remember { mutableStateOf("") }
     var activeBiTab by remember { mutableStateOf("Overview") }
     var activeDateRange by remember { mutableStateOf("This Month") }
 
@@ -239,7 +242,7 @@ private fun AuraDemoApp() {
             Page.BOOKING_LOCATION -> Page.BOOKING_SCHEDULE
             Page.BOOKING_SUMMARY -> Page.BOOKING_LOCATION
             Page.REQUEST_SUBMITTED -> Page.HOME
-            Page.BOOKING_DETAIL -> when (workspace) { Workspace.CUSTOMER -> Page.BOOKINGS; Workspace.ADMIN -> Page.ADMIN_BOOKINGS; Workspace.STAFF -> Page.STAFF_TASKS }
+            Page.BOOKING_DETAIL -> if (workspace == Workspace.ADMIN) Page.ADMIN_BOOKINGS else Page.BOOKINGS
             Page.RECEIPT -> Page.BOOKING_DETAIL
             Page.UPI_PAYMENT -> Page.BOOKING_DETAIL
             Page.UTR_SUBMISSION -> Page.UPI_PAYMENT
@@ -252,8 +255,7 @@ private fun AuraDemoApp() {
             Page.ADMIN_BOOKING_DETAIL -> Page.ADMIN_BOOKINGS
             Page.STAFF_ASSIGNMENT -> Page.ADMIN_BOOKING_DETAIL
             Page.CUSTOMER_DETAIL -> Page.CUSTOMERS
-            Page.STAFF_TASK_DETAIL -> Page.STAFF_TASKS
-            else -> when (workspace) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD }
+            else -> if (workspace == Workspace.ADMIN) Page.ADMIN_DASHBOARD else Page.HOME
         }
     }
     BackHandler {
@@ -264,7 +266,7 @@ private fun AuraDemoApp() {
         }
     }
 
-    val rootPages = setOf(Page.HOME, Page.SERVICES, Page.BOOKINGS, Page.WISHLIST, Page.PROFILE, Page.ADMIN_DASHBOARD, Page.ADMIN_BOOKINGS, Page.CALENDAR, Page.BI, Page.ADMIN_MORE, Page.STAFF_DASHBOARD, Page.STAFF_TASKS, Page.STAFF_SCHEDULE)
+    val rootPages = setOf(Page.HOME, Page.SERVICES, Page.BOOKINGS, Page.WISHLIST, Page.PROFILE, Page.ADMIN_DASHBOARD, Page.ADMIN_BOOKINGS, Page.CALENDAR, Page.BI, Page.ADMIN_MORE)
     val cartSubtotal = cart.sumOf { it.service.price }
     val appliedDiscount = offers.firstOrNull { it.name == selectedOffer && it.active }?.let { offer ->
         if (cart.size < offer.minSarees) 0
@@ -414,10 +416,6 @@ private fun AuraDemoApp() {
                                                 "Staff Management" to Page.STAFF_ADMIN, "Business Intelligence" to Page.BI,
                                                 "Reports & Exports" to Page.REPORTS, "Settings" to Page.SETTINGS, "Audit History" to Page.AUDIT
                                             )
-                                            Workspace.STAFF -> listOf(
-                                                "Today" to Page.STAFF_DASHBOARD, "My Tasks" to Page.STAFF_TASKS,
-                                                "Schedule" to Page.STAFF_SCHEDULE, "Profile" to Page.PROFILE
-                                            )
                                         }
                                         DropdownMenu(
                                             expanded = menuExpanded,
@@ -433,7 +431,6 @@ private fun AuraDemoApp() {
                                                     when (workspace) {
                                                         Workspace.CUSTOMER -> "EXPLORE"
                                                         Workspace.ADMIN -> "OWNER / ADMIN"
-                                                        Workspace.STAFF -> "STAFF MENU"
                                                     },
                                                     color = AccentRose, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                                     letterSpacing = 1.1.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
@@ -452,7 +449,7 @@ private fun AuraDemoApp() {
                                                             Page.GALLERY, Page.CONTENT_ADMIN -> Icons.Default.Dashboard
                                                             Page.FAQ, Page.SETTINGS, Page.AUDIT -> Icons.Default.Info
                                                             Page.PROFILE -> Icons.Default.Person
-                                                            Page.CALENDAR, Page.STAFF_SCHEDULE -> Icons.Default.DateRange
+                                                            Page.CALENDAR -> Icons.Default.DateRange
                                                             Page.BOOKINGS, Page.ADMIN_BOOKINGS, Page.PAYMENTS, Page.PAYMENT_LEDGER -> Icons.Default.CalendarMonth
                                                             Page.BI, Page.REPORTS -> Icons.Default.Insights
                                                             else -> Icons.Default.Dashboard
@@ -468,7 +465,7 @@ private fun AuraDemoApp() {
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Swathi’s Drape Aura", color = Champagne, fontFamily = FontFamily.Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text(when (workspace) { Workspace.CUSTOMER -> "Customer Experience"; Workspace.ADMIN -> if (page == Page.BI) "Business Intelligence" else "Admin Workspace"; Workspace.STAFF -> "Staff Workspace" }, color = Color.White.copy(.92f), fontSize = 10.sp)
+                                Text(if (workspace == Workspace.ADMIN) { if (page == Page.BI) "Business Intelligence" else "Admin Workspace" } else "Customer Experience", color = Color.White.copy(.92f), fontSize = 10.sp)
                             }
                             IconButton(onClick = { page = Page.PROFILE }) { Icon(Icons.Default.AccountCircle, "Profile", tint = Color.White) }
                         }
@@ -487,16 +484,15 @@ private fun AuraDemoApp() {
                         val nav = when (workspace) {
                             Workspace.CUSTOMER -> listOf(Page.HOME to "Home", Page.SERVICES to "Services", Page.BOOKINGS to "Bookings", Page.WISHLIST to "Saved", Page.PROFILE to "Profile")
                             Workspace.ADMIN -> listOf(Page.ADMIN_DASHBOARD to "Dashboard", Page.ADMIN_BOOKINGS to "Bookings", Page.CALENDAR to "Calendar", Page.BI to "BI", Page.ADMIN_MORE to "More")
-                            Workspace.STAFF -> listOf(Page.STAFF_DASHBOARD to "Today", Page.STAFF_TASKS to "My tasks", Page.STAFF_SCHEDULE to "Schedule", Page.PROFILE to "Profile")
                         }
                         nav.forEach { (target, label) ->
                             val icon = when (target) {
-                                Page.HOME, Page.STAFF_DASHBOARD -> Icons.Default.Home
+                                Page.HOME -> Icons.Default.Home
                                 Page.SERVICES -> Icons.Default.Style
-                                Page.BOOKINGS, Page.ADMIN_BOOKINGS, Page.STAFF_TASKS -> Icons.Default.CalendarMonth
+                                Page.BOOKINGS, Page.ADMIN_BOOKINGS -> Icons.Default.CalendarMonth
                                 Page.WISHLIST -> Icons.Default.Favorite
                                 Page.PROFILE, Page.ADMIN_MORE -> Icons.Default.Person
-                                Page.CALENDAR, Page.STAFF_SCHEDULE -> Icons.Default.DateRange
+                                Page.CALENDAR -> Icons.Default.DateRange
                                 Page.BI -> Icons.Default.Insights
                                 else -> Icons.Default.Dashboard
                             }
@@ -531,12 +527,7 @@ private fun AuraDemoApp() {
                 when (targetPage) {
                     Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
                     Page.ONBOARDING -> OnboardingScreen({ page = Page.LOGIN }, { page = Page.HOME })
-                    Page.LOGIN -> LoginScreen(
-                        name = customerName, onName = { customerName = it }, phone = phone, onPhone = { phone = it },
-                        onCustomer = { workspace = Workspace.CUSTOMER; page = Page.HOME },
-                        onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD },
-                        onStaff = { workspace = Workspace.STAFF; page = Page.STAFF_DASHBOARD }
-                    )
+                    Page.LOGIN -> LoginScreen(onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD })
                     Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
                     Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
@@ -552,7 +543,7 @@ private fun AuraDemoApp() {
                         { id -> wishlist.remove(id) }, wishlist.toSet(),
                         title = "Saved services"
                     )
-                    Page.PROFILE -> ProfileScreen(customerName, phone, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, workspace, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" }) { role -> workspace = role; page = when (role) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD } }
+                    Page.PROFILE -> ProfileScreen(customerName, phone, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" })
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
@@ -619,13 +610,6 @@ private fun AuraDemoApp() {
                     Page.AUDIT -> AuditScreen(audit)
                     Page.ADMIN_MORE -> AdminMoreScreen { page = it }
 
-                    Page.STAFF_DASHBOARD -> StaffDashboard(bookings.filter { it.staff == "Priya" && it.status !in listOf("Cancelled", "Rejected", "Completed – Balance Settled") }, { openBooking(it, Page.STAFF_TASK_DETAIL) }, { page = Page.STAFF_TASKS })
-                    Page.STAFF_TASKS -> StaffTasksScreen(bookings.filter { it.staff == "Priya" && it.status !in listOf("Completed – Balance Settled", "Cancelled", "Rejected") }, { openBooking(it, Page.STAFF_TASK_DETAIL) })
-                    Page.STAFF_TASK_DETAIL -> currentBooking?.let { b -> StaffTaskDetailScreen(b, staffTaskNote, { staffTaskNote = it }, { note -> updateBooking(b.copy(staffNotes = note)); notify("Staff note saved") }, { step ->
-                        val statuses = listOf("Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
-                        updateBooking(b.copy(status = statuses[step], staffStep = step, staffNotes = staffTaskNote))
-                    }, { uri -> completionPhotoUri = uri.toString(); notify("Completion photo attached in demo preview") }, completionPhotoUri.isNotBlank()) } ?: EmptyScreen("Select an assigned appointment")
-                    Page.STAFF_SCHEDULE -> CalendarAvailabilityScreen(bookings.filter { it.staff == "Priya" }, slotCapacity, { slotCapacity = it }, { openBooking(it, Page.STAFF_TASK_DETAIL) })
                 }
                 if (toast.isNotBlank() && page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp)).background(SurfaceRaised).clickable { toast = "" }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -816,19 +800,252 @@ private fun galleryAssetId(index: Int): String = listOf(
         Spacer(Modifier.height(18.dp)); PrimaryAction("Next", next); TextButton(onClick = skip) { Text("Continue as guest", color = AccentRose) }
     }
 }
-@Composable private fun LoginScreen(name: String, onName: (String) -> Unit, phone: String, onPhone: (String) -> Unit, onCustomer: () -> Unit, onAdmin: () -> Unit, onStaff: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Business access", "Sign in to manage Swathi’s Drape Aura.", "PREVIEW")
-        AuraCard("Owner / Admin access", "Manage bookings, services, payments and business operations.") {
-            PrimaryAction("Continue as Admin", onAdmin)
+@Composable private fun LoginScreen(onAdmin: () -> Unit) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val auth = remember { FirebaseAuth.getInstance() }
+    val functions = remember { FirebaseFunctions.getInstance("asia-south1") }
+    var mobile by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var verificationId by remember { mutableStateOf<String?>(null) }
+    var resendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
+    var secondsRemaining by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var info by remember { mutableStateOf("") }
+
+    LaunchedEffect(verificationId) {
+        if (verificationId != null) {
+            secondsRemaining = 300
+            while (secondsRemaining > 0) {
+                delay(1_000)
+                secondsRemaining -= 1
+            }
         }
-        AuraCard("Staff access", "Open assigned appointments and staff tasks.") {
-            SecondaryAction("Continue as Staff", onStaff)
+    }
+
+    fun finishAdminSignIn() {
+        functions.getHttpsCallable("ensureAdminAccess").call()
+            .addOnSuccessListener {
+                auth.currentUser?.getIdToken(true)
+                    ?.addOnSuccessListener {
+                        loading = false
+                        error = ""
+                        onAdmin()
+                    }
+                    ?.addOnFailureListener { e ->
+                        loading = false
+                        error = e.localizedMessage ?: "Unable to refresh the admin session."
+                        auth.signOut()
+                    } ?: run {
+                        loading = false
+                        error = "Authentication session was not created."
+                        auth.signOut()
+                    }
+            }
+            .addOnFailureListener { e ->
+                loading = false
+                error = e.localizedMessage ?: "This mobile number is not authorised for admin access."
+                auth.signOut()
+            }
+    }
+
+    fun completePhoneSignIn(credential: com.google.firebase.auth.PhoneAuthCredential) {
+        loading = true
+        auth.signInWithCredential(credential)
+            .addOnSuccessListener { finishAdminSignIn() }
+            .addOnFailureListener { e ->
+                loading = false
+                error = e.localizedMessage ?: "The OTP could not be verified."
+            }
+    }
+
+    fun requestOtp(isResend: Boolean = false) {
+        if (mobile.length != 10) {
+            error = "Enter a valid 10-digit mobile number."
+            return
         }
-        Text("This repository currently uses demo role switching, not verified authentication. Enable and enforce Firebase authentication and admin role claims before production use.", color = AccentRose, fontSize = 10.sp)
+        if (activity == null) {
+            error = "Phone verification needs an active Android screen. Please reopen the app and try again."
+            return
+        }
+        loading = true
+        error = ""
+        info = ""
+        val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+            override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
+                completePhoneSignIn(credential)
+            }
+
+            override fun onVerificationFailed(e: FirebaseException) {
+                loading = false
+                error = e.localizedMessage ?: "Unable to send OTP. Check Firebase Phone Authentication setup."
+            }
+
+            override fun onCodeSent(
+                id: String,
+                token: PhoneAuthProvider.ForceResendingToken
+            ) {
+                verificationId = id
+                resendToken = token
+                otp = ""
+                secondsRemaining = 300
+                loading = false
+                info = "OTP sent. Enter the code received on your mobile."
+            }
+
+            override fun onCodeAutoRetrievalTimeOut(id: String) {
+                info = "Automatic OTP retrieval ended. You can still enter the SMS code manually."
+            }
+        }
+        val optionsBuilder = PhoneAuthOptions.newBuilder(auth)
+            .setPhoneNumber("+91$mobile")
+            .setTimeout(60L, TimeUnit.SECONDS)
+            .setActivity(activity)
+            .setCallbacks(callbacks)
+        if (isResend) resendToken?.let { optionsBuilder.setForceResendingToken(it) }
+        PhoneAuthProvider.verifyPhoneNumber(optionsBuilder.build())
+    }
+
+    fun signInWithPassword() {
+        if (mobile.length != 10) {
+            error = "Enter the registered 10-digit admin mobile number."
+            return
+        }
+        if (password.isBlank()) {
+            error = "Enter your admin password."
+            return
+        }
+        loading = true
+        error = ""
+        info = ""
+        functions.getHttpsCallable("adminPasswordLogin")
+            .call(mapOf("phoneNumber" to "+91$mobile", "password" to password))
+            .addOnSuccessListener { result ->
+                val payload = result.data as? Map<*, *>
+                val token = payload?.get("customToken") as? String
+                if (token.isNullOrBlank()) {
+                    loading = false
+                    error = "The authentication service returned an invalid session."
+                } else {
+                    auth.signInWithCustomToken(token)
+                        .addOnSuccessListener { finishAdminSignIn() }
+                        .addOnFailureListener { e ->
+                            loading = false
+                            error = e.localizedMessage ?: "Unable to establish the admin session."
+                        }
+                }
+            }
+            .addOnFailureListener { e ->
+                loading = false
+                error = e.localizedMessage ?: "Invalid admin mobile number or password."
+            }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ScreenTitle("Admin Login", "Sign in securely to manage Swathi’s Drape Aura.")
+        AuraCard("Admin mobile number", "Use the registered owner mobile number.") {
+            OutlinedTextField(
+                value = mobile,
+                onValueChange = { value ->
+                    mobile = value.filter { it.isDigit() }.take(10)
+                    verificationId = null
+                    otp = ""
+                    error = ""
+                    info = ""
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("10-digit mobile number") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Champagne,
+                    focusedLabelColor = Champagne,
+                    unfocusedBorderColor = BorderSubtle,
+                    unfocusedLabelColor = SecondaryText,
+                    cursorColor = Champagne,
+                    focusedTextColor = PrimaryText,
+                    unfocusedTextColor = PrimaryText,
+                    focusedContainerColor = SurfaceRaised,
+                    unfocusedContainerColor = SurfaceRaised
+                )
+            )
+            Text(
+                if (mobile.length == 10) "Mobile number format is valid." else "Enter all 10 digits to enable OTP login.",
+                color = if (mobile.length == 10) Success else SecondaryText.copy(.7f),
+                fontSize = 10.sp
+            )
+            PrimaryAction(
+                if (verificationId == null) "Send OTP" else "Send OTP again",
+                { requestOtp(isResend = verificationId != null) },
+                enabled = mobile.length == 10 && !loading
+            )
+            if (verificationId != null) {
+                FormField(otp, { otp = it.filter { c -> c.isDigit() }.take(6) }, "Enter 6-digit OTP", numeric = true)
+                val minutes = secondsRemaining / 60
+                val seconds = secondsRemaining % 60
+                Text(
+                    if (secondsRemaining > 0) "OTP entry window: %02d:%02d".format(minutes, seconds) else "Five-minute entry window ended. Request a new OTP.",
+                    color = if (secondsRemaining > 0) SecondaryText else AccentRose,
+                    fontSize = 11.sp
+                )
+                PrimaryAction(
+                    "Verify OTP & Login",
+                    { verificationId?.let { completePhoneSignIn(PhoneAuthProvider.getCredential(it, otp)) } },
+                    enabled = otp.length == 6 && secondsRemaining > 0 && !loading
+                )
+                TextButton(
+                    onClick = { requestOtp(isResend = true) },
+                    enabled = secondsRemaining == 0 && !loading
+                ) { Text("Resend OTP", color = AccentRose) }
+            }
+        }
+        Text("OR", color = SecondaryText.copy(.65f), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 11.sp)
+        AuraCard("Login using password", "Use the same registered admin mobile number and your password.") {
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Admin password") },
+                singleLine = true,
+                visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Text(if (passwordVisible) "Hide" else "Show", color = AccentRose)
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Champagne,
+                    focusedLabelColor = Champagne,
+                    unfocusedBorderColor = BorderSubtle,
+                    unfocusedLabelColor = SecondaryText,
+                    cursorColor = Champagne,
+                    focusedTextColor = PrimaryText,
+                    unfocusedTextColor = PrimaryText,
+                    focusedContainerColor = SurfaceRaised,
+                    unfocusedContainerColor = SurfaceRaised
+                )
+            )
+            PrimaryAction("Login with Password", { signInWithPassword() }, enabled = mobile.length == 10 && password.isNotBlank() && !loading)
+        }
+        if (loading) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = Champagne, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(9.dp))
+                Text("Authenticating securely…", color = SecondaryText, fontSize = 11.sp)
+            }
+        }
+        if (info.isNotBlank()) Text(info, color = Success, fontSize = 11.sp)
+        if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp)
     }
 }
-
 @Composable private fun HomeScreen(customerName: String, index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: (Int) -> Unit, previous: (Int) -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
     var slideDirection by remember { mutableStateOf(1) }
     val remoteBanners = rememberPublishedMediaAssets(MediaCollection.BANNERS)
@@ -1097,7 +1314,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         PrimaryAction("Back to profile", back)
     }
 }
-@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, workspace: Workspace, onJoin: (String, String) -> Unit, changeWorkspace: (Workspace) -> Unit) {
+@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, onJoin: (String, String) -> Unit) {
     var showMembershipDialog by remember { mutableStateOf(false) }
     var memberName by remember { mutableStateOf("") }
     var memberPhone by remember { mutableStateOf("") }
@@ -1122,12 +1339,8 @@ private fun galleryAssetId(index: Int): String = listOf(
         MenuRow("Cancellation & refund policy", onClick = policy)
         AuraCard("Business access", "For the Swathi’s Drape Aura team") {
             SecondaryAction("Login as Admin", login)
-            if (workspace == Workspace.STAFF) {
-                Text("Staff preview is restricted to tasks assigned to the signed-in demo staff profile.", color = AccentRose, fontSize = 10.sp)
-                SecondaryAction("Return to staff workspace", { changeWorkspace(Workspace.STAFF) })
-            }
         }
-        Text("Guest browsing is available without signing in. Admin and staff role access in this preview is a demo switch; production authentication must be enabled before public release.", color = AccentRose, fontSize = 10.sp)
+        Text("Guest browsing is available without signing in. Admin access requires verified Firebase authentication.", color = AccentRose, fontSize = 10.sp)
     }
 
     if (showMembershipDialog) {
@@ -1446,7 +1659,6 @@ private fun galleryAssetId(index: Int): String = listOf(
             if (booking.status == "Advance Verified – Confirmed") PrimaryAction("Assign staff", onStaffAssign)
             if (booking.status == "Completed – Awaiting Balance") Text("Record remaining balance in Payment Ledger.", color = AccentRose, fontSize = 11.sp)
         }
-        if (workspace == Workspace.STAFF) Text("Staff workspace contains only information for currently assigned appointments.", fontSize = 11.sp, color = AccentRose)
         TextButton(onClick = onTrack) { Text("Refresh timeline", color = AccentRose) }
     }
 }
@@ -1850,39 +2062,6 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     }
 }
 
-@Composable private fun StaffDashboard(bookings: List<PreviewBooking>, open: (PreviewBooking) -> Unit, tasks: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenTitle("Today’s Appointments", "Welcome, team member. Only assigned appointments are visible.", "STAFF")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Assigned", bookings.size.toString(), Modifier.weight(1f)); MetricCard("In progress", bookings.count { it.status in listOf("Travelling", "Arrived", "In Progress") }.toString(), Modifier.weight(1f)) }
-        bookings.forEach { BookingCard(it) { open(it) } }
-        PrimaryAction("View all my tasks", tasks)
-        Text("No payments, refunds, revenue, CRM or business settings are exposed in staff workspace.", color = AccentRose, fontSize = 10.sp)
-    }
-}
-@Composable private fun StaffTasksScreen(bookings: List<PreviewBooking>, open: (PreviewBooking) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        ScreenTitle("My Assigned Tasks", "Appointments currently assigned to your staff profile.")
-        bookings.forEach { BookingCard(it) { open(it) } }
-        if (bookings.isEmpty()) EmptyScreen("No current assignments")
-    }
-}
-@Composable private fun StaffTaskDetailScreen(b: PreviewBooking, note: String, onNote: (String) -> Unit, saveNote: (String) -> Unit, update: (Int) -> Unit, attachPhoto: (Uri) -> Unit, photoAttached: Boolean) {
-    val context = LocalContext.current
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) attachPhoto(uri) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenTitle("Appointment Details", b.id, "ASSIGNED")
-        AuraCard("Customer & location") { Text(b.customer, color = PrimaryText, fontWeight = FontWeight.Bold); Text(b.phone, color = SecondaryText.copy(.6f), fontSize = 11.sp); Text("${b.date} · ${b.slot}", color = SecondaryText); Text(b.address, color = SecondaryText.copy(.7f), fontSize = 11.sp); SecondaryAction("Open navigation", { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(b.address)}"))) }); SecondaryAction("Call customer", { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${b.phone}"))) }) }
-        AuraCard("Services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", "Included") } }
-        AuraCard("Staff notes") { FormField(note, onNote, "Internal task note", multiline = true); SecondaryAction("Save task note", { saveNote(note) }); if (b.staffNotes.isNotBlank()) Text("Saved note: ${b.staffNotes}", color = SecondaryText.copy(.65f), fontSize = 10.sp) }
-        AuraCard("Task progress") {
-            val steps = listOf("Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
-            steps.forEachIndexed { i, name -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (i <= b.staffStep) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (i <= b.staffStep) Success else BorderSubtle); Spacer(Modifier.width(7.dp)); Text(name, color = SecondaryText, fontSize = 12.sp) } }
-            val next = (b.staffStep + 1).coerceAtMost(steps.lastIndex)
-            PrimaryAction(if (b.staffStep >= steps.lastIndex) "Task completed" else "Mark ${steps[next]}", { update(next) }, enabled = b.staffStep < steps.lastIndex)
-        }
-        AuraCard("Completion") { SecondaryAction("Add completion photo", { photoPicker.launch("image/*") }); if (photoAttached) StatusPill("Photo attached") else Text("No completion photo selected.", color = SecondaryText.copy(.6f), fontSize = 10.sp); Text("Photo selection is local preview only; upload storage will be connected with Firebase.", color = SecondaryText.copy(.6f), fontSize = 10.sp) }
-    }
-}
 
 @Composable private fun BusinessIntelligenceScreen(
     active: String, onActive: (String) -> Unit, dateRange: String, onDateRange: (String) -> Unit,
