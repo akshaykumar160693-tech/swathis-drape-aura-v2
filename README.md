@@ -74,7 +74,7 @@ This deliverable is a local-data design/flow preview, **not a production-connect
 - The Compose layouts have been revised to more closely follow the approved boards: editorial serif headings, plum/burgundy shell and system bars, ivory surface, champagne accents, photo-led cards, image-based service rows, a five-slide hero, a revenue line chart, donut charts, a booking funnel and BI service thumbnails. The root hamburger now opens workspace-specific navigation. Admin edits to the banner headline/caption, gallery titles, testimonials and FAQs feed the corresponding customer preview screens. The configured demo travel charge is reflected in the location and booking summary screens. Services can be renamed, repriced, enabled and disabled in the admin preview. Exact pixel equivalence is still not certified: no Android emulator/device screenshot comparison could be run in this environment, and source font files / original photo assets were not supplied.
 - BI figures are fixed sample data from the approved BI board; operational summary figures are calculated from local demo bookings. These are separate datasets and must not be used for accounting.
 - Cancellation time windows and refund percentages are deliberately not hard-coded; the owner must configure the final policy.
-- The expense editor, content editor, service editor, travel-charge setting and booking CSV save path are local-device demo functions; no server persistence is active. No actual payment processing, availability transaction, WhatsApp messaging, Firebase role security, historical BI or production audit persistence is active.
+- The expense editor, content editor, service editor, travel-charge setting and booking CSV save path are local-device demo functions; no server persistence is active. No actual payment processing, availability transaction, WhatsApp messaging, production booking transitions, historical BI or production audit persistence is active.
 
 ## Production work still required
 
@@ -91,3 +91,9 @@ Palette: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F8EFE7
 ## Free image management
 
 See [FIREBASE_MEDIA_SETUP.md](FIREBASE_MEDIA_SETUP.md) for the GitHub-hosted image workflow. Firebase Storage is not used for marketing images.
+
+## Supabase backend
+
+The existing `swathis-drape-aura-media` project remains the single Supabase project for media and the app backend. The additive operational schema includes profiles, customer addresses, services, offers, staff, bookings, booking items, assignments, payments, expenses, content, business settings and audit events. RLS is enabled on every new public table. See [ADMIN_AUTH_SETUP.md](ADMIN_AUTH_SETUP.md) for Admin Auth and SMS setup.
+
+The app uses Supabase Auth for Admin phone OTP/password login and checks the existing `media_admins` allowlist before opening Admin screens. Firebase Messaging remains available for push notifications; Firebase Auth is no longer used for Admin sign-in.
