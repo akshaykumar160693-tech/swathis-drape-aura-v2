@@ -1,5 +1,6 @@
 package com.swathisdrapeaura.app
 
+import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
@@ -66,7 +67,6 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import com.swathisdrapeaura.app.data.remote.*
 
 private val PrimaryText = AuraPalette.TextPrimary
@@ -323,7 +323,7 @@ private fun AuraDemoApp() {
         }
     }
 
-    fun persistBusinessChange(message: String, action: suspend () -> Unit, onSaved: (() -> Unit)? = null) {
+    fun persistBusinessChange(message: String, onSaved: (() -> Unit)? = null, action: suspend () -> Unit) {
         authScope.launch {
             runCatching { action() }
                 .onSuccess {
