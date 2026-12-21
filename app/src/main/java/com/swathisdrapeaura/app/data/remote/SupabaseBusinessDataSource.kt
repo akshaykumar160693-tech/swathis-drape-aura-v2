@@ -226,10 +226,12 @@ class SupabaseBusinessDataSource(
         })
     }
 
-    suspend fun reviewReschedule(bookingId: String, approved: Boolean) {
+    suspend fun reviewReschedule(bookingId: String, approved: Boolean, eventDate: String? = null, timeSlot: String? = null) {
         client.postgrest.rpc("admin_review_reschedule", buildJsonObject {
             put("p_booking_id", bookingId)
             put("p_approved", approved)
+            if (approved && eventDate != null) put("p_event_date", eventDate)
+            if (approved && timeSlot != null) put("p_time_slot", timeSlot)
         })
     }
 
