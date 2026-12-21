@@ -33,9 +33,9 @@ val localProperties = Properties().apply {
 }
 fun quotedBuildConfig(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-val supabaseUrl = localProperties.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: ""
+val supabaseUrl = localProperties.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: "https://ysxveppqyxqawlwfpvvr.supabase.co"
 val supabasePublishableKey = localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY")
-    ?: System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""
+    ?: System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: "sb_publishable_H9jcrSP0fd2X1x-7CKt2xg_OvXG1eeq"
 
 android {
     namespace = "com.swathisdrapeaura.app"
