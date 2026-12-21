@@ -113,7 +113,11 @@ class SupabaseBusinessDataSource(
                 discountRupees = (row.number("discount_paise") / 100L).toInt(),
                 totalRupees = (row.number("total_paise") / 100L).toInt(),
                 advanceDueRupees = (row.number("advance_due_paise") / 100L).toInt(),
-                advancePaidRupees = (row.number("advance_paid_paise") / 100L).toInt(),
+                advancePaidRupees = maxOf(
+                    row.number("advance_paid_paise"),
+                    paymentRows.filter { it.text("booking_id") == id && it.text("payment_type") == "ADVANCE" }.sumOf { it.number("amount_paise") }
+                ).div(100L).toInt(),
+                balancePaidRupees = paymentRows.filter { it.text("booking_id") == id && it.text("payment_type") == "BALANCE" }.sumOf { it.number("amount_paise") }.div(100L).toInt(),
                 balanceDueRupees = (row.number("balance_due_paise") / 100L).toInt(),
                 refundRupees = (row.number("refund_amount_paise") / 100L).toInt(),
                 feedbackRating = row.number("feedback_rating").toInt(),
@@ -585,6 +589,7 @@ data class RemoteBooking(
     val totalRupees: Int,
     val advanceDueRupees: Int,
     val advancePaidRupees: Int,
+    val balancePaidRupees: Int = 0,
     val balanceDueRupees: Int,
     val refundRupees: Int = 0,
     val feedbackRating: Int = 0,
