@@ -1,16 +1,11 @@
-# Media hosting migration note
+# Legacy Firebase media setup note
 
-This document describes the earlier GitHub-manifest media workflow. It is retained only to explain the temporary fallback used during migration.
+Firebase is not required for Admin mobile authentication or marketing-media storage in this app.
 
-The active media backend is now **Supabase Storage + Postgres metadata + Supabase Auth**, configured in:
-- `supabase/migrations/001_media_backend.sql`
-- `SUPABASE_MEDIA_SETUP.md`
+- Admin SMS OTP and phone/password authentication use Supabase Auth.
+- Admin permission is checked against the existing RLS-protected `public.media_admins` allowlist.
+- Marketing images and media metadata use Supabase Storage and Postgres.
 
-After the Supabase migration is applied and the app update is released:
-- The customer app reads published media metadata from Supabase.
-- The existing 29 images are initially seeded as legacy GitHub URLs so the current screens keep their stable image IDs.
-- New uploads are stored in the Supabase `sda-media` bucket.
-- Only users explicitly added to `public.media_admins` can upload, publish, reorder, hide or delete media.
-- GitHub manifest loading remains only as a temporary fallback if the Supabase media endpoint is unavailable.
+Use [SUPABASE_MEDIA_SETUP.md](SUPABASE_MEDIA_SETUP.md) for current setup instructions. Do not add Firebase service-account credentials, Firebase service-role credentials, or Supabase secret keys to the Android app or GitHub repository.
 
-Do not follow the old GitHub upload/manifest editing instructions for new media changes. Use the in-app Image Management screen instead.
+The Firebase Functions and Firestore rules that remain in this repository are starter scaffolding for the separate booking workflow; they are not part of the Admin mobile authentication flow.
