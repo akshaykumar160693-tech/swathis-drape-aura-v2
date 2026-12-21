@@ -67,6 +67,32 @@ export const adminPasswordLogin = onCall(
       throw new HttpsError('permission-denied', 'Invalid admin mobile number or password');
     }
 
+    // Limit online password guessing: at most five password attempts per
+    // configured admin phone in a rolling 15-minute window.
+    const attemptRef = db.collection('adminAuthAttempts').doc(phone);
+    const now = Date.now();
+    let rateLimited = false;
+    await db.runTransaction(async tx => {
+      const attemptSnapshot = await tx.get(attemptRef);
+      const attemptData = attemptSnapshot.data();
+      const windowIsActive =
+        typeof attemptData?.windowStartedAt === 'number' &&
+        now - attemptData.windowStartedAt < 15 * 60 * 1000;
+      const attempts = windowIsActive ? Number(attemptData?.attempts ?? 0) : 0;
+      if (attempts >= 5) {
+        rateLimited = true;
+        return;
+      }
+      tx.set(attemptRef, {
+        windowStartedAt: windowIsActive ? attemptData!.windowStartedAt : now,
+        attempts: attempts + 1,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+    });
+    if (rateLimited) {
+      throw new HttpsError('resource-exhausted', 'Too many password attempts. Try again in 15 minutes.');
+    }
+
     const [salt, expectedHex, extra] = ADMIN_PASSWORD_HASH.value().split(':');
     if (!salt || !expectedHex || extra !== undefined || !/^[a-f0-9]{128}$/i.test(expectedHex)) {
       throw new HttpsError('internal', 'Admin password secret is not configured correctly');
@@ -77,6 +103,8 @@ export const adminPasswordLogin = onCall(
     if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
       throw new HttpsError('permission-denied', 'Invalid admin mobile number or password');
     }
+
+    await attemptRef.delete();
 
     const auth = getAuth();
     const e164Phone = '+91' + phone;
