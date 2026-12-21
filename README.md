@@ -5,7 +5,7 @@
 **Stack:** Kotlin · Jetpack Compose · Material 3  
 **Build:** Android Gradle Plugin 8.9.2 · Gradle 8.11.1 wrapper · compile/target SDK 35 · min SDK 26
 
-This repository contains a single-APK Android **design and workflow preview** for the approved Swathi's Drape Aura screens. Customer, Admin and BI journeys use local illustrative data. Owner Admin sign-in is wired for Firebase Phone Authentication and a server-validated password fallback; booking and business data remain preview-only until their Firebase repositories are connected.
+This repository contains a single-APK Android **design and workflow preview** for the approved Swathi's Drape Aura screens. Customer, Admin and BI journeys still use local illustrative data. Owner Admin sign-in now uses Supabase Phone OTP or phone/password authentication; the Supabase operational schema is in place, while screen-to-database repository integration remains a separate step.
 
 The approved design boards supplied by the owner are retained unchanged in `design-reference/approved-originals/`. They are the visual acceptance references, not live data sources.
 
@@ -64,8 +64,8 @@ This is a **debug APK**, not a signed production release.
 
 This deliverable is a local-data design/flow preview, **not a production-connected app**:
 
-- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments and most Admin operations remain local preview data. The broader `functions/` and booking rules are starter scaffolding and need production security review before use. See `FIREBASE_MEDIA_SETUP.md`.
-- Admin login uses Firebase Phone Authentication (SMS OTP) or a password verified by a callable Cloud Function. The Admin role is server-issued through Firebase custom claims. Configure the password Secret Manager value and Firebase Phone provider by following `ADMIN_AUTH_SETUP.md`. Other booking, payment, content and operations data still use local demo state and are not production-persistent.
+- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments and most Admin operations remain local preview data. The legacy `functions/` folder and `firestore.rules` are not called by the Android app; migrate or retire them after the Supabase RPC/Edge Function equivalents are connected. See `FIREBASE_MEDIA_SETUP.md` for the separate GitHub media manifest workflow.
+- Admin login uses Supabase Auth Phone OTP or phone/password authentication and checks the existing server-controlled `media_admins` allowlist. Configure the Supabase phone provider, SMS sender and the existing Auth user by following `ADMIN_AUTH_SETUP.md`. The Android app no longer depends on Firebase Auth, Firestore or Firebase Functions.
 - Customer WhatsApp messages are represented in screen copy only. No WhatsApp provider is configured and no message is sent.
 - The UPI ID and QR on the advance screen are explicitly demo placeholders. Do not send money to them.
 - UTR and completion images are selected locally for the preview; they are not uploaded to Storage.
@@ -78,7 +78,7 @@ This deliverable is a local-data design/flow preview, **not a production-connect
 
 ## Production work still required
 
-Connect the remaining booking, service, payment, content and operations repositories and Firestore listeners; implement server-validated slot capacity and lifecycle transitions; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
+Connect the remaining booking, service, payment, content and operations repositories to the new Supabase tables; implement trusted booking creation, server-validated slot capacity and lifecycle transitions; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
 
 ## Design references
 
