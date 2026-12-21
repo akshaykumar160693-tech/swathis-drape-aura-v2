@@ -5,7 +5,7 @@
 **Stack:** Kotlin · Jetpack Compose · Material 3  
 **Build:** Android Gradle Plugin 8.9.2 · Gradle 8.11.1 wrapper · compile/target SDK 35 · min SDK 26
 
-This repository contains a single-APK Android **design and workflow preview** for the approved Swathi's Drape Aura screens. It uses local illustrative data so the customer, admin, staff and BI journeys can be explored without waiting for Firebase or WhatsApp credentials.
+This repository contains a single-APK Android **design and workflow preview** for the approved Swathi's Drape Aura screens. Customer, Admin and BI journeys use local illustrative data. Owner Admin sign-in is wired for Firebase Phone Authentication and a server-validated password fallback; booking and business data remain preview-only until their Firebase repositories are connected.
 
 The approved design boards supplied by the owner are retained unchanged in `design-reference/approved-originals/`. They are the visual acceptance references, not live data sources.
 
@@ -19,17 +19,13 @@ Splash, onboarding, simulated phone login / guest entry, home with a five-slide 
 
 Dashboard, booking list and filters, booking detail, approve/reject, calendar and slot capacity, staff assignment/reassignment, UTR verification/rejection, payment ledger and Cash/UPI balance settlement, refund review and recording, expenses add/edit/delete, category/date/vendor/payment method/recurring flag/receipt picker and Paid/Pending status, customer directory and history, services/pricing add/adjust/enable, discount-configurable offers, editable five-slide carousel, local banner/gallery/testimonial/FAQ content lists, staff create/activate/leave availability, booking CSV file export, reports, BI, settings and audit history.
 
-### Staff workspace
-
-Staff dashboard, assigned task list, assigned appointment detail, customer contact, address navigation, accepted/travelling/arrived/in-progress/completed progression, completion photo picker and schedule. The staff preview does not display payment, revenue, refunds, expense or CRM details.
-
 ### Business Intelligence
 
 Overview, Revenue, Bookings, Services, Customers, Marketing, Staff, Expenses, Forecast and Alerts tabs. BI figures shown on the approved BI board are illustrative, kept separate from the operational demo booking list.
 
 ## Demo journeys to try
 
-Open `PREVIEW_GUIDE.md` for a click-by-click walkthrough. A ready-to-use customer booking (`SDA-2026-0848`) is seeded in **Approved – Awaiting Advance** so you can try the advance/UTR flow immediately. An admin UTR-verification example (`SDA-2026-0841`), an admin request awaiting approval (`SDA-2026-0845`) and a staff-assigned appointment (`SDA-2026-0847`) are also seeded.
+Open `PREVIEW_GUIDE.md` for a click-by-click walkthrough. A ready-to-use customer booking (`SDA-2026-0848`) is seeded in **Approved – Awaiting Advance** so you can try the advance/UTR flow immediately. An admin UTR-verification example (`SDA-2026-0841`), an admin request awaiting approval (`SDA-2026-0845`) and an assigned appointment (`SDA-2026-0847`) are also seeded for Admin booking-management preview.
 
 All demo state lives in Compose memory. Changes are lost when the app process is stopped or the app is reinstalled.
 
@@ -69,7 +65,7 @@ This is a **debug APK**, not a signed production release.
 This deliverable is a local-data design/flow preview, **not a production-connected app**:
 
 - All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments, most admin data and staff workflows remain local preview data. The broader `functions/` and booking rules are starter scaffolding and need production security review before use. See `FIREBASE_MEDIA_SETUP.md`.
-- The login and role switch are simulation controls. UI role separation is for preview only; it is not server-enforced security.
+- Admin login uses Firebase Phone Authentication (SMS OTP) or a password verified by a callable Cloud Function. The Admin role is server-issued through Firebase custom claims. Configure the password Secret Manager value and Firebase Phone provider by following `ADMIN_AUTH_SETUP.md`. Other booking, payment, content and operations data still use local demo state and are not production-persistent.
 - Customer WhatsApp messages are represented in screen copy only. No WhatsApp provider is configured and no message is sent.
 - The UPI ID and QR on the advance screen are explicitly demo placeholders. Do not send money to them.
 - UTR and completion images are selected locally for the preview; they are not uploaded to Storage.
@@ -82,7 +78,7 @@ This deliverable is a local-data design/flow preview, **not a production-connect
 
 ## Production work still required
 
-Configure Firebase and secure custom claims; connect repositories and Firestore listeners; implement server-validated slot capacity and lifecycle transitions; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
+Connect the remaining booking, service, payment, content and operations repositories and Firestore listeners; implement server-validated slot capacity and lifecycle transitions; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
 
 ## Design references
 
