@@ -163,16 +163,16 @@ private fun AuraDemoApp() {
     var isSubmittingBooking by remember { mutableStateOf(false) }
     val cart = remember { mutableStateListOf<CartLine>() }
     val wishlist = remember { mutableStateListOf<Int>() }
-    val addresses = remember { mutableStateListOf("12, Lake View Street, Anna Nagar, Chennai", "Swathi’s Studio, Chennai") }
+    val addresses = remember { mutableStateListOf<String>() }
     val audit = remember { mutableStateListOf("App opened") }
 
     var customerName by remember { mutableStateOf("Guest Customer") }
-    var phone by remember { mutableStateOf("+91 98765 43210") }
+    var phone by remember { mutableStateOf("") }
     var sareeLabel by remember { mutableStateOf("Bride") }
     var eventDate by remember { mutableStateOf("21 Dec 2026") }
     var timeSlot by remember { mutableStateOf("10:00 AM") }
     var serviceLocation by remember { mutableStateOf("Home service") }
-    var address by remember { mutableStateOf("12, Lake View Street, Anna Nagar, Chennai") }
+    var address by remember { mutableStateOf("") }
     var instructions by remember { mutableStateOf("") }
     var cancellationAccepted by remember { mutableStateOf(true) }
     var utr by remember { mutableStateOf("") }
@@ -230,6 +230,11 @@ private fun AuraDemoApp() {
             }
             slotCapacity = snapshot.slotCapacity
             travelCharge = snapshot.travelChargeRupees
+            if (snapshot.customerName.isNotBlank()) customerName = snapshot.customerName
+            if (snapshot.customerPhone.isNotBlank()) phone = snapshot.customerPhone
+            addresses.clear()
+            addresses.addAll(snapshot.customerAddresses)
+            if (address.isBlank() && addresses.isNotEmpty()) address = addresses.first()
             settingUpi = snapshot.upiId
             supportPhone = snapshot.supportPhone
             val publishedContent = snapshot.contentItems.filter { it.published }.groupBy { it.section }
@@ -446,6 +451,10 @@ private fun AuraDemoApp() {
         } else if (page == Page.SPLASH) {
             workspace = Workspace.CUSTOMER
             page = Page.HOME
+        }
+        if (!isAdmin) {
+            runCatching { SupabaseAdminAuth.ensureCustomerSession() }
+                .onFailure { notify(it.message ?: "Guest session is unavailable. Booking will need a secure session.") }
         }
         adminSessionResolved = true
         refreshBusinessData()
@@ -846,12 +855,19 @@ private fun AuraDemoApp() {
                         customerName = memberName
                         phone = "+91 $memberPhone"
                         authScope.launch {
-                            runCatching { SupabaseAdminAuth.ensureCustomerSession() }
-                                .onSuccess { notify("Your details are ready for booking.") }
-                                .onFailure { notify(it.message ?: "Unable to prepare your customer session.") }
+                            runCatching {
+                                SupabaseAdminAuth.ensureCustomerSession()
+                                businessDataSource.saveCustomerProfile(memberName, "+91 $memberPhone")
+                            }
+                                .onSuccess { notify("Your profile was saved securely.") }
+                                .onFailure { notify(it.message ?: "Unable to save your customer profile.") }
                         }
                     })
-                    Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
+                    Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, {
+                        persistBusinessChange("Address saved.") {
+                            businessDataSource.saveCustomerAddress(address, customerName, phone)
+                        }
+                    }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_LOCATION -> LocationScreen(serviceLocation, { serviceLocation = it }, address, { address = it }, instructions, { instructions = it }, addresses, referencePhotoUris.size,{ uris ->
