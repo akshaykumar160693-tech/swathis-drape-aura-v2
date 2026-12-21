@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
 
@@ -18,8 +19,12 @@ class SupabaseBusinessDataSource(
     suspend fun loadSnapshot(): BusinessSnapshot {
         val serviceRows = client.postgrest.from("service_catalog").select().decodeList<JsonObject>()
         val offerRows = client.postgrest.from("offers").select().decodeList<JsonObject>()
-        val bookingRows = client.postgrest.from("bookings").select().decodeList<JsonObject>()
-        val itemRows = client.postgrest.from("booking_items").select().decodeList<JsonObject>()
+        val bookingRows = runCatching {
+            client.postgrest.from("bookings").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
+        val itemRows = runCatching {
+            client.postgrest.from("booking_items").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
 
         // Assignment and staff data are Admin-only. Customer sessions correctly receive
         // an empty list under RLS rather than being granted staff-directory access.
@@ -210,8 +215,8 @@ class SupabaseBusinessDataSource(
                 put("p_vendor", expense.vendor)
                 put("p_payment_method", expense.paymentMethod)
                 put("p_recurring", expense.recurring)
-                put("p_receipt_path", expense.receiptPath)
-                put("p_notes", expense.notes)
+                put("p_receipt_path", expense.receiptPath?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)
+                put("p_notes", expense.notes?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)
             }
         ).decodeAs<String>()
     }
@@ -281,6 +286,17 @@ class SupabaseBusinessDataSource(
             set("availability_status", staff.availabilityStatus)
         }) { filter { eq("id", id) } }
         return id
+    }
+
+    suspend fun saveBusinessSettings(slotCapacity: Int, travelChargeRupees: Int) {
+        client.postgrest.from("business_settings").upsert(buildJsonObject {
+            put("setting_key", "booking_slot_capacity")
+            put("setting_value", buildJsonObject { put("capacity", slotCapacity.coerceIn(1, 50)) })
+        })
+        client.postgrest.from("business_settings").upsert(buildJsonObject {
+            put("setting_key", "travel_charge_paise")
+            put("setting_value", buildJsonObject { put("amountPaise", travelChargeRupees.coerceAtLeast(0) * 100) })
+        })
     }
 
     suspend fun updateExpenseStatus(id: String, status: String) {
