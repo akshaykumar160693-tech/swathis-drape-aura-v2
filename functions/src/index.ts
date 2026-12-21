@@ -21,6 +21,15 @@ const requireRole = (request: any, role: string) => {
   if (!request.auth || request.auth.token.role !== role) throw new HttpsError('permission-denied', `${role} access required`);
 };
 
+export const validateAdminPhone = onCall(async request => {
+  const phone = normalizeIndianPhone(request.data?.phoneNumber);
+  const allowedPhone = normalizeIndianPhone(ADMIN_PHONE_NUMBER.value());
+  if (!phone || phone.length !== 10 || phone !== allowedPhone) {
+    throw new HttpsError('permission-denied', 'This mobile number is not authorised for admin access');
+  }
+  return { valid: true };
+});
+
 /**
  * Called after Firebase Phone Authentication succeeds. The server checks the
  * verified Firebase phone_number claim before granting the owner-admin role.
