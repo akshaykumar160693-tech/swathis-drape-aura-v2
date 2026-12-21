@@ -13,7 +13,7 @@ const ADMIN_PASSWORD_HASH = defineSecret('ADMIN_PASSWORD_HASH');
 const ADMIN_PHONE_NUMBER = defineString('ADMIN_PHONE_NUMBER', { default: '+919790924803' });
 
 const normalizeIndianPhone = (value: unknown): string => {
-  let digits = String(value ?? '').replace(/\\D/g, '');
+  let digits = String(value ?? '').replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
   return digits;
 };
