@@ -270,6 +270,8 @@ private fun AuraDemoApp() {
                         businessDataSource.settleBalance(backendId, original.balance.toLong() * 100L, updated.balanceMethod.ifBlank { balancePaymentMethod })
                     updated.status == "Cancellation Requested" ->
                         businessDataSource.requestCancellation(backendId, cancellationReason)
+                    updated.status == "Reschedule Requested" ->
+                        businessDataSource.requestReschedule(backendId, toIsoBookingDate(updated.date), updated.slot)
                     updated.status == "Refund Pending" || updated.status == "Cancelled" ->
                         businessDataSource.reviewCancellation(backendId, updated.refund.toLong() * 100L)
                     updated.status == "Cancelled – Refund Processed" ->
@@ -722,7 +724,7 @@ private fun AuraDemoApp() {
                         if (workspace != Workspace.CUSTOMER) {
                             Row(Modifier.fillMaxWidth().background(AccentPanel).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("OWNER / ADMIN", color = Color.White, fontSize = 9.sp, letterSpacing = 1.sp)
-                                Text("DEMO DATA", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(if (businessDataLoaded) "LIVE DATA" else "CONNECTING", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -819,7 +821,7 @@ private fun AuraDemoApp() {
                     Page.CANCELLATION_REQUEST -> currentBooking?.let { b -> CancellationRequestScreen(cancellationReason, { cancellationReason = it }, { updateBooking(b.copy(status = "Cancellation Requested", instructions = "Cancellation reason: $cancellationReason")); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
                     Page.CANCELLATION_REVIEW -> currentBooking?.let { b -> CancellationReviewScreen(refundAmountInput, { refundAmountInput = it }, { val amount = (refundAmountInput.toIntOrNull() ?: 0).coerceIn(0, b.total); updateBooking(b.copy(status = if (amount > 0) "Refund Pending" else "Cancelled", refund = amount)); refundAmountInput = ""; page = Page.REFUND_MANAGEMENT }) } ?: EmptyScreen("No booking selected")
                     Page.REFUND_MANAGEMENT -> RefundManagementScreen(bookings, { b -> updateBooking(b.copy(status = "Cancelled – Refund Processed")); notify("Refund marked as processed for ${b.id}") })
-                    Page.RESCHEDULE_REVIEW -> currentBooking?.let { b -> AdminRescheduleReviewScreen(b, eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { updateBooking(b.copy(date = eventDate, slot = timeSlot, status = b.rescheduleFromStatus ?: if (b.utr.isNotBlank()) "Advance Verified – Confirmed" else "Approved – Awaiting Advance", rescheduleFromStatus = null)); page = Page.ADMIN_BOOKINGS }, { updateBooking(b.copy(status = b.rescheduleFromStatus ?: "Approved – Awaiting Advance", rescheduleFromStatus = null)); page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("No booking selected")
+                    Page.RESCHEDULE_REVIEW -> currentBooking?.let { b -> AdminRescheduleReviewScreen(b, eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { reviewReschedule(b, true); page = Page.ADMIN_BOOKINGS }, { reviewReschedule(b, false); page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("No booking selected")
                     Page.RESCHEDULE_REQUEST -> currentBooking?.let { b -> RescheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { updateBooking(b.copy(status = "Reschedule Requested", rescheduleFromStatus = b.status)); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
                     Page.FEEDBACK -> currentBooking?.let { b -> FeedbackScreen(feedbackRating, { feedbackRating = it }, feedbackText, { feedbackText = it }, { updateBooking(b.copy(feedback = feedbackRating)); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
 
@@ -832,31 +834,98 @@ private fun AuraDemoApp() {
                     Page.PAYMENT_LEDGER -> PaymentLedgerScreen(bookings, balancePaymentMethod, { balancePaymentMethod = it }, { b, method -> updateBooking(b.copy(status = "Completed – Balance Settled", balanceSettled = true, balanceCollected = b.balance, balanceMethod = method)); page = Page.PAYMENT_LEDGER })
                     Page.EXPENSES -> ExpensesManagementScreen(
                         expenses,
-                        save = { item ->
-                            val index = expenses.indexOfFirst { it.id == item.id }
-                            if (index >= 0) expenses[index] = item else expenses.add(0, item)
-                            notify(if (index >= 0) "Expense updated" else "Expense recorded")
+                        save = { item -> saveExpense(item) },
+                        toggle = { id ->
+                            val item = expenses.firstOrNull { it.id == id }
+                            if (item == null || item.backendId.isNullOrBlank()) notify("Refresh expenses and try again.")
+                            else persistBusinessChange("Expense status updated.") {
+                                businessDataSource.updateExpenseStatus(item.backendId, if (item.status == "Paid") "PENDING" else "PAID")
+                            }
                         },
-                        toggle = { id -> expenses.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { i -> expenses[i] = expenses[i].copy(status = if (expenses[i].status == "Paid") "Pending" else "Paid"); notify("Expense payment status updated") } },
-                        delete = { id -> expenses.removeAll { it.id == id }; notify("Expense deleted from demo ledger") }
+                        delete = { id ->
+                            val item = expenses.firstOrNull { it.id == id }
+                            if (item == null || item.backendId.isNullOrBlank()) notify("Refresh expenses and try again.")
+                            else persistBusinessChange("Expense deleted.") { businessDataSource.deleteExpense(item.backendId) }
+                        }
                     )
                     Page.CUSTOMERS -> CustomersScreen(bookings, { selectedCustomer = it; page = Page.CUSTOMER_DETAIL })
                     Page.CUSTOMER_DETAIL -> CustomerDetailScreen(selectedCustomer, bookings.filter { it.customer == selectedCustomer }, { b -> openBooking(b, Page.ADMIN_BOOKING_DETAIL) })
-                    Page.SERVICE_ADMIN -> ServiceAdminScreen(services, newServiceName, { newServiceName = it }, newServicePrice, { newServicePrice = it }, { if (newServiceName.isNotBlank() && newServicePrice.toIntOrNull() != null && newServicePrice.toInt() >= 0) { services.add(BoutiqueService((services.maxOfOrNull { service -> service.id } ?: 0) + 1, newServiceName.trim(), "Custom", newServicePrice.toInt(), "Admin-configured demo service")); newServiceName = ""; newServicePrice = ""; notify("Service added") } else notify("Enter a service name and valid non-negative price") }, { id -> val i = services.indexOfFirst { it.id == id }; if (i >= 0) services[i] = services[i].copy(active = !services[i].active) }, { id, name -> val i = services.indexOfFirst { it.id == id }; if (i >= 0 && name.isNotBlank()) { services[i] = services[i].copy(name = name.trim()); notify("Service name updated") } }, { id, price -> val i = services.indexOfFirst { it.id == id }; if (i >= 0 && price >= 0) { services[i] = services[i].copy(price = price); notify("Service price updated") } })
-                    Page.OFFERS_ADMIN -> OffersAdminScreen(offers, newOfferName, { newOfferName = it }, newOfferDetail, { newOfferDetail = it }, newOfferType, { newOfferType = it }, newOfferValue, { newOfferValue = it }, newOfferMinimum, { newOfferMinimum = it }, { 
-                        val value = newOfferValue.toIntOrNull() ?: 0
-                        val min = (newOfferMinimum.toIntOrNull() ?: 1).coerceAtLeast(1)
-                        if (newOfferName.isNotBlank() && value > 0) {
-                            offers.add(PreviewOffer(newOfferName.trim(), newOfferDetail.trim(), discountPercent = if (newOfferType == "Percentage") value.coerceAtMost(100) else 0, flatDiscount = if (newOfferType == "Flat amount") value else 0, minSarees = min))
-                            newOfferName = ""; newOfferDetail = ""; notify("Offer created")
-                        } else notify("Enter an offer name and valid discount")
-                    }, { i -> if (i in offers.indices) offers[i] = offers[i].copy(active = !offers[i].active) })
+                    Page.SERVICE_ADMIN -> ServiceAdminScreen(
+                        services, newServiceName, { newServiceName = it }, newServicePrice, { newServicePrice = it },
+                        {
+                            val price = newServicePrice.toIntOrNull()
+                            if (newServiceName.isNotBlank() && price != null && price >= 0) {
+                                saveServiceRecord(BoutiqueService(
+                                    id = (services.maxOfOrNull { it.id } ?: 0) + 1,
+                                    name = newServiceName.trim(),
+                                    category = "Custom",
+                                    price = price,
+                                    description = "Admin-configured service"
+                                ), "Service added.")
+                                newServiceName = ""; newServicePrice = ""
+                            } else notify("Enter a service name and valid non-negative price")
+                        },
+                        { id ->
+                            services.firstOrNull { it.id == id }?.let { saveServiceRecord(it.copy(active = !it.active), "Service availability updated.") }
+                        },
+                        { id, name ->
+                            services.firstOrNull { it.id == id }?.takeIf { name.isNotBlank() }
+                                ?.let { saveServiceRecord(it.copy(name = name.trim()), "Service name updated.") }
+                        },
+                        { id, price ->
+                            services.firstOrNull { it.id == id }?.takeIf { price >= 0 }
+                                ?.let { saveServiceRecord(it.copy(price = price), "Service price updated.") }
+                        }
+                    )
+                    Page.OFFERS_ADMIN -> OffersAdminScreen(
+                        offers, newOfferName, { newOfferName = it }, newOfferDetail, { newOfferDetail = it },
+                        newOfferType, { newOfferType = it }, newOfferValue, { newOfferValue = it },
+                        newOfferMinimum, { newOfferMinimum = it },
+                        {
+                            val value = newOfferValue.toIntOrNull() ?: 0
+                            val min = (newOfferMinimum.toIntOrNull() ?: 1).coerceAtLeast(1)
+                            if (newOfferName.isNotBlank() && value > 0) {
+                                saveOfferRecord(
+                                    PreviewOffer(
+                                        name = newOfferName.trim(),
+                                        detail = newOfferDetail.trim(),
+                                        discountPercent = if (newOfferType == "Percentage") value.coerceAtMost(100) else 0,
+                                        flatDiscount = if (newOfferType == "Flat amount") value else 0,
+                                        minSarees = min
+                                    ),
+                                    "Offer created."
+                                )
+                                newOfferName = ""; newOfferDetail = ""
+                            } else notify("Enter an offer name and valid discount")
+                        },
+                        { i -> offers.getOrNull(i)?.let { saveOfferRecord(it.copy(active = !it.active), "Offer availability updated.") } }
+                    )
                     Page.CONTENT_ADMIN -> ContentAdminScreen(bannerIndex, { bannerIndex = it }, carouselTitles, promoHeadline, { promoHeadline = it }, promoCaption, { promoCaption = it }, galleryContent, testimonials, faqItems, { notify("Homepage content saved for this demo session") })
                      Page.MEDIA_MANAGEMENT -> MediaManagementScreen()
-                    Page.STAFF_ADMIN -> StaffAdminScreen(staff, newStaffName, { newStaffName = it }, { if (newStaffName.isNotBlank()) { staff.add(PreviewStaff(newStaffName, "Draper")); newStaffName = ""; notify("Staff member added") } }, { i -> if (i in staff.indices) staff[i] = staff[i].copy(active = !staff[i].active) }, { i -> if (i in staff.indices) staff[i] = staff[i].copy(leave = if (staff[i].leave == "Available") "On Leave" else "Available") }, { page = Page.ADMIN_BOOKINGS })
+                    Page.STAFF_ADMIN -> StaffAdminScreen(
+                        staff, newStaffName, { newStaffName = it },
+                        {
+                            if (newStaffName.isNotBlank()) {
+                                saveStaffRecord(PreviewStaff(newStaffName.trim(), "Draper"), "Team member added.")
+                                newStaffName = ""
+                            }
+                        },
+                        { i -> staff.getOrNull(i)?.let { saveStaffRecord(it.copy(active = !it.active), "Team member status updated.") } },
+                        { i ->
+                            staff.getOrNull(i)?.let {
+                                saveStaffRecord(it.copy(leave = if (it.leave == "Available") "On Leave" else "Available"), "Team member availability updated.")
+                            }
+                        },
+                        { page = Page.ADMIN_BOOKINGS }
+                    )
                     Page.REPORTS -> ReportsScreen(bookings, revenue, collected, outstanding, expenseTotal, profit, { exportBookingCsv() })
                     Page.BI -> BusinessIntelligenceScreen(activeBiTab, { activeBiTab = it }, activeDateRange, { activeDateRange = it }, bookings, revenue, collected, outstanding, expenseTotal, profit)
-                    Page.SETTINGS -> SettingsScreen(settingUpi, { settingUpi = it }, supportPhone, { supportPhone = it }, slotCapacity, { slotCapacity = it }, travelCharge, { travelCharge = it }, { previousPage = Page.SETTINGS; page = Page.CANCELLATION_POLICY })
+                    Page.SETTINGS -> SettingsScreen(
+                        settingUpi, { settingUpi = it }, supportPhone, { supportPhone = it },
+                        slotCapacity, { slotCapacity = it; saveBusinessSettings() },
+                        travelCharge, { travelCharge = it; saveBusinessSettings() },
+                        { previousPage = Page.SETTINGS; page = Page.CANCELLATION_POLICY }
+                    )
                     Page.AUDIT -> AuditScreen(audit)
                     Page.ADMIN_MORE -> AdminMoreScreen { page = it }
 
