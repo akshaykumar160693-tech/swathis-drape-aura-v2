@@ -6,7 +6,7 @@ This repository supports one Owner/Admin account. The separate Staff login and S
 
 - **Phone OTP:** The Android app uses Firebase Phone Authentication. After Firebase verifies the SMS code, a callable Cloud Function checks the verified E.164 phone number against the configured owner number and grants the admin custom claim.
 - **Password:** The Android app sends the mobile number and password to the adminPasswordLogin callable function. The function validates the owner number and compares a salted scrypt hash stored in Firebase Secret Manager. It then returns a Firebase custom token with the admin claim.
-- **Authorization:** Firestore rules and existing Admin Cloud Functions require the server-issued admin claim. The password and its hash are never placed in the Android APK or Firestore.
+- **Authorization:** Firestore rules and existing Admin Cloud Functions require the server-issued admin claim. The password and its hash are never placed in the Android APK or Firestore. The callable also limits password attempts to five per owner number in a 15-minute window.
 
 The configured Admin number defaults to **+919790924803** in functions/src/index.ts. Change that configuration only through a reviewed server-side deployment change.
 
