@@ -402,7 +402,7 @@ private fun AuraDemoApp() {
                     id = member.backendId.orEmpty(),
                     name = member.name,
                     title = member.title,
-                    phone = "",
+                    phone = member.phone,
                     active = member.active,
                     availabilityStatus = when (member.leave) {
                         "On Leave" -> "ON_LEAVE"
