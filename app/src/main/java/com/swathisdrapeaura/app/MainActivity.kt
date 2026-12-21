@@ -64,6 +64,10 @@ import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
 import com.swathisdrapeaura.app.ui.media.rememberPublishedMediaAssets
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import com.swathisdrapeaura.app.data.remote.*
 
 private val PrimaryText = AuraPalette.TextPrimary
 private val AccentRose = AuraPalette.AccentRose
@@ -83,6 +87,8 @@ private val Success = AuraPalette.Success
 private val Warning = AuraPalette.Warning
 
 private fun money(value: Int): String = "₹" + NumberFormat.getIntegerInstance(Locale("en", "IN")).format(value)
+private val bookingDateParser = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+private fun toIsoBookingDate(value: String): String = LocalDate.parse(value.trim(), bookingDateParser).toString()
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,7 +131,7 @@ private fun AuraDemoApp() {
     var page by remember { mutableStateOf(Page.SPLASH) }
     var previousPage by remember { mutableStateOf(Page.HOME) }
     var selectedService by remember { mutableStateOf(starterServices.first()) }
-    var selectedBookingId by remember { mutableStateOf("SDA-2026-0845") }
+    var selectedBookingId by remember { mutableStateOf("") }
     var bannerIndex by remember { mutableIntStateOf(0) }
     val carouselTitles = remember { mutableStateListOf("Celebrate every occasion in style", "Grace in every fold", "Your special day, beautifully draped", "Traditional elegance, modern finish", "Make every moment memorable", "Beautifully styled for every celebration", "Elegance in every detail", "The art of graceful draping") }
     var promoHeadline by remember { mutableStateOf("DECEMBER DRAPING OFFERS") }
@@ -146,23 +152,19 @@ private fun AuraDemoApp() {
     var category by remember { mutableStateOf("All") }
     var savedSearch by remember { mutableStateOf("") }
     var savedCategory by remember { mutableStateOf("All") }
-    var services = remember { mutableStateListOf<BoutiqueService>().apply { addAll(starterServices) } }
-    val bookings: SnapshotStateList<PreviewBooking> = remember { mutableStateListOf<PreviewBooking>().apply { addAll(demoBookings()) } }
-    val expenses = remember { mutableStateListOf<PreviewExpense>().apply {
-        addAll(listOf(
-            PreviewExpense("E001", "Local travel", "Travel & Logistics", "20 Dec 2026", 1800, "Paid", "Cab provider", "UPI"),
-            PreviewExpense("E002", "Pleating materials", "Materials & Supplies", "19 Dec 2026", 2400, "Paid", "Textile store", "Cash"),
-            PreviewExpense("E003", "Instagram promotion", "Marketing & Ads", "18 Dec 2026", 3000, "Paid", "Meta", "UPI"),
-            PreviewExpense("E004", "Equipment maintenance", "Equipment", "17 Dec 2026", 1200, "Pending", "Service vendor", "Bank transfer"),
-            PreviewExpense("E005", "Staff payout", "Staff Payments", "16 Dec 2026", 6200, "Paid", "Staff", "UPI")
-        ))
-    } }
-    val staff = remember { mutableStateListOf<PreviewStaff>().apply { addAll(listOf(PreviewStaff("Priya", "Senior Draper"), PreviewStaff("Meena", "Draper"), PreviewStaff("Kavitha", "Assistant"))) } }
-    val offers = remember { mutableStateListOf<PreviewOffer>().apply { addAll(listOf(PreviewOffer("December Delight", "20% off on 2+ sarees", discountPercent = 20, minSarees = 2), PreviewOffer("Bridal Special", "Flat ₹500 off", flatDiscount = 500), PreviewOffer("Festive Combo", "Book 3+ services", minSarees = 3), PreviewOffer("Referral Reward", "₹300 for both", flatDiscount = 300, minSarees = 2))) } }
+    val services = remember { mutableStateListOf<BoutiqueService>() }
+    val bookings: SnapshotStateList<PreviewBooking> = remember { mutableStateListOf() }
+    val expenses = remember { mutableStateListOf<PreviewExpense>() }
+    val staff = remember { mutableStateListOf<PreviewStaff>() }
+    val offers = remember { mutableStateListOf<PreviewOffer>() }
+    val businessDataSource = remember { SupabaseBusinessDataSource() }
+    var businessDataLoading by remember { mutableStateOf(false) }
+    var businessDataLoaded by remember { mutableStateOf(false) }
+    var isSubmittingBooking by remember { mutableStateOf(false) }
     val cart = remember { mutableStateListOf<CartLine>() }
     val wishlist = remember { mutableStateListOf<Int>() }
     val addresses = remember { mutableStateListOf("12, Lake View Street, Anna Nagar, Chennai", "Swathi’s Studio, Chennai") }
-    val audit = remember { mutableStateListOf("Demo app opened", "Sample booking SDA-2026-0845 created", "Advance verified for SDA-2026-0847") }
+    val audit = remember { mutableStateListOf("App opened") }
 
     var customerName by remember { mutableStateOf("Guest Customer") }
     var phone by remember { mutableStateOf("+91 98765 43210") }
@@ -201,6 +203,91 @@ private fun AuraDemoApp() {
     var activeDateRange by remember { mutableStateOf("This Month") }
     var adminSessionResolved by remember { mutableStateOf(false) }
 
+    fun notify(message: String) { toast = message; audit.add(0, message) }
+    fun booking(id: String): PreviewBooking? = bookings.firstOrNull { it.id == id }
+
+    suspend fun refreshBusinessData() {
+        businessDataLoading = true
+        try {
+            val snapshot = businessDataSource.loadSnapshot()
+            val mappedServices = snapshot.services.mapIndexed { index, service -> service.toPreviewService(index) }
+            val serviceMap = mappedServices.mapNotNull { service -> service.backendId?.let { it to service } }.toMap()
+            services.clear()
+            services.addAll(mappedServices)
+            if (mappedServices.isNotEmpty() && selectedService.backendId !in mappedServices.map { it.backendId }) {
+                selectedService = mappedServices.first()
+            }
+            offers.clear()
+            offers.addAll(snapshot.offers.map { it.toPreviewOffer() })
+            staff.clear()
+            staff.addAll(snapshot.staff.map { it.toPreviewStaff() })
+            expenses.clear()
+            expenses.addAll(snapshot.expenses.map { it.toPreviewExpense() })
+            bookings.clear()
+            bookings.addAll(snapshot.bookings.map { it.toPreviewBooking(serviceMap) })
+            if (selectedBookingId.isBlank() || bookings.none { it.id == selectedBookingId }) {
+                selectedBookingId = bookings.firstOrNull()?.id.orEmpty()
+            }
+            slotCapacity = snapshot.slotCapacity
+            travelCharge = snapshot.travelChargeRupees
+            businessDataLoaded = true
+        } catch (error: Throwable) {
+            notify(error.message ?: "Unable to load live business data from Supabase.")
+        } finally {
+            businessDataLoading = false
+        }
+    }
+
+    fun updateBooking(updated: PreviewBooking) {
+        val original = booking(updated.id)
+        val index = bookings.indexOfFirst { it.id == updated.id }
+        val backendId = original?.backendId
+        if (original == null || backendId.isNullOrBlank()) {
+            notify("This booking is not linked to a Supabase record. Refresh the booking list and try again.")
+            return
+        }
+        if (index >= 0) bookings[index] = updated
+        authScope.launch {
+            runCatching {
+                when {
+                    updated.status == "Approved – Awaiting Advance" &&
+                        original.status == "UTR Submitted – Awaiting Verification" ->
+                        businessDataSource.rejectAdvance(backendId, "Advance UTR was not accepted. Please resubmit.")
+                    updated.status == "Approved – Awaiting Advance" ->
+                        businessDataSource.reviewBooking(backendId, "APPROVE")
+                    updated.status == "Rejected" ->
+                        businessDataSource.reviewBooking(backendId, "REJECT")
+                    updated.status == "UTR Submitted – Awaiting Verification" ->
+                        businessDataSource.submitUtr(backendId, updated.utr)
+                    updated.status == "Advance Verified – Confirmed" ->
+                        businessDataSource.verifyAdvance(backendId, original.advance.toLong() * 100L, balancePaymentMethod)
+                    updated.status == "Assigned" -> {
+                        val assigned = staff.firstOrNull { it.name == updated.staff && !it.backendId.isNullOrBlank() }
+                            ?: error("Choose an active team member from the live staff directory.")
+                        businessDataSource.assignStaff(backendId, requireNotNull(assigned.backendId))
+                    }
+                    updated.status == "Completed – Balance Settled" ->
+                        businessDataSource.settleBalance(backendId, original.balance.toLong() * 100L, updated.balanceMethod.ifBlank { balancePaymentMethod })
+                    updated.status == "Cancellation Requested" ->
+                        businessDataSource.requestCancellation(backendId, cancellationReason)
+                    updated.status == "Refund Pending" || updated.status == "Cancelled" ->
+                        businessDataSource.reviewCancellation(backendId, updated.refund.toLong() * 100L)
+                    updated.status == "Cancelled – Refund Processed" ->
+                        businessDataSource.processRefund(backendId)
+                    updated.feedback != original.feedback ->
+                        businessDataSource.submitFeedback(backendId, updated.feedback, feedbackText)
+                    else -> error("This change is not connected to a Supabase workflow yet.")
+                }
+            }.onSuccess {
+                refreshBusinessData()
+                notify("${updated.id}: ${updated.status} saved.")
+            }.onFailure { error ->
+                refreshBusinessData()
+                notify(error.message ?: "Unable to save this booking update.")
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         val isAdmin = runCatching { SupabaseAdminAuth.isAdminSession() }.getOrDefault(false)
         if (isAdmin) {
@@ -211,14 +298,7 @@ private fun AuraDemoApp() {
             page = Page.HOME
         }
         adminSessionResolved = true
-    }
-
-    fun notify(message: String) { toast = message; audit.add(0, message) }
-    fun booking(id: String): PreviewBooking? = bookings.firstOrNull { it.id == id }
-    fun updateBooking(updated: PreviewBooking) {
-        val index = bookings.indexOfFirst { it.id == updated.id }
-        if (index >= 0) bookings[index] = updated
-        notify("${updated.id}: ${updated.status}")
+        refreshBusinessData()
     }
     fun exportBookingCsv() {
         fun cell(value: String) = "\"${value.replace("\"", "\"\"")}\""
@@ -283,16 +363,70 @@ private fun AuraDemoApp() {
         else offer.flatDiscount.coerceAtMost(cartSubtotal)
     } ?: 0
     fun submitBooking() {
+        if (isSubmittingBooking) return
         if (cart.isEmpty()) { notify("Add at least one saree and service first"); page = Page.SERVICES; return }
         if (!cancellationAccepted) { notify("Please accept the cancellation and refund policy"); return }
         if (eventDate.isBlank() || (serviceLocation == "Home service" && address.isBlank())) { notify("Complete event date and service address"); return }
-        val id = "SDA-2026-${(System.currentTimeMillis() % 9000 + 1000)}"
-        val created = PreviewBooking(id, customerName, phone, eventDate, timeSlot, serviceLocation,
-            if (serviceLocation == "Studio visit") "Swathi’s Studio, Chennai" else address,
-            cart.toList(), "Request Submitted", travel = if (serviceLocation == "Home service") travelCharge else 0,
-            discount = appliedDiscount, instructions = instructions, source = "Direct", referencePhotos = referencePhotoUris.toList())
-        bookings.add(0, created); selectedBookingId = id; cart.clear(); referencePhotoUris.clear(); selectedOffer = "No offer"; page = Page.REQUEST_SUBMITTED
-        notify("Booking request $id submitted. Payment is not due until admin approval.")
+        val requestItems = cart.map { line ->
+            val serviceId = line.service.backendId
+            if (serviceId.isNullOrBlank()) {
+                notify("The service catalogue is still loading. Refresh and try again.")
+                return
+            }
+            BookingItemRequest(serviceId = serviceId, sareeLabel = line.saree)
+        }
+        val isoDate = runCatching { toIsoBookingDate(eventDate) }.getOrElse {
+            notify("Choose a valid event date before submitting.")
+            return
+        }
+        isSubmittingBooking = true
+        authScope.launch {
+            runCatching {
+                businessDataSource.submitBooking(
+                    BookingRequest(
+                        customerName = customerName.trim(),
+                        customerPhone = phone.trim(),
+                        eventDate = isoDate,
+                        timeSlot = timeSlot,
+                        locationType = if (serviceLocation == "Studio visit") "STUDIO_VISIT" else "HOME_SERVICE",
+                        address = if (serviceLocation == "Studio visit") "Swathi’s Studio, Chennai" else address,
+                        instructions = instructions,
+                        source = "DIRECT",
+                        discountPaise = appliedDiscount.toLong() * 100L,
+                        items = requestItems
+                    )
+                )
+            }.onSuccess { result ->
+                val created = PreviewBooking(
+                    id = result.bookingCode,
+                    customer = customerName,
+                    phone = phone,
+                    date = eventDate,
+                    slot = timeSlot,
+                    location = serviceLocation,
+                    address = if (serviceLocation == "Studio visit") "Swathi’s Studio, Chennai" else address,
+                    lines = cart.toList(),
+                    status = "Request Submitted",
+                    travel = (result.travelFeePaise / 100L).toInt(),
+                    discount = (result.discountPaise / 100L).toInt(),
+                    instructions = instructions,
+                    source = "Direct",
+                    referencePhotos = referencePhotoUris.toList(),
+                    backendId = result.bookingId
+                )
+                bookings.add(0, created)
+                selectedBookingId = result.bookingCode
+                cart.clear()
+                referencePhotoUris.clear()
+                selectedOffer = "No offer"
+                page = Page.REQUEST_SUBMITTED
+                notify("Booking request ${result.bookingCode} submitted. Payment is not due until Admin approval.")
+                refreshBusinessData()
+            }.onFailure { error ->
+                notify(error.message ?: "Unable to submit the booking. Please try again.")
+            }
+            isSubmittingBooking = false
+        }
     }
 
     val currentBooking = booking(selectedBookingId)
