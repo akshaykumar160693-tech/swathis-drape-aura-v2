@@ -20,8 +20,19 @@ class SupabaseBusinessDataSource(
     suspend fun loadSnapshot(): BusinessSnapshot {
         val serviceRows = client.postgrest.from("service_catalog").select().decodeList<JsonObject>()
         val offerRows = client.postgrest.from("offers").select().decodeList<JsonObject>()
-        val profileRows = runCatching { client.postgrest.from("app_profiles").select().decodeList<JsonObject>() }.getOrDefault(emptyList())
-        val addressRows = runCatching { client.postgrest.from("customer_addresses").select().decodeList<JsonObject>() }.getOrDefault(emptyList())
+        val currentUserId = client.auth.currentSessionOrNull()?.user?.id
+        val profileRows = runCatching {
+            if (currentUserId == null) emptyList()
+            else client.postgrest.from("app_profiles").select {
+                filter { eq("user_id", currentUserId) }
+            }.decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
+        val addressRows = runCatching {
+            if (currentUserId == null) emptyList()
+            else client.postgrest.from("customer_addresses").select {
+                filter { eq("customer_id", currentUserId) }
+            }.decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
         val bookingRows = runCatching {
             client.postgrest.from("bookings").select().decodeList<JsonObject>()
         }.getOrDefault(emptyList())
@@ -48,6 +59,9 @@ class SupabaseBusinessDataSource(
         }.getOrDefault(emptyList())
         val contentRows = runCatching {
             client.postgrest.from("content_items").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
+        val paymentRows = runCatching {
+            client.postgrest.from("payments").select().decodeList<JsonObject>()
         }.getOrDefault(emptyList())
 
         val staff = staffRows.map { it.toRemoteStaff() }
@@ -132,6 +146,7 @@ class SupabaseBusinessDataSource(
             customerName = profileRows.firstOrNull()?.text("full_name").orEmpty(),
             customerPhone = profileRows.firstOrNull()?.text("phone").orEmpty(),
             customerAddresses = addressRows.sortedByDescending { it.boolean("is_default") }.map { it.text("address_line") }.filter { it.isNotBlank() },
+            payments = paymentRows.map { it.toRemotePayment() }.sortedByDescending { it.createdAt },
             contentItems = contentRows.map { it.toRemoteContent() }.sortedWith(compareBy<RemoteContent> { it.section }.thenBy { it.sortOrder }),
             auditEvents = auditRows.sortedByDescending { it.text("created_at") }.map { row ->
                 "${row.text("created_at")} · ${row.text("action")} · ${row.text("entity_type")} ${row.text("entity_id")}".trim()
@@ -184,6 +199,18 @@ class SupabaseBusinessDataSource(
             }
         ).decodeAs<JsonObject>()
         return response.requiredText("status")
+    }
+
+    suspend fun startService(bookingId: String) {
+        client.postgrest.rpc("admin_start_service", buildJsonObject {
+            put("p_booking_id", bookingId)
+        })
+    }
+
+    suspend fun completeService(bookingId: String) {
+        client.postgrest.rpc("admin_complete_service", buildJsonObject {
+            put("p_booking_id", bookingId)
+        })
     }
 
     suspend fun reviewBooking(bookingId: String, decision: String, reason: String = "", holdUntil: String? = null) {
@@ -471,7 +498,18 @@ data class BusinessSnapshot(
     val auditEvents: List<String>,
     val customerName: String,
     val customerPhone: String,
-    val customerAddresses: List<String>
+    val customerAddresses: List<String>,
+    val payments: List<RemotePayment>
+)
+
+data class RemotePayment(
+    val id: String,
+    val bookingId: String,
+    val amountPaise: Long,
+    val paymentType: String,
+    val method: String,
+    val reference: String,
+    val createdAt: String
 )
 
 data class RemoteContent(
@@ -611,6 +649,16 @@ private fun JsonObject.number(key: String, default: Long = 0L): Long =
 
 private fun JsonObject.boolean(key: String, default: Boolean = false): Boolean =
     text(key).toBooleanStrictOrNull() ?: default
+
+private fun JsonObject.toRemotePayment() = RemotePayment(
+    id = text("id"),
+    bookingId = text("booking_id"),
+    amountPaise = number("amount_paise"),
+    paymentType = text("payment_type"),
+    method = text("method"),
+    reference = text("reference"),
+    createdAt = text("created_at")
+)
 
 private fun JsonObject.toRemoteContent() = RemoteContent(
     section = text("section"),
