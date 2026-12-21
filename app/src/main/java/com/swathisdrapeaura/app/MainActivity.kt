@@ -560,16 +560,7 @@ private fun AuraDemoApp() {
                         login = { page = Page.LOGIN },
                         signOut = { signOutAdmin() },
                         workspace = workspace,
-                        onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" },
-                        changeWorkspace = { role ->
-                            if (role != Workspace.ADMIN || adminSession != null) {
-                                workspace = role
-                                page = when (role) {
-                                    Workspace.CUSTOMER -> Page.HOME
-                                    Workspace.ADMIN -> Page.ADMIN_DASHBOARD
-                                }
-                            }
-                        }
+                        onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" }
                     )
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
@@ -1239,7 +1230,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         PrimaryAction("Back to profile", back)
     }
 }
-@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, signOut: () -> Unit, workspace: Workspace, onJoin: (String, String) -> Unit, changeWorkspace: (Workspace) -> Unit) {
+@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, signOut: () -> Unit, workspace: Workspace, onJoin: (String, String) -> Unit) {
     var showMembershipDialog by remember { mutableStateOf(false) }
     var memberName by remember { mutableStateOf("") }
     var memberPhone by remember { mutableStateOf("") }
