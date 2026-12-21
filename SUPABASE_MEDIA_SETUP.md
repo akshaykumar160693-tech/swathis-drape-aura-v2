@@ -25,17 +25,22 @@ Run the SQL migrations in order:
 
 The completed inventory is **29 database records backed by 23 unique Storage objects** (approximately 34.9 MB). For this project, all 23 objects have already been uploaded and checksum-verified, and all 29 records now point to Storage.
 
-## 2. Create and configure the owner login
+## 2. Configure the existing Admin account for mobile authentication
 
-1. Open **Authentication → Users**.
-2. Choose **Add user** / **Create new user** and create the owner's account using the email address that should receive admin OTPs.
-3. Confirm the email address for this Auth user. The Android app requests OTP with user creation disabled, so an unknown email cannot create a new account or become an admin.
-4. Open **Authentication → Email Templates**.
-5. Update both the **Magic Link or OTP** template and the **Confirm Sign Up** template to include the six-digit code variable `{{ .Token }}` (instead of relying only on `{{ .ConfirmationURL }}`). The Android app expects the owner to type this code into the app.
-6. Ensure Auth email delivery is configured. For production, configure a custom SMTP provider under the project's Auth email settings and verify the sender domain.
+The Android app supports two sign-in methods for the same Supabase Auth user:
 
-The Android app does not store or require the owner's Supabase password. It uses email OTP and then checks the signed-in Auth UID against `public.media_admins`.
+- **SMS OTP:** Supabase sends an SMS code. The app provides a five-minute countdown for entering it; Supabase's Auth OTP expiry and resend limits remain controlled by the project configuration and SMS provider.
+- **Phone + password:** Supabase Auth verifies the phone number and password using its native password flow. Supabase stores and verifies the password hash; the Android app does not keep a copy.
 
+Configure the account once before testing:
+
+1. Open **Authentication → Users** and locate the existing owner account that is already authorised in `public.media_admins`. Do not create a second Auth user for the same owner; the allowlist is keyed by the Auth user ID.
+2. Add the owner's mobile number to that existing user in international format (`+91` followed by the 10-digit Indian mobile number). Verify/confirm that phone number through the configured SMS flow before using OTP sign-in.
+3. Open **Authentication → Providers → Phone** and enable phone authentication. Configure a supported SMS provider and its credentials in the Supabase Dashboard. SMS delivery can incur provider charges and is subject to provider and Supabase rate limits.
+4. Set a strong, unique password on the same Auth user. Use a new password that has not been shared in messages or committed to source control. Supabase Auth manages password hashing and verification.
+5. Keep the existing owner Auth user's UID in `public.media_admins`. After either sign-in method returns a session, the app checks that UID against this allowlist before opening the Admin workspace. An authenticated but non-allowlisted user is signed out and denied access.
+
+The app sends OTP requests with user creation disabled (`create_user = false`), so an unknown phone number cannot create a new owner account. The password is sent only to Supabase Auth over HTTPS; it is never written to Firestore, Postgres application tables, local preferences, source code, or the APK.
 
 ## 3. Grant media-admin access
 
@@ -51,7 +56,7 @@ Only users explicitly added to `media_admins` can manage media. Do not grant adm
 
 ## 4. Client configuration
 
-The Android app uses only:
+The Android app's Supabase client uses only:
 - Project URL: `https://ysxveppqyxqawlwfpvvr.supabase.co`
 - Publishable key: the `sb_publishable_...` value from **Settings → API Keys**.
 
