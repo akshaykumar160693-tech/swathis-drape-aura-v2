@@ -2008,11 +2008,11 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 }
 @Composable private fun ReceiptScreen(b: PreviewBooking) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        ScreenTitle("Booking Receipt", b.id, "DEMO RECEIPT")
+        ScreenTitle("Payment Summary", b.id, "NON-TAX SUMMARY")
         AuraCard("Swathi’s Drape Aura") { Text("Service receipt · ${b.date}", color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("Customer: ${b.customer}", color = PrimaryText, fontWeight = FontWeight.Bold); Text("Appointment: ${b.slot} · ${b.location}", color = SecondaryText, fontSize = 11.sp) }
         AuraCard("Itemised services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", money(it.service.price)) }; PriceRow("Subtotal", money(b.subtotal)); PriceRow("Travel charges", money(b.travel)); if (b.discount > 0) PriceRow("Discount", "−${money(b.discount)}"); PriceRow("Total booking value", money(b.total), true) }
-        AuraCard("Payment record") { PriceRow("Advance verified", money(if (b.status.contains("Advance Verified") || b.balanceSettled || b.status in listOf("Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled")) b.advance else 0)); PriceRow("Balance received", money(b.balanceCollected)); PriceRow("Balance method", b.balanceMethod.ifBlank { "Not recorded" }); PriceRow("Refund recorded", money(b.refund)); PriceRow("Booking status", b.status, true) }
-        Text("Illustrative receipt for design preview only. No tax invoice or legal receipt is generated.", color = AccentRose, fontSize = 10.sp)
+        AuraCard("Payment record") { PriceRow("Advance verified", money(b.advanceCollected)); PriceRow("Balance received", money(b.balanceCollected)); PriceRow("Balance method", b.balanceMethod.ifBlank { "Not recorded" }); PriceRow("Refund recorded", money(b.refund)); PriceRow("Booking status", b.status, true) }
+        Text("Payment summary from recorded Supabase transactions. This is not a GST/tax invoice.", color = SecondaryText.copy(.7f), fontSize = 10.sp)
     }
 }
 
@@ -2072,8 +2072,8 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Admin Dashboard", "Live bookings, payments and business operations", "LIVE DATA")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Total Revenue", money(revenue), Modifier.weight(1f), "+18.4%"); MetricCard("Total Expenses", money(expenses), Modifier.weight(1f), "+12.5%") }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Net Operating Profit", money(profit), Modifier.weight(1f), "Demo calculation"); MetricCard("Outstanding Balance", money(outstanding), Modifier.weight(1f)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Total Revenue", money(revenue), Modifier.weight(1f)); MetricCard("Total Expenses", money(expenses), Modifier.weight(1f)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Net Operating Profit", money(profit), Modifier.weight(1f)); MetricCard("Outstanding Balance", money(outstanding), Modifier.weight(1f)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Cash Recorded", money(collected), Modifier.weight(1f)); MetricCard("Bookings", bookings.size.toString(), Modifier.weight(1f)) }
         AuraCard("Booking approvals", "Requests that need owner attention") {
             val requests = bookings.filter { it.status == "Request Submitted" }
@@ -2120,15 +2120,31 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     }
 }
 @Composable private fun CalendarAvailabilityScreen(bookings: List<PreviewBooking>, capacity: Int, onCapacity: (Int) -> Unit, open: (PreviewBooking) -> Unit) {
+    val activeBookings = bookings.filter { it.status !in listOf("Rejected", "Cancelled", "Cancelled – Refund Processed", "Refund Pending") }
+    val byDate = activeBookings.groupBy { it.date }.entries.sortedBy { (date, _) ->
+        runCatching { toIsoBookingDate(date) }.getOrDefault(date)
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        ScreenTitle("Calendar & Availability", "Review appointment load and configure daily slot capacity.")
-        AuraCard("Daily capacity") { Text("Current capacity: $capacity appointments per slot", color = PrimaryText, fontWeight = FontWeight.Bold); Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }; Text("$capacity", fontSize = 20.sp, color = PrimaryText, fontWeight = FontWeight.Bold); OutlinedButton(onClick = { onCapacity(capacity + 1) }) { Text("+") } } }
-        AuraCard("December 2026", "Demo calendar view") { listOf("18 Dec", "19 Dec", "20 Dec", "21 Dec", "22 Dec", "23 Dec", "24 Dec").chunked(4).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { day -> Surface(color = SelectedSurface, shape = RoundedCornerShape(9.dp)) { Text(day, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.padding(10.dp)) } } } } }
-        AuraCard("Scheduled appointments") {
-            bookings.sortedBy { it.date }.forEach { b -> MenuRow("${b.date} · ${b.slot}", "${b.customer} · ${b.status}", { open(b) }, b.staff) }
-            if (bookings.isEmpty()) EmptyScreen("No bookings scheduled")
+        ScreenTitle("Calendar & Availability", "Live appointments and server-enforced time-slot capacity.")
+        AuraCard("Capacity per time slot") {
+            Text("Current capacity: $capacity appointments per slot", color = PrimaryText, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }
+                Text("$capacity", fontSize = 20.sp, color = PrimaryText, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = { onCapacity((capacity + 1).coerceAtMost(50)) }) { Text("+") }
+            }
         }
-        Text("Blocked-date management is represented in the availability workflow; server-side slot holds are pending backend integration.", color = AccentRose, fontSize = 10.sp)
+        AuraCard("Scheduled appointments", "Grouped by the live booking date") {
+            if (byDate.isEmpty()) EmptyScreen("No bookings scheduled")
+            byDate.forEach { (date, daily) ->
+                Text("${date} · ${daily.size} booking(s)", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                daily.sortedBy { it.slot }.forEach { booking ->
+                    MenuRow("${booking.slot} · ${booking.customer}", booking.status, { open(booking) }, booking.staff)
+                }
+                Divider(color = BorderSubtle.copy(.55f))
+            }
+        }
+        Text("The server checks capacity when a customer books or Admin approves a reschedule. Changes made here are saved to Supabase.", color = SecondaryText.copy(.7f), fontSize = 10.sp)
     }
 }
 @Composable private fun StaffAssignmentScreen(b: PreviewBooking, staff: List<PreviewStaff>, assign: (String) -> Unit, back: () -> Unit) {
