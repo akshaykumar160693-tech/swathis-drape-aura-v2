@@ -252,6 +252,7 @@ private fun AuraDemoApp() {
             Page.BOOKING_LOCATION -> Page.BOOKING_SCHEDULE
             Page.BOOKING_SUMMARY -> Page.BOOKING_LOCATION
             Page.REQUEST_SUBMITTED -> Page.HOME
+            Page.LOGIN -> Page.PROFILE
             Page.BOOKING_DETAIL -> if (workspace == Workspace.ADMIN) Page.ADMIN_BOOKINGS else Page.BOOKINGS
             Page.RECEIPT -> Page.BOOKING_DETAIL
             Page.UPI_PAYMENT -> Page.BOOKING_DETAIL
