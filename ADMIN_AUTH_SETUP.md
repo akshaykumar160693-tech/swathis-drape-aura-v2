@@ -1,82 +1,97 @@
-# Supabase Admin Authentication Setup
+# Supabase Auth and production setup
 
-The Android app now uses Supabase Auth for Admin sign-in. Firebase Authentication and Firebase callable functions are no longer used by the Android Admin login flow.
+The Android app now uses Supabase Auth and the existing Supabase project for the media backend and business data. Firebase Auth, Firestore and Firebase Functions are no longer used by this app.
 
-The app supports:
-- **Phone OTP:** Supabase sends an SMS OTP to the registered Admin phone number. OTP requests use `createUser = false`; an unknown phone cannot self-register through this screen.
-- **Password:** Supabase Auth verifies the same registered phone number and its password. The app does not send passwords to a custom function or store password hashes itself.
-- **Admin authorization:** After either sign-in method, the app checks the authenticated user's UUID against the existing `public.media_admins` allowlist. The app cannot insert or edit this allowlist. Existing Admin media permissions and the media backend are retained.
+## Admin authentication
 
-## 1. Configure the Android app
+The Admin login supports:
+- **Phone OTP:** send an SMS to the registered Admin phone; the request uses `createUser = false`, so the login screen cannot create new phone accounts.
+- **Phone + password:** Supabase Auth verifies the password for that same phone identity.
+- **Admin allowlist:** after authentication, the app verifies the signed-in Auth user's UUID against `public.media_admins`. Admin access is not controlled by user-editable profile metadata.
 
-Create or update the root `local.properties` file (do not commit it):
+### Provision the existing Admin Auth user
+
+**Keep the same Auth user UUID already present in `public.media_admins`.** Do not delete and recreate it.
+
+In Supabase Dashboard → Authentication → Users:
+
+1. Open the existing user whose UUID is already listed in `media_admins`.
+2. Add or confirm the Admin's E.164 phone number (`+91` plus the 10-digit mobile number) on that same user.
+3. Set a strong password for the same user.
+4. Complete phone verification through Supabase's trusted Auth Admin workflow.
+5. Recheck that this user's UUID remains present in `public.media_admins`.
+
+The phone number and password are verified by Supabase Auth. The Android app does not contain an Admin password or a server-side password hash.
+
+## Configure SMS OTP
+
+In Supabase Dashboard → Authentication → Providers → Phone:
+
+1. Enable Phone Auth.
+2. Configure a supported SMS provider (for example Twilio, Vonage, MessageBird or a supported local provider).
+3. Add the provider credentials in Supabase's protected dashboard settings.
+4. Set OTP expiry to **300 seconds** where the hosted project/provider configuration supports it.
+5. Review the send and verify rate limits.
+
+The app displays a five-minute countdown, but Supabase is authoritative for code expiry. The countdown alone does not invalidate a code on the server.
+
+For Indian SMS delivery, complete the provider's required sender ID, DLT registration and approved message-template configuration before testing live SMS. SMS provider fees are separate from the Android SDK.
+
+## Guest checkout / anonymous customer sessions
+
+Guest browsing and checkout use Supabase Anonymous Sign-Ins. This lets a guest create a customer-scoped profile, address and booking without having to create a password or sign in with a phone number first.
+
+Before using guest checkout, open Supabase Dashboard → Authentication → Providers and enable **Anonymous Sign-Ins**. Also enable CAPTCHA protection (Cloudflare Turnstile or hCaptcha) and review the Auth rate limits before exposing the booking flow publicly. Anonymous Auth uses the `authenticated` Postgres role; the database RLS policies scope profile, address and booking access to the current Auth user.
+
+**Guest-account limitation:** an anonymous user is a real Auth identity. The guest's bookings and profile remain tied to that identity. If the user signs out, clears app data/reinstalls, or switches devices before a permanent sign-in/linking flow is added, they cannot recover that anonymous account through the current app. The app does not yet provide account conversion/linking or a customer phone-login recovery flow. Do not promise cross-device booking recovery for guest accounts until that is implemented.
+
+## Android project configuration
+
+The app uses the stable Supabase Kotlin SDK 3.2.3 with the current Android toolchain.
+
+Create or update root `local.properties` (do not commit it):
 
 ~~~properties
 SUPABASE_URL=https://ysxveppqyxqawlwfpvvr.supabase.co
 SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
 ~~~
 
-Use the publishable key from Supabase Dashboard → Project Settings → API Keys. A publishable key is designed for client apps; never put a Supabase secret/service-role key in the APK.
+Use the publishable key from Supabase Dashboard → Project Settings → API Keys. A publishable key is designed for client apps. Never put a Supabase secret/service-role key in the APK, Git or this chat. The Gradle build also accepts the same values as CI environment variables.
 
-The Gradle build also accepts `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` environment variables for CI. If they are absent, the project still compiles in preview mode, but the Supabase login screen cannot authenticate.
+## Customer-facing UPI and support details
 
-## 2. Prepare the existing Admin Auth user
+After Admin sign-in, open **Settings** and enter the actual UPI ID and customer support mobile number, then tap **Save payment & support details**. Only the UPI ID and support number are exposed to guest/customer sessions through the restricted `get_customer_business_settings()` RPC; private settings such as slot capacity remain Admin-only.
 
-**Keep the same Auth user UUID that is already present in `public.media_admins`.** Admin authorization is tied to that UUID. Do not delete the current user and create a replacement without migrating the allowlist membership.
+The app does not collect funds or verify UPI transactions automatically. Customers pay externally, submit a UTR and Admin manually verifies it. The payment ledger records verified advances, balances and refund entries. The in-app payment summary is not a GST/tax invoice.
 
-In Supabase Dashboard → Authentication → Users:
+## Security and database
 
-1. Locate the existing user associated with the current `media_admins` membership.
-2. Add/confirm the Admin's E.164 phone number (`+91` followed by the 10-digit mobile number).
-3. Set a strong password on that same Auth user.
-4. Confirm the phone number as verified through the supported Auth Admin workflow.
-5. Confirm that the user's UUID remains present in `public.media_admins`.
+- Keep RLS enabled on `media_admins` and all operational tables.
+- Keep Admin membership writes restricted to trusted dashboard/server workflows.
+- Never use `user_metadata` as an Admin authorization source.
+- Enable Supabase leaked-password protection before production.
+- Direct customer inserts/updates on booking rows are denied; customer booking creation uses the server-validated `create_booking_request` RPC.
+- The booking RPC reads authoritative service prices, applies configured home-service travel charges, validates selected active offers and serializes time-slot capacity checks.
 
-Do not put the Admin password, access token, refresh token, service-role key or SMS provider credentials in Git, the APK, or this chat.
-
-## 3. Enable phone OTP delivery
-
-In Supabase Dashboard → Authentication → Providers → Phone:
-
-1. Enable phone authentication.
-2. Configure an SMS provider (for example Twilio, Vonage, MessageBird, or a supported local provider).
-3. Add the provider credentials in the Supabase dashboard's protected provider settings.
-4. Configure the OTP expiration to **300 seconds** if the setting is available for the selected provider/project version, so it matches the app's five-minute entry timer.
-5. Review the OTP request rate limit and configure a sensible resend policy.
-
-For Indian SMS delivery, complete the provider's required sender ID, DLT registration and approved message-template setup before production testing. Provider configuration and SMS charges are separate from the Supabase SDK.
-
-The app timer is a user-interface countdown. Supabase Auth remains authoritative for whether a code is valid or expired; do not treat the timer alone as proof of server-side expiry.
-
-## 4. Protect the Admin allowlist
-
-The app reads `media_admins` under the existing RLS policy that only permits an authenticated user to read their own membership. The Admin UUID is maintained through a trusted dashboard/server workflow, not from the Android client.
-
-Keep RLS enabled on `media_admins` and do not grant `anon` insert/update/delete access. Never use user-editable `user_metadata` as an authorization source.
-
-Enable Supabase leaked-password protection in Authentication → Security / Password settings before production use.
-
-## 5. Build and test
+## Build and device test
 
 ~~~bash
 ./gradlew --no-daemon :app:assembleDebug
 ~~~
 
-Test on a real Android device:
+Test on a real Android device after completing the setup above:
 
-1. Open **My Account → Login as Admin**.
-2. Enter fewer than 10 digits and confirm Send OTP remains disabled.
-3. Enter the registered 10-digit number and request an OTP.
-4. Confirm the OTP field and five-minute countdown appear.
-5. Verify the SMS code and confirm the Admin Dashboard opens.
-6. Sign out and test the same phone number with its password.
-7. Try a different phone number and confirm it cannot enter the Admin workspace.
-8. Confirm Dashboard, Bookings, Calendar, Staff Management, Services & Pricing, Payments, Expenses, BI, Reports, Settings and Media Management remain available to Admin.
+1. Open the app and browse without creating a password.
+2. Complete customer name and mobile details in My Account; save an address.
+3. Create a booking and verify it appears in My Bookings and the Admin booking list.
+4. Approve the booking in Admin, submit a UTR as the customer and verify it as Admin.
+5. Assign a team member, mark the appointment started/completed and settle the balance.
+6. Test cancellation, reschedule, feedback, offers, service changes, expenses, content updates and audit history.
+7. Sign out and sign in to Admin using both OTP and password.
+8. Try an unrelated phone number and verify it cannot access the Admin workspace.
 
-## Backend boundaries
+## Still not production-complete
 
-The existing Supabase project now has additive operational tables for profiles, customer addresses, service catalogue, offers, staff directory, bookings, booking items, assignments, payments, expenses, content, business settings and audit events. All new tables have RLS enabled. The existing `media_assets` and `media_admins` tables and media migration function are preserved.
+Customer/Admin data reads and core booking, payment, team, expense, service, offer, content, settings and audit workflows are connected to Supabase. The following still need completion/verification: phone/SMS and anonymous Auth provider setup, CAPTCHA configuration, guest-account linking/recovery, receipt and payment-screenshot uploads to Storage, WhatsApp notifications, final cancellation/refund policy settings, dynamic BI analytics, full Android CI/device regression tests and production release review.
 
-This schema is the backend foundation, not a claim that every Compose screen is already connected to live data. The current app still has preview/local state in several customer and Admin workflows. The trusted booking and Admin state-transition RPCs are now deployed. The next integration stage must connect the Compose screens to those RPCs and add the remaining read/query repositories before production use.
-
-Firebase Messaging is retained for Android push notifications. Crashlytics and Analytics are optional diagnostics/measurement SDKs; Firebase Auth, Firestore and Firebase Functions are not the target data/auth architecture.
+Firebase Messaging remains for Android push notifications. Crashlytics and Analytics are optional diagnostics/measurement SDKs.
