@@ -1672,7 +1672,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     Column(Modifier.fillMaxSize().padding(14.dp)) {
         ScreenTitle("Booking Management", "Review, approve, reject and manage all booking requests.")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("All", "Request Submitted", "Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification", "Confirmed").forEach { f -> FilterChip(selected = filter == f, onClick = { onFilter(f) }, label = { Text(if (f == "Request Submitted") "Requests" else if (f == "Approved – Awaiting Advance") "Approved" else if (f == "UTR Submitted – Awaiting Verification") "UTR" else f, fontSize = 9.sp) }) } }
-        val filtered = bookings.filter { when (filter) { "Request Submitted", "Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification" -> it.status == filter; "Confirmed" -> it.status.contains("Confirmed") || it.status == "Assigned"; else -> true } }
+        val filtered = bookings.filter { when (filter) { "Request Submitted", "Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification" -> it.status == filter; "Confirmed" -> it.status.contains("Confirmed"); else -> true } }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             filtered.forEach { b ->
                 AuraCard(b.id, "${b.customer} · ${b.date} · ${b.slot}") {
