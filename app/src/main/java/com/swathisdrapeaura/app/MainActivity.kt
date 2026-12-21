@@ -870,7 +870,7 @@ private fun AuraDemoApp() {
                         onStaffAssign = { page = Page.STAFF_ASSIGNMENT }, onUTR = { page = Page.PAYMENTS }
                     ) } ?: EmptyScreen("Choose a booking to view its details")
                     Page.RECEIPT -> currentBooking?.let { ReceiptScreen(it) } ?: EmptyScreen("No booking selected")
-                    Page.UPI_PAYMENT -> currentBooking?.let { UpiPaymentScreen(it) { page = Page.UTR_SUBMISSION } } ?: EmptyScreen("No booking selected")
+                    Page.UPI_PAYMENT -> currentBooking?.let { UpiPaymentScreen(it, settingUpi) { page = Page.UTR_SUBMISSION } } ?: EmptyScreen("No booking selected")
                     Page.UTR_SUBMISSION -> currentBooking?.let { b -> UtrScreen(utr, { utr = it }, paymentScreenshotUri.isNotBlank(), { uri -> paymentScreenshotUri = uri.toString() }, { updateBooking(b.copy(utr = utr, status = "UTR Submitted – Awaiting Verification")) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
                     Page.CANCELLATION_POLICY -> CancellationPolicyScreen({ page = previousPage })
                     Page.CANCELLATION_REQUEST -> currentBooking?.let { b -> CancellationRequestScreen(cancellationReason, { cancellationReason = it }, { updateBooking(b.copy(status = "Cancellation Requested", instructions = "Cancellation reason: $cancellationReason")) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
@@ -1987,14 +1987,25 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     }
 }
 
-@Composable private fun UpiPaymentScreen(b: PreviewBooking, submitUtr: () -> Unit) {
+@Composable private fun UpiPaymentScreen(b: PreviewBooking, upiId: String, submitUtr: () -> Unit) {
+    val hasConfiguredUpi = upiId.isNotBlank() && !upiId.equals("UPI details to be confirmed", ignoreCase = true)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Pay Advance", "Booking ${b.id}")
-        AuraCard("20% advance payment") { Text(money(b.advance), fontSize = 30.sp, color = PrimaryText, fontWeight = FontWeight.Bold); Text("Total booking value: ${money(b.total)}", color = SecondaryText.copy(.65f), fontSize = 11.sp) }
-        Box(Modifier.size(190.dp).clip(RoundedCornerShape(15.dp)).background(Color.White).border(1.dp, Champagne, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.QrCode2, null, tint = QrInk, modifier = Modifier.size(105.dp)); Text("DEMO QR", color = QrInk, fontWeight = FontWeight.Bold) } }
-        Text("Demo UPI reference only — do not make a real payment from this preview.", color = AccentRose, fontSize = 11.sp, textAlign = TextAlign.Center)
-        Text("UPI ID: ${"swathisdrapeaura.demo@upi"}", color = PrimaryText, fontWeight = FontWeight.Bold)
-        PrimaryAction("I have paid — submit UTR", submitUtr)
+        AuraCard("20% advance payment") {
+            Text(money(b.advance), fontSize = 30.sp, color = PrimaryText, fontWeight = FontWeight.Bold)
+            Text("Total booking value: ${money(b.total)}", color = SecondaryText.copy(.65f), fontSize = 11.sp)
+        }
+        AuraCard("UPI payment details") {
+            if (hasConfiguredUpi) {
+                Text("UPI ID", color = SecondaryText, fontSize = 10.sp)
+                Text(upiId, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Open your preferred UPI app, pay the advance amount shown above, then enter the transaction reference on the next screen.", color = SecondaryText.copy(.72f), fontSize = 11.sp)
+            } else {
+                Text("UPI payment is not configured yet. Please contact Swathi before transferring any money.", color = AccentRose, fontSize = 11.sp)
+            }
+        }
+        Text("Payment is not automatically collected or verified by this app. Your UTR will be reviewed by Admin.", color = SecondaryText.copy(.7f), fontSize = 10.sp, textAlign = TextAlign.Center)
+        PrimaryAction("I have paid — submit UTR", submitUtr, enabled = hasConfiguredUpi)
     }
 }
 @Composable private fun UtrScreen(utr: String, onUtr: (String) -> Unit, photoAttached: Boolean, onPhoto: (Uri) -> Unit, submit: () -> Unit) {
