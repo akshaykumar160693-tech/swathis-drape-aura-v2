@@ -54,6 +54,9 @@ class SupabaseBusinessDataSource(
         val settingRows = runCatching {
             client.postgrest.from("business_settings").select().decodeList<JsonObject>()
         }.getOrDefault(emptyList())
+        val publicSettings = runCatching {
+            client.postgrest.rpc("get_customer_business_settings").decodeAs<JsonObject>()
+        }.getOrDefault(JsonObject(emptyMap()))
         val auditRows = runCatching {
             client.postgrest.from("audit_events").select().decodeList<JsonObject>()
         }.getOrDefault(emptyList())
@@ -128,9 +131,9 @@ class SupabaseBusinessDataSource(
             ?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 4
         val travelFeePaise = settings["travel_charge_paise"]?.jsonObject?.get("amountPaise")
             ?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 15000L
-        val upiId = settings["payment_upi"]?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull
+        val upiId = publicSettings["payment_upi"]?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull
             ?: "UPI details to be confirmed"
-        val supportPhone = settings["support_phone"]?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull
+        val supportPhone = publicSettings["support_phone"]?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull
             ?: "+91 98765 43210"
 
         return BusinessSnapshot(
