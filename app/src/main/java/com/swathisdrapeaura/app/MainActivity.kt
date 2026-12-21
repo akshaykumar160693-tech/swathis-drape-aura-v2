@@ -230,6 +230,24 @@ private fun AuraDemoApp() {
             }
             slotCapacity = snapshot.slotCapacity
             travelCharge = snapshot.travelChargeRupees
+            settingUpi = snapshot.upiId
+            supportPhone = snapshot.supportPhone
+            val publishedContent = snapshot.contentItems.filter { it.published }.groupBy { it.section }
+            publishedContent["carousel"]?.let { rows ->
+                carouselTitles.clear(); carouselTitles.addAll(rows.sortedBy { it.sortOrder }.map { it.title })
+            }
+            publishedContent["banner"]?.firstOrNull()?.let { promoHeadline = it.title; promoCaption = it.body }
+            publishedContent["gallery"]?.let { rows ->
+                galleryContent.clear(); galleryContent.addAll(rows.sortedBy { it.sortOrder }.map { it.title })
+            }
+            publishedContent["testimonial"]?.let { rows ->
+                testimonials.clear()
+                testimonials.addAll(rows.sortedBy { it.sortOrder }.map { ContentTestimonial(it.title, it.body) })
+            }
+            publishedContent["faq"]?.let { rows ->
+                faqItems.clear()
+                faqItems.addAll(rows.sortedBy { it.sortOrder }.map { ContentFaq(it.title, it.body) })
+            }
             audit.clear()
             audit.addAll(snapshot.auditEvents)
             businessDataLoaded = true
@@ -385,7 +403,27 @@ private fun AuraDemoApp() {
 
     fun saveBusinessSettings() {
         persistBusinessChange("Business settings saved.") {
-            businessDataSource.saveBusinessSettings(slotCapacity, travelCharge)
+            businessDataSource.saveBusinessSettings(slotCapacity, travelCharge, settingUpi, supportPhone)
+        }
+    }
+
+    fun saveHomepageContent() {
+        persistBusinessChange("Homepage content saved.") {
+            businessDataSource.replaceContentSection("carousel", carouselTitles.mapIndexed { index, title ->
+                RemoteContent("carousel", "slide_${index + 1}", title, "", index + 1, true)
+            })
+            businessDataSource.replaceContentSection("banner", listOf(
+                RemoteContent("banner", "home_promo", promoHeadline, promoCaption, 1, true)
+            ))
+            businessDataSource.replaceContentSection("gallery", galleryContent.mapIndexed { index, title ->
+                RemoteContent("gallery", "work_${index + 1}", title, "", index + 1, true)
+            })
+            businessDataSource.replaceContentSection("testimonial", testimonials.mapIndexed { index, entry ->
+                RemoteContent("testimonial", "review_${index + 1}", entry.author, entry.quote, index + 1, true)
+            })
+            businessDataSource.replaceContentSection("faq", faqItems.mapIndexed { index, entry ->
+                RemoteContent("faq", "question_${index + 1}", entry.question, entry.answer, index + 1, true)
+            })
         }
     }
 
@@ -917,7 +955,7 @@ private fun AuraDemoApp() {
                         },
                         { i -> offers.getOrNull(i)?.let { saveOfferRecord(it.copy(active = !it.active), "Offer availability updated.") } }
                     )
-                    Page.CONTENT_ADMIN -> ContentAdminScreen(bannerIndex, { bannerIndex = it }, carouselTitles, promoHeadline, { promoHeadline = it }, promoCaption, { promoCaption = it }, galleryContent, testimonials, faqItems, { notify("Homepage content saved for this demo session") })
+                    Page.CONTENT_ADMIN -> ContentAdminScreen(bannerIndex, { bannerIndex = it }, carouselTitles, promoHeadline, { promoHeadline = it }, promoCaption, { promoCaption = it }, galleryContent, testimonials, faqItems, { saveHomepageContent() })
                      Page.MEDIA_MANAGEMENT -> MediaManagementScreen()
                     Page.STAFF_ADMIN -> StaffAdminScreen(
                         staff, newStaffName, { newStaffName = it },
@@ -941,6 +979,7 @@ private fun AuraDemoApp() {
                         settingUpi, { settingUpi = it }, supportPhone, { supportPhone = it },
                         slotCapacity, { slotCapacity = it; saveBusinessSettings() },
                         travelCharge, { travelCharge = it; saveBusinessSettings() },
+                        { saveBusinessSettings() },
                         { previousPage = Page.SETTINGS; page = Page.CANCELLATION_POLICY }
                     )
                     Page.AUDIT -> AuditScreen(audit)
@@ -2254,7 +2293,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 FormField(promoHeadline, onPromoHeadline, "Banner headline")
                 FormField(promoCaption, onPromoCaption, "Banner caption", multiline = true)
                 PrimaryAction("Publish banner to customer home", save)
-                Text("The headline and caption update the customer home hero banner in this demo session.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
+                Text("Published headline and caption are loaded from the Supabase content backend.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
             }
             "Gallery" -> AuraCard("Work gallery & before / after") {
                 FormField(entryTitle, { entryTitle = it }, "Gallery item title")
@@ -2275,7 +2314,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 faqs.forEachIndexed { i, item -> MenuRow(item.question, item.answer, { faqs.removeAt(i); save() }, "REMOVE") }
             }
         }
-        Text("Content edits are shared across customer screens for this local demo session. Firebase publishing and cloud image uploads are not connected.", color = AccentRose, fontSize = 10.sp)
+        Text("Text content is saved to Supabase. Portfolio photos continue to load from the existing media backend.", color = SecondaryText.copy(.65f), fontSize = 10.sp)
     }
 }
 @Composable private fun StaffAdminScreen(staff: List<PreviewStaff>, newName: String, onName: (String) -> Unit, add: () -> Unit, toggle: (Int) -> Unit, toggleLeave: (Int) -> Unit, assignment: () -> Unit) {
@@ -2300,12 +2339,15 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         PrimaryAction("Export CSV (demo)", export)
     }
 }
-@Composable private fun SettingsScreen(upi: String, onUpi: (String) -> Unit, support: String, onSupport: (String) -> Unit, capacity: Int, onCapacity: (Int) -> Unit, travelCharge: Int, onTravelCharge: (Int) -> Unit, policy: () -> Unit) {
+@Composable private fun SettingsScreen(upi: String, onUpi: (String) -> Unit, support: String, onSupport: (String) -> Unit, capacity: Int, onCapacity: (Int) -> Unit, travelCharge: Int, onTravelCharge: (Int) -> Unit, saveDetails: () -> Unit, policy: () -> Unit) {
     var travelInput by remember(travelCharge) { mutableStateOf(travelCharge.toString()) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Business Settings", "Configurable business policies and operating preferences.")
         AuraCard("Payment settings") { FormField(upi, onUpi, "UPI ID / payment instructions"); Text("Do not use demo payment details for real transactions.", color = AccentRose, fontSize = 10.sp) }
-        AuraCard("Support details") { FormField(support, onSupport, "Customer support number") }
+        AuraCard("Support details") {
+            FormField(support, onSupport, "Customer support number")
+            PrimaryAction("Save payment & support details", saveDetails)
+        }
         AuraCard("Availability") { Text("Default capacity per slot: $capacity", color = PrimaryText, fontWeight = FontWeight.Bold); Row { OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }; OutlinedButton(onClick = { onCapacity(capacity + 1) }) { Text("+") } } }
         AuraCard("Travel charges") {
             FormField(travelInput, { travelInput = it }, "Default home-service travel charge in ₹", numeric = true)
