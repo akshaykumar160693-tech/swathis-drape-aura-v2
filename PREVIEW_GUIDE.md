@@ -25,7 +25,9 @@ A prepared booking is available for the default demo customer:
 2. Open **Bookings**. `SDA-2026-0845` is waiting for approval; open it and approve or reject.
 3. Open **More → Payment Verification**. `SDA-2026-0841` and any UTR you just submitted appear here.
 4. Tap **Verify** to mark the advance as verified, or reject the UTR to return the booking to **Approved – Awaiting Advance**.
-5. Open **Bookings** and continue the Admin booking-management workflow. Admin staff assignment and staff-management controls remain part of the Admin workspace preview.## 5. Admin balance settlement and customer feedback
+5. Open **Bookings** and continue the Admin booking-management workflow. Admin staff assignment and staff-management controls remain part of the Admin workspace preview.
+
+## 5. Admin balance settlement and customer feedback
 
 1. Switch back to **Admin**.
 2. Open **More → Payment Ledger**.
