@@ -9,6 +9,13 @@ plugins {
     id("com.google.firebase.crashlytics")
 }
 
+// Supabase Auth transitively resolves AndroidX Browser 1.9.0, whose AAR metadata
+// requires compileSdk 36. Keep this app on compileSdk 35 by pinning the
+// transitive dependency to Browser 1.8.0 at the app-module configuration level.
+configurations.configureEach {
+    resolutionStrategy.force("androidx.browser:browser:1.8.0")
+}
+
 // Firebase configuration remains optional for retained push-notification and diagnostics SDKs.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
