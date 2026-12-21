@@ -40,7 +40,8 @@ internal fun RemoteStaff.toPreviewStaff() = PreviewStaff(
         "UNAVAILABLE" -> "Unavailable"
         else -> "Available"
     },
-    backendId = id
+    backendId = id,
+    phone = phone
 )
 
 internal fun RemoteExpense.toPreviewExpense() = PreviewExpense(
