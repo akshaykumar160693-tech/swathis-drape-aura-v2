@@ -43,6 +43,9 @@ class SupabaseBusinessDataSource(
         val auditRows = runCatching {
             client.postgrest.from("audit_events").select().decodeList<JsonObject>()
         }.getOrDefault(emptyList())
+        val contentRows = runCatching {
+            client.postgrest.from("content_items").select().decodeList<JsonObject>()
+        }.getOrDefault(emptyList())
 
         val staff = staffRows.map { it.toRemoteStaff() }
         val activeStaffById = staff.associateBy { it.id }
@@ -108,6 +111,10 @@ class SupabaseBusinessDataSource(
             ?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 4
         val travelFeePaise = settings["travel_charge_paise"]?.jsonObject?.get("amountPaise")
             ?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 15000L
+        val upiId = settings["payment_upi"]?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull
+            ?: "UPI details to be confirmed"
+        val supportPhone = settings["support_phone"]?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull
+            ?: "+91 98765 43210"
 
         return BusinessSnapshot(
             services = services.sortedBy { it.sortOrder },
@@ -117,6 +124,9 @@ class SupabaseBusinessDataSource(
             expenses = expenseRows.map { it.toRemoteExpense() }.sortedByDescending { it.expenseDate },
             slotCapacity = slotCapacity,
             travelChargeRupees = (travelFeePaise / 100L).toInt(),
+            upiId = upiId,
+            supportPhone = supportPhone,
+            contentItems = contentRows.map { it.toRemoteContent() }.sortedWith(compareBy<RemoteContent> { it.section }.thenBy { it.sortOrder }),
             auditEvents = auditRows.sortedByDescending { it.text("created_at") }.map { row ->
                 "${row.text("created_at")} · ${row.text("action")} · ${row.text("entity_type")} ${row.text("entity_id")}".trim()
             }
@@ -355,7 +365,23 @@ class SupabaseBusinessDataSource(
         return id
     }
 
-    suspend fun saveBusinessSettings(slotCapacity: Int, travelChargeRupees: Int) {
+    suspend fun replaceContentSection(section: String, items: List<RemoteContent>) {
+        val payload = JsonArray(items.map { item ->
+            buildJsonObject {
+                put("content_key", item.key)
+                put("title", item.title)
+                put("body", item.body)
+                put("sort_order", item.sortOrder)
+                put("published", item.published)
+            }
+        })
+        client.postgrest.rpc("admin_replace_content_section", buildJsonObject {
+            put("p_section", section)
+            put("p_items", payload)
+        })
+    }
+
+    suspend fun saveBusinessSettings(slotCapacity: Int, travelChargeRupees: Int, upiId: String, supportPhone: String) {
         client.postgrest.from("business_settings").upsert(buildJsonObject {
             put("setting_key", "booking_slot_capacity")
             put("setting_value", buildJsonObject { put("capacity", slotCapacity.coerceIn(1, 50)) })
@@ -363,6 +389,14 @@ class SupabaseBusinessDataSource(
         client.postgrest.from("business_settings").upsert(buildJsonObject {
             put("setting_key", "travel_charge_paise")
             put("setting_value", buildJsonObject { put("amountPaise", travelChargeRupees.coerceAtLeast(0) * 100) })
+        })
+        client.postgrest.from("business_settings").upsert(buildJsonObject {
+            put("setting_key", "payment_upi")
+            put("setting_value", buildJsonObject { put("value", upiId.trim()) })
+        })
+        client.postgrest.from("business_settings").upsert(buildJsonObject {
+            put("setting_key", "support_phone")
+            put("setting_value", buildJsonObject { put("value", supportPhone.trim()) })
         })
     }
 
@@ -400,7 +434,19 @@ data class BusinessSnapshot(
     val expenses: List<RemoteExpense>,
     val slotCapacity: Int,
     val travelChargeRupees: Int,
+    val upiId: String,
+    val supportPhone: String,
+    val contentItems: List<RemoteContent>,
     val auditEvents: List<String>
+)
+
+data class RemoteContent(
+    val section: String,
+    val key: String,
+    val title: String,
+    val body: String,
+    val sortOrder: Int,
+    val published: Boolean
 )
 
 data class RemoteService(
@@ -531,6 +577,15 @@ private fun JsonObject.number(key: String, default: Long = 0L): Long =
 
 private fun JsonObject.boolean(key: String, default: Boolean = false): Boolean =
     text(key).toBooleanStrictOrNull() ?: default
+
+private fun JsonObject.toRemoteContent() = RemoteContent(
+    section = text("section"),
+    key = text("content_key"),
+    title = text("title"),
+    body = text("body"),
+    sortOrder = number("sort_order").toInt(),
+    published = boolean("published")
+)
 
 private fun JsonObject.toRemoteService() = RemoteService(
     id = text("id"),
