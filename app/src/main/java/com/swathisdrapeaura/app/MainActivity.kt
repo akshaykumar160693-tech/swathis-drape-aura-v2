@@ -1002,11 +1002,13 @@ private fun galleryAssetId(index: Int): String = listOf(
                 color = if (mobile.length == 10) Success else SecondaryText.copy(.7f),
                 fontSize = 10.sp
             )
-            PrimaryAction(
-                if (verificationId == null) "Send OTP" else "Send OTP again",
-                { requestOtp(isResend = verificationId != null) },
-                enabled = mobile.length == 10 && !loading
-            )
+            if (verificationId == null) {
+                PrimaryAction(
+                    "Send OTP",
+                    { requestOtp() },
+                    enabled = mobile.length == 10 && !loading
+                )
+            }
             if (verificationId != null) {
                 FormField(otp, { otp = it.filter { c -> c.isDigit() }.take(6) }, "Enter 6-digit OTP", numeric = true)
                 val minutes = secondsRemaining / 60
