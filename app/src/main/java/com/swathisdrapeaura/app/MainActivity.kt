@@ -111,6 +111,7 @@ private enum class Page {
 @Composable
 private fun AuraDemoApp() {
     val context = LocalContext.current
+    val authScope = rememberCoroutineScope()
     var csvPayload by remember { mutableStateOf("") }
     val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
