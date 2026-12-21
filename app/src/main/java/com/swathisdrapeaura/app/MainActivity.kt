@@ -204,14 +204,31 @@ private fun AuraDemoApp() {
     val referencePhotoUris = remember { mutableStateListOf<String>() }
     var activeBiTab by remember { mutableStateOf("Overview") }
     var activeDateRange by remember { mutableStateOf("This Month") }
+    var adminSessionResolved by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val savedAuth = runCatching { FirebaseAuth.getInstance() }.getOrNull()
-        savedAuth?.currentUser?.getIdToken(false)?.addOnSuccessListener { token ->
-            if (token.claims["role"] == "admin") {
-                workspace = Workspace.ADMIN
-                page = Page.ADMIN_DASHBOARD
-            }
+        val savedUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (savedUser == null) {
+            adminSessionResolved = true
+        } else {
+            savedUser.getIdToken(false)
+                .addOnSuccessListener { token ->
+                    if (token.claims["role"] == "admin") {
+                        workspace = Workspace.ADMIN
+                        page = Page.ADMIN_DASHBOARD
+                    } else if (page == Page.SPLASH) {
+                        workspace = Workspace.CUSTOMER
+                        page = Page.HOME
+                    }
+                    adminSessionResolved = true
+                }
+                .addOnFailureListener {
+                    adminSessionResolved = true
+                    if (page == Page.SPLASH) {
+                        workspace = Workspace.CUSTOMER
+                        page = Page.HOME
+                    }
+                }
         }
     }
 
@@ -536,7 +553,7 @@ private fun AuraDemoApp() {
             ) { targetPage ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (targetPage) {
-                    Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
+                    Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { if (adminSessionResolved) { workspace = Workspace.CUSTOMER; page = Page.HOME } })
                     Page.ONBOARDING -> OnboardingScreen({ workspace = Workspace.CUSTOMER; page = Page.HOME }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
                     Page.LOGIN -> LoginScreen(onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD })
                     Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
