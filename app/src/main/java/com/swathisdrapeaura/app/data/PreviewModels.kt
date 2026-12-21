@@ -3,7 +3,7 @@ package com.swathisdrapeaura.app
 // Shared preview models and seed data. Kept separate from UI code for maintainability.
 internal data class BoutiqueService(
     val id: Int, val name: String, val category: String, val price: Int,
-    val description: String, val active: Boolean = true
+    val description: String, val active: Boolean = true, val backendId: String? = null
 )
 internal data class CartLine(val id: Int, val saree: String, val service: BoutiqueService)
 internal data class PreviewBooking(
@@ -14,7 +14,7 @@ internal data class PreviewBooking(
     val refund: Int = 0, val feedback: Int = 0, val source: String = "Instagram",
     val instructions: String = "", val policyAccepted: Boolean = true,
     val balanceCollected: Int = 0, val rescheduleFromStatus: String? = null, val balanceMethod: String = "",
-    val referencePhotos: List<String> = emptyList()
+    val referencePhotos: List<String> = emptyList(), val backendId: String? = null
 ) {
     val subtotal: Int get() = lines.sumOf { it.service.price }
     val total: Int get() = (subtotal + travel - discount).coerceAtLeast(0)
@@ -23,16 +23,16 @@ internal data class PreviewBooking(
 }
 internal data class PreviewExpense(
     val id: String, val title: String, val category: String, val date: String,
-    val amount: Int, val status: String, val vendor: String, val method: String, val recurring: Boolean = false, val receiptUri: String = ""
+    val amount: Int, val status: String, val vendor: String, val method: String, val recurring: Boolean = false, val receiptUri: String = "", val backendId: String? = null
 )
-internal data class PreviewStaff(val name: String, val title: String, val active: Boolean = true, val leave: String = "Available")
-internal data class PreviewOffer(val name: String, val detail: String, val active: Boolean = true, val discountPercent: Int = 0, val flatDiscount: Int = 0, val minSarees: Int = 1)
+internal data class PreviewStaff(val name: String, val title: String, val active: Boolean = true, val leave: String = "Available", val backendId: String? = null)
+internal data class PreviewOffer(val name: String, val detail: String, val active: Boolean = true, val discountPercent: Int = 0, val flatDiscount: Int = 0, val minSarees: Int = 1, val backendId: String? = null)
 internal data class ContentFaq(val question: String, val answer: String)
 internal data class ContentTestimonial(val author: String, val quote: String)
 
 internal val starterServices = listOf(
     BoutiqueService(1, "Bridal Draping", "Draping", 1200, "Traditional and contemporary bridal draping with secure pleats and refined finishing."),
-    BoutiqueService(2, "Madisar Draping", "Draping", 1500, "Authentic Madisar styling with careful, comfortable pleating."),
+    BoutiqueService(2, "Madisar Draping", "Draping", 1400, "Authentic Madisar styling with careful, comfortable pleating."),
     BoutiqueService(3, "Bridesmaid Draping", "Draping", 600, "Coordinated saree draping for bridesmaids, family and special guests."),
     BoutiqueService(4, "Pre-pleated Saree Draping", "Draping", 500, "A neat and polished drape for pre-pleated sarees."),
     BoutiqueService(5, "Pressed Pleats", "Pre-pleating", 500, "Crisp pressed pleats, prepared for easy wearing."),
