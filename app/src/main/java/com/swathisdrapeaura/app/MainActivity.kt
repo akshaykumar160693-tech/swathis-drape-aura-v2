@@ -837,6 +837,7 @@ private fun galleryAssetId(index: Int): String = listOf(
             return
         }
         scope.launch {
+            otpRequested = false
             loading = true
             error = ""
             info = ""
