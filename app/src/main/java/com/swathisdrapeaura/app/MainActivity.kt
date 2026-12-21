@@ -862,18 +862,8 @@ private fun galleryAssetId(index: Int): String = listOf(
             }
     }
 
-    fun requestOtp(isResend: Boolean = false) {
-        if (mobile.length != 10) {
-            error = "Enter a valid 10-digit mobile number."
-            return
-        }
-        if (activity == null) {
-            error = "Phone verification needs an active Android screen. Please reopen the app and try again."
-            return
-        }
-        loading = true
-        error = ""
-        info = ""
+    fun startPhoneVerification(isResend: Boolean) {
+        val currentActivity = activity ?: return
         val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
             override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
                 completePhoneSignIn(credential)
@@ -903,10 +893,31 @@ private fun galleryAssetId(index: Int): String = listOf(
         val optionsBuilder = PhoneAuthOptions.newBuilder(auth)
             .setPhoneNumber("+91$mobile")
             .setTimeout(60L, TimeUnit.SECONDS)
-            .setActivity(activity)
+            .setActivity(currentActivity)
             .setCallbacks(callbacks)
         if (isResend) resendToken?.let { optionsBuilder.setForceResendingToken(it) }
         PhoneAuthProvider.verifyPhoneNumber(optionsBuilder.build())
+    }
+
+    fun requestOtp(isResend: Boolean = false) {
+        if (mobile.length != 10) {
+            error = "Enter a valid 10-digit mobile number."
+            return
+        }
+        if (activity == null) {
+            error = "Phone verification needs an active Android screen. Please reopen the app and try again."
+            return
+        }
+        loading = true
+        error = ""
+        info = ""
+        functions.getHttpsCallable("validateAdminPhone")
+            .call(mapOf("phoneNumber" to "+91$mobile"))
+            .addOnSuccessListener { startPhoneVerification(isResend) }
+            .addOnFailureListener { e ->
+                loading = false
+                error = e.localizedMessage ?: "This mobile number is not authorised for admin access."
+            }
     }
 
     fun signInWithPassword() {
