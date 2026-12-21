@@ -2,6 +2,7 @@ package com.swathisdrapeaura.app.data.remote
 
 import com.swathisdrapeaura.app.SupabaseAdminAuth
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.auth.auth
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -19,6 +20,8 @@ class SupabaseBusinessDataSource(
     suspend fun loadSnapshot(): BusinessSnapshot {
         val serviceRows = client.postgrest.from("service_catalog").select().decodeList<JsonObject>()
         val offerRows = client.postgrest.from("offers").select().decodeList<JsonObject>()
+        val profileRows = runCatching { client.postgrest.from("app_profiles").select().decodeList<JsonObject>() }.getOrDefault(emptyList())
+        val addressRows = runCatching { client.postgrest.from("customer_addresses").select().decodeList<JsonObject>() }.getOrDefault(emptyList())
         val bookingRows = runCatching {
             client.postgrest.from("bookings").select().decodeList<JsonObject>()
         }.getOrDefault(emptyList())
@@ -126,6 +129,9 @@ class SupabaseBusinessDataSource(
             travelChargeRupees = (travelFeePaise / 100L).toInt(),
             upiId = upiId,
             supportPhone = supportPhone,
+            customerName = profileRows.firstOrNull()?.text("full_name").orEmpty(),
+            customerPhone = profileRows.firstOrNull()?.text("phone").orEmpty(),
+            customerAddresses = addressRows.sortedByDescending { it.boolean("is_default") }.map { it.text("address_line") }.filter { it.isNotBlank() },
             contentItems = contentRows.map { it.toRemoteContent() }.sortedWith(compareBy<RemoteContent> { it.section }.thenBy { it.sortOrder }),
             auditEvents = auditRows.sortedByDescending { it.text("created_at") }.map { row ->
                 "${row.text("created_at")} · ${row.text("action")} · ${row.text("entity_type")} ${row.text("entity_id")}".trim()
@@ -365,6 +371,31 @@ class SupabaseBusinessDataSource(
         return id
     }
 
+    suspend fun saveCustomerProfile(name: String, phone: String) {
+        val userId = client.auth.currentSessionOrNull()?.user?.id
+            ?: error("Customer session is not ready. Please try again.")
+        client.postgrest.from("app_profiles").upsert(buildJsonObject {
+            put("user_id", userId)
+            put("full_name", name.trim())
+            put("phone", phone.trim())
+        })
+    }
+
+    suspend fun saveCustomerAddress(address: String, recipientName: String, phone: String) {
+        val userId = client.auth.currentSessionOrNull()?.user?.id
+            ?: error("Customer session is not ready. Please try again.")
+        require(address.trim().length >= 8) { "Enter a complete service address." }
+        client.postgrest.from("customer_addresses").insert(buildJsonObject {
+            put("customer_id", userId)
+            put("label", "Home")
+            put("recipient_name", recipientName.trim())
+            put("phone", phone.trim())
+            put("address_line", address.trim())
+            put("city", "Chennai")
+            put("state", "Tamil Nadu")
+        })
+    }
+
     suspend fun replaceContentSection(section: String, items: List<RemoteContent>) {
         val payload = JsonArray(items.map { item ->
             buildJsonObject {
@@ -437,7 +468,10 @@ data class BusinessSnapshot(
     val upiId: String,
     val supportPhone: String,
     val contentItems: List<RemoteContent>,
-    val auditEvents: List<String>
+    val auditEvents: List<String>,
+    val customerName: String,
+    val customerPhone: String,
+    val customerAddresses: List<String>
 )
 
 data class RemoteContent(
