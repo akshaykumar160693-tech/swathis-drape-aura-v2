@@ -553,7 +553,7 @@ private fun AuraDemoApp() {
                         { id -> wishlist.remove(id) }, wishlist.toSet(),
                         title = "Saved services"
                     )
-                    Page.PROFILE -> ProfileScreen(customerName, phone, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" })
+                    Page.PROFILE -> ProfileScreen(customerName, phone, workspace == Workspace.ADMIN, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, { FirebaseAuth.getInstance().signOut(); workspace = Workspace.CUSTOMER; page = Page.HOME }, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" })
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
@@ -1335,7 +1335,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         PrimaryAction("Back to profile", back)
     }
 }
-@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, onJoin: (String, String) -> Unit) {
+@Composable private fun ProfileScreen(name: String, phone: String, isAdmin: Boolean, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, logoutAdmin: () -> Unit, onJoin: (String, String) -> Unit) {
     var showMembershipDialog by remember { mutableStateOf(false) }
     var memberName by remember { mutableStateOf("") }
     var memberPhone by remember { mutableStateOf("") }
@@ -1359,7 +1359,8 @@ private fun galleryAssetId(index: Int): String = listOf(
         MenuRow("Help & FAQs", onClick = help)
         MenuRow("Cancellation & refund policy", onClick = policy)
         AuraCard("Business access", "For the Swathi’s Drape Aura team") {
-            SecondaryAction("Login as Admin", login)
+            if (isAdmin) SecondaryAction("Sign out from Admin", logoutAdmin)
+            else SecondaryAction("Login as Admin", login)
         }
         Text("Guest browsing is available without signing in. Admin access requires verified Firebase authentication.", color = AccentRose, fontSize = 10.sp)
     }
