@@ -1,33 +1,9 @@
 -- Secure Postgres RPC equivalents for the old callable business workflows.
 -- Private SECURITY DEFINER implementations validate the JWT identity/Admin allowlist.
 -- Public PostgREST wrappers are SECURITY INVOKER and only execute for authenticated users.
-
 create schema if not exists private;
 revoke all on schema private from public, anon;
 grant usage on schema private to authenticated;
-revoke all on all functions in schema private from public, anon;
-grant execute on function private.create_booking_request(text,text,date,text,text,text,text,text,bigint,bigint,jsonb) to authenticated;
-grant execute on function private.admin_review_booking(uuid,text,text,timestamptz) to authenticated;
-grant execute on function private.customer_submit_utr(uuid,text) to authenticated;
-grant execute on function private.admin_verify_advance(uuid,bigint,text) to authenticated;
-grant execute on function private.admin_assign_staff(uuid,uuid) to authenticated;
-grant execute on function private.admin_record_balance_settlement(uuid,bigint,text) to authenticated;
-grant execute on function private.admin_create_expense(text,text,bigint,date,text,text,text,boolean,text,text) to authenticated;
-revoke all on function public.create_booking_request(text,text,date,text,text,text,text,text,bigint,bigint,jsonb) from public, anon;
-revoke all on function public.admin_review_booking(uuid,text,text,timestamptz) from public, anon;
-revoke all on function public.customer_submit_utr(uuid,text) from public, anon;
-revoke all on function public.admin_verify_advance(uuid,bigint,text) from public, anon;
-revoke all on function public.admin_assign_staff(uuid,uuid) from public, anon;
-revoke all on function public.admin_record_balance_settlement(uuid,bigint,text) from public, anon;
-revoke all on function public.admin_create_expense(text,text,bigint,date,text,text,text,boolean,text,text) from public, anon;
-grant execute on function public.create_booking_request(text,text,date,text,text,text,text,text,bigint,bigint,jsonb) to authenticated;
-grant execute on function public.admin_review_booking(uuid,text,text,timestamptz) to authenticated;
-grant execute on function public.customer_submit_utr(uuid,text) to authenticated;
-grant execute on function public.admin_verify_advance(uuid,bigint,text) to authenticated;
-grant execute on function public.admin_assign_staff(uuid,uuid) to authenticated;
-grant execute on function public.admin_record_balance_settlement(uuid,bigint,text) to authenticated;
-grant execute on function public.admin_create_expense(text,text,bigint,date,text,text,text,boolean,text,text) to authenticated;
-
 CREATE OR REPLACE FUNCTION private.admin_assign_staff(p_booking_id uuid, p_staff_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -286,3 +262,26 @@ AS $function$
   select private.customer_submit_utr(p_booking_id,p_utr);
 $function$
 
+
+revoke all on all functions in schema private from public, anon;
+grant execute on function private.create_booking_request(text,text,date,text,text,text,text,text,bigint,bigint,jsonb) to authenticated;
+grant execute on function private.admin_review_booking(uuid,text,text,timestamptz) to authenticated;
+grant execute on function private.customer_submit_utr(uuid,text) to authenticated;
+grant execute on function private.admin_verify_advance(uuid,bigint,text) to authenticated;
+grant execute on function private.admin_assign_staff(uuid,uuid) to authenticated;
+grant execute on function private.admin_record_balance_settlement(uuid,bigint,text) to authenticated;
+grant execute on function private.admin_create_expense(text,text,bigint,date,text,text,text,boolean,text,text) to authenticated;
+revoke all on function public.create_booking_request(text,text,date,text,text,text,text,text,bigint,bigint,jsonb) from public, anon;
+revoke all on function public.admin_review_booking(uuid,text,text,timestamptz) from public, anon;
+revoke all on function public.customer_submit_utr(uuid,text) from public, anon;
+revoke all on function public.admin_verify_advance(uuid,bigint,text) from public, anon;
+revoke all on function public.admin_assign_staff(uuid,uuid) from public, anon;
+revoke all on function public.admin_record_balance_settlement(uuid,bigint,text) from public, anon;
+revoke all on function public.admin_create_expense(text,text,bigint,date,text,text,text,boolean,text,text) from public, anon;
+grant execute on function public.create_booking_request(text,text,date,text,text,text,text,text,bigint,bigint,jsonb) to authenticated;
+grant execute on function public.admin_review_booking(uuid,text,text,timestamptz) to authenticated;
+grant execute on function public.customer_submit_utr(uuid,text) to authenticated;
+grant execute on function public.admin_verify_advance(uuid,bigint,text) to authenticated;
+grant execute on function public.admin_assign_staff(uuid,uuid) to authenticated;
+grant execute on function public.admin_record_balance_settlement(uuid,bigint,text) to authenticated;
+grant execute on function public.admin_create_expense(text,text,bigint,date,text,text,text,boolean,text,text) to authenticated;
