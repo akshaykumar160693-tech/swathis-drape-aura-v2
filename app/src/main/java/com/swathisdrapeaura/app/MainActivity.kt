@@ -205,6 +205,16 @@ private fun AuraDemoApp() {
     var activeBiTab by remember { mutableStateOf("Overview") }
     var activeDateRange by remember { mutableStateOf("This Month") }
 
+    LaunchedEffect(Unit) {
+        val savedAuth = runCatching { FirebaseAuth.getInstance() }.getOrNull()
+        savedAuth?.currentUser?.getIdToken(false)?.addOnSuccessListener { token ->
+            if (token.claims["role"] == "admin") {
+                workspace = Workspace.ADMIN
+                page = Page.ADMIN_DASHBOARD
+            }
+        }
+    }
+
     fun notify(message: String) { toast = message; audit.add(0, message) }
     fun booking(id: String): PreviewBooking? = bookings.firstOrNull { it.id == id }
     fun updateBooking(updated: PreviewBooking) {
@@ -471,7 +481,7 @@ private fun AuraDemoApp() {
                         }
                         if (workspace != Workspace.CUSTOMER) {
                             Row(Modifier.fillMaxWidth().background(AccentPanel).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(if (workspace == Workspace.ADMIN) "OWNER / ADMIN PREVIEW" else "STAFF PREVIEW", color = Color.White, fontSize = 9.sp, letterSpacing = 1.sp)
+                                Text("OWNER / ADMIN", color = Color.White, fontSize = 9.sp, letterSpacing = 1.sp)
                                 Text("DEMO DATA", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -2034,7 +2044,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             }
         } }
         PrimaryAction("Assign or reassign booking", assignment)
-        Text("Staff demo roles do not have access to financial, refund, customer CRM or business settings screens.", color = AccentRose, fontSize = 10.sp)
+        Text("Team availability and booking assignment are managed here by the Owner Admin. No separate Staff login is enabled.", color = AccentRose, fontSize = 10.sp)
     }
 }
 @Composable private fun ReportsScreen(bookings: List<PreviewBooking>, revenue: Int, collected: Int, outstanding: Int, expenses: Int, profit: Int, export: () -> Unit) {
