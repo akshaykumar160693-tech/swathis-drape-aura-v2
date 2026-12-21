@@ -1,7 +1,6 @@
 package com.swathisdrapeaura.app
 
 import android.os.Bundle
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -64,12 +63,7 @@ import com.swathisdrapeaura.app.ui.media.GitHubMediaImage
 import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
 import com.swathisdrapeaura.app.ui.media.rememberPublishedMediaAssets
 import coil.compose.AsyncImage
-import com.google.firebase.FirebaseException
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.PhoneAuthOptions
-import com.google.firebase.auth.PhoneAuthProvider
-import com.google.firebase.functions.FirebaseFunctions
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
 
 private val PrimaryText = AuraPalette.TextPrimary
 private val AccentRose = AuraPalette.AccentRose
@@ -207,29 +201,15 @@ private fun AuraDemoApp() {
     var adminSessionResolved by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val savedUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
-        if (savedUser == null) {
-            adminSessionResolved = true
-        } else {
-            savedUser.getIdToken(false)
-                .addOnSuccessListener { token ->
-                    if (token.claims["role"] == "admin") {
-                        workspace = Workspace.ADMIN
-                        page = Page.ADMIN_DASHBOARD
-                    } else if (page == Page.SPLASH) {
-                        workspace = Workspace.CUSTOMER
-                        page = Page.HOME
-                    }
-                    adminSessionResolved = true
-                }
-                .addOnFailureListener {
-                    adminSessionResolved = true
-                    if (page == Page.SPLASH) {
-                        workspace = Workspace.CUSTOMER
-                        page = Page.HOME
-                    }
-                }
+        val isAdmin = runCatching { SupabaseAdminAuth.isAdminSession() }.getOrDefault(false)
+        if (isAdmin) {
+            workspace = Workspace.ADMIN
+            page = Page.ADMIN_DASHBOARD
+        } else if (page == Page.SPLASH) {
+            workspace = Workspace.CUSTOMER
+            page = Page.HOME
         }
+        adminSessionResolved = true
     }
 
     fun notify(message: String) { toast = message; audit.add(0, message) }
@@ -571,7 +551,7 @@ private fun AuraDemoApp() {
                         { id -> wishlist.remove(id) }, wishlist.toSet(),
                         title = "Saved services"
                     )
-                    Page.PROFILE -> ProfileScreen(customerName, phone, workspace == Workspace.ADMIN, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, { FirebaseAuth.getInstance().signOut(); workspace = Workspace.CUSTOMER; page = Page.HOME }, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" })
+                    Page.PROFILE -> ProfileScreen(customerName, phone, workspace == Workspace.ADMIN, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, { authScope.launch { runCatching { SupabaseAdminAuth.signOut() }; workspace = Workspace.CUSTOMER; page = Page.HOME } }, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" })
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
@@ -829,23 +809,19 @@ private fun galleryAssetId(index: Int): String = listOf(
     }
 }
 @Composable private fun LoginScreen(onAdmin: () -> Unit) {
-    val context = LocalContext.current
-    val activity = context as? Activity
-    val auth = remember { FirebaseAuth.getInstance() }
-    val functions = remember { FirebaseFunctions.getInstance("asia-south1") }
     var mobile by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var verificationId by remember { mutableStateOf<String?>(null) }
-    var resendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
+    var otpRequested by remember { mutableStateOf(false) }
     var secondsRemaining by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var info by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(verificationId) {
-        if (verificationId != null) {
+    LaunchedEffect(otpRequested) {
+        if (otpRequested) {
             secondsRemaining = 300
             while (secondsRemaining > 0) {
                 delay(1_000)
@@ -854,98 +830,39 @@ private fun galleryAssetId(index: Int): String = listOf(
         }
     }
 
-    fun finishAdminSignIn() {
-        functions.getHttpsCallable("ensureAdminAccess").call()
-            .addOnSuccessListener {
-                auth.currentUser?.getIdToken(true)
-                    ?.addOnSuccessListener {
-                        loading = false
-                        error = ""
-                        onAdmin()
-                    }
-                    ?.addOnFailureListener { e ->
-                        loading = false
-                        error = e.localizedMessage ?: "Unable to refresh the admin session."
-                        auth.signOut()
-                    } ?: run {
-                        loading = false
-                        error = "Authentication session was not created."
-                        auth.signOut()
-                    }
-            }
-            .addOnFailureListener { e ->
-                loading = false
-                error = e.localizedMessage ?: "This mobile number is not authorised for admin access."
-                auth.signOut()
-            }
-    }
-
-    fun completePhoneSignIn(credential: com.google.firebase.auth.PhoneAuthCredential) {
-        loading = true
-        auth.signInWithCredential(credential)
-            .addOnSuccessListener { finishAdminSignIn() }
-            .addOnFailureListener { e ->
-                loading = false
-                error = e.localizedMessage ?: "The OTP could not be verified."
-            }
-    }
-
-    fun startPhoneVerification(isResend: Boolean) {
-        val currentActivity = activity ?: return
-        val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-            override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
-                completePhoneSignIn(credential)
-            }
-
-            override fun onVerificationFailed(e: FirebaseException) {
-                loading = false
-                error = e.localizedMessage ?: "Unable to send OTP. Check Firebase Phone Authentication setup."
-            }
-
-            override fun onCodeSent(
-                id: String,
-                token: PhoneAuthProvider.ForceResendingToken
-            ) {
-                verificationId = id
-                resendToken = token
-                otp = ""
-                secondsRemaining = 300
-                loading = false
-                info = "OTP sent. Enter the code received on your mobile."
-            }
-
-            override fun onCodeAutoRetrievalTimeOut(id: String) {
-                info = "Automatic OTP retrieval ended. You can still enter the SMS code manually."
-            }
-        }
-        val optionsBuilder = PhoneAuthOptions.newBuilder(auth)
-            .setPhoneNumber("+91$mobile")
-            .setTimeout(60L, TimeUnit.SECONDS)
-            .setActivity(currentActivity)
-            .setCallbacks(callbacks)
-        if (isResend) resendToken?.let { optionsBuilder.setForceResendingToken(it) }
-        PhoneAuthProvider.verifyPhoneNumber(optionsBuilder.build())
-    }
-
-    fun requestOtp(isResend: Boolean = false) {
+    fun requestOtp() {
         if (mobile.length != 10) {
             error = "Enter a valid 10-digit mobile number."
             return
         }
-        if (activity == null) {
-            error = "Phone verification needs an active Android screen. Please reopen the app and try again."
-            return
+        scope.launch {
+            loading = true
+            error = ""
+            info = ""
+            runCatching { SupabaseAdminAuth.sendOtp("+91$mobile") }
+                .onSuccess {
+                    otpRequested = true
+                    otp = ""
+                    info = "OTP sent. Enter the code received on your mobile."
+                }
+                .onFailure { e -> error = e.message ?: "Unable to send OTP. Check Supabase SMS provider settings." }
+            loading = false
         }
-        loading = true
-        error = ""
-        info = ""
-        functions.getHttpsCallable("validateAdminPhone")
-            .call(mapOf("phoneNumber" to "+91$mobile"))
-            .addOnSuccessListener { startPhoneVerification(isResend) }
-            .addOnFailureListener { e ->
-                loading = false
-                error = e.localizedMessage ?: "This mobile number is not authorised for admin access."
-            }
+    }
+
+    fun verifyOtp() {
+        if (otp.length != 6 || secondsRemaining <= 0) return
+        scope.launch {
+            loading = true
+            error = ""
+            runCatching { SupabaseAdminAuth.verifyOtp("+91$mobile", otp) }
+                .onSuccess { onAdmin() }
+                .onFailure { e ->
+                    runCatching { SupabaseAdminAuth.signOut() }
+                    error = e.message ?: "The OTP is invalid, expired, or this account is not authorised for Admin access."
+                }
+            loading = false
+        }
     }
 
     fun signInWithPassword() {
@@ -957,30 +874,18 @@ private fun galleryAssetId(index: Int): String = listOf(
             error = "Enter your admin password."
             return
         }
-        loading = true
-        error = ""
-        info = ""
-        functions.getHttpsCallable("adminPasswordLogin")
-            .call(mapOf("phoneNumber" to "+91$mobile", "password" to password))
-            .addOnSuccessListener { result ->
-                val payload = result.data as? Map<*, *>
-                val token = payload?.get("customToken") as? String
-                if (token.isNullOrBlank()) {
-                    loading = false
-                    error = "The authentication service returned an invalid session."
-                } else {
-                    auth.signInWithCustomToken(token)
-                        .addOnSuccessListener { finishAdminSignIn() }
-                        .addOnFailureListener { e ->
-                            loading = false
-                            error = e.localizedMessage ?: "Unable to establish the admin session."
-                        }
+        scope.launch {
+            loading = true
+            error = ""
+            info = ""
+            runCatching { SupabaseAdminAuth.signInWithPassword("+91$mobile", password) }
+                .onSuccess { onAdmin() }
+                .onFailure { e ->
+                    runCatching { SupabaseAdminAuth.signOut() }
+                    error = e.message ?: "Invalid admin mobile number or password."
                 }
-            }
-            .addOnFailureListener { e ->
-                loading = false
-                error = e.localizedMessage ?: "Invalid admin mobile number or password."
-            }
+            loading = false
+        }
     }
 
     Column(
@@ -993,7 +898,7 @@ private fun galleryAssetId(index: Int): String = listOf(
                 value = mobile,
                 onValueChange = { value ->
                     mobile = value.filter { it.isDigit() }.take(10)
-                    verificationId = null
+                    otpRequested = false
                     otp = ""
                     error = ""
                     info = ""
@@ -1020,14 +925,10 @@ private fun galleryAssetId(index: Int): String = listOf(
                 color = if (mobile.length == 10) Success else SecondaryText.copy(.7f),
                 fontSize = 10.sp
             )
-            if (verificationId == null) {
-                PrimaryAction(
-                    "Send OTP",
-                    { requestOtp() },
-                    enabled = mobile.length == 10 && !loading
-                )
+            if (!otpRequested) {
+                PrimaryAction("Send OTP", { requestOtp() }, enabled = mobile.length == 10 && !loading)
             }
-            if (verificationId != null) {
+            if (otpRequested) {
                 FormField(otp, { otp = it.filter { c -> c.isDigit() }.take(6) }, "Enter 6-digit OTP", numeric = true)
                 val minutes = secondsRemaining / 60
                 val seconds = secondsRemaining % 60
@@ -1036,15 +937,10 @@ private fun galleryAssetId(index: Int): String = listOf(
                     color = if (secondsRemaining > 0) SecondaryText else AccentRose,
                     fontSize = 11.sp
                 )
-                PrimaryAction(
-                    "Verify OTP & Login",
-                    { verificationId?.let { completePhoneSignIn(PhoneAuthProvider.getCredential(it, otp)) } },
-                    enabled = otp.length == 6 && secondsRemaining > 0 && !loading
-                )
-                TextButton(
-                    onClick = { requestOtp(isResend = true) },
-                    enabled = secondsRemaining == 0 && !loading
-                ) { Text("Resend OTP", color = AccentRose) }
+                PrimaryAction("Verify OTP & Login", { verifyOtp() }, enabled = otp.length == 6 && secondsRemaining > 0 && !loading)
+                TextButton(onClick = { requestOtp() }, enabled = secondsRemaining == 0 && !loading) {
+                    Text("Resend OTP", color = AccentRose)
+                }
             }
         }
         Text("OR", color = SecondaryText.copy(.65f), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 11.sp)
