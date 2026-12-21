@@ -7,6 +7,7 @@ import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.providers.builtin.OTP
 import io.github.jan.supabase.auth.providers.builtin.Phone
 import io.github.jan.supabase.postgrest.Postgrest
+import com.swathisdrapeaura.app.data.remote.SupabaseMediaSession
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -71,6 +72,16 @@ internal object SupabaseAdminAuth {
         if (client.auth.currentSessionOrNull() == null) {
             client.auth.signInAnonymously()
         }
+    }
+
+    fun mediaSessionOrNull(): SupabaseMediaSession? {
+        val session = client.auth.currentSessionOrNull() ?: return null
+        val userId = session.user?.id ?: return null
+        return SupabaseMediaSession(
+            accessToken = session.accessToken,
+            userId = userId,
+            email = "Admin session"
+        )
     }
 
     suspend fun signOut() {
