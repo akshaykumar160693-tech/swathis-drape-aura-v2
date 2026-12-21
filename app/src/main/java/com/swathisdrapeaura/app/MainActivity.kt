@@ -602,15 +602,11 @@ private fun AuraDemoApp() {
 
     val currentBooking = booking(selectedBookingId)
     val revenue = bookings.filter { it.status.startsWith("Completed") }.sumOf { it.total }
-    val collected = bookings.sumOf { booking ->
-        val advanceReceived = booking.status.contains("Advance Verified") ||
-            booking.status in listOf(
-                "Assigned", "Accepted", "Travelling", "Arrived", "In Progress",
-                "Completed – Awaiting Balance", "Completed – Balance Settled"
-            )
-        (if (advanceReceived) booking.advance else 0) + booking.balanceCollected
-    }
-    val outstandingStatuses = listOf("Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification", "Advance Verified – Confirmed", "Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
+    val collected = payments.sumOf { payment ->
+        val amount = payment.amountPaise / 100L
+        if (payment.paymentType == "REFUND") -amount else amount
+    }.toInt()
+    val outstandingStatuses = listOf("Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification", "Advance Verified – Confirmed", "Assigned", "In Progress", "Completed – Awaiting Balance")
     val outstanding = bookings.filter { it.status in outstandingStatuses && !it.balanceSettled }.sumOf { it.balance }
     val expenseTotal = expenses.filter { it.status == "Paid" }.sumOf { it.amount }
     val profit = revenue - expenseTotal
@@ -2075,7 +2071,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     navigate: (Page) -> Unit, open: (PreviewBooking) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        ScreenTitle("Admin Dashboard", "Business performance at a glance · 01–31 Dec 2026", "DEMO")
+        ScreenTitle("Admin Dashboard", "Live bookings, payments and business operations", "LIVE DATA")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Total Revenue", money(revenue), Modifier.weight(1f), "+18.4%"); MetricCard("Total Expenses", money(expenses), Modifier.weight(1f), "+12.5%") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Net Operating Profit", money(profit), Modifier.weight(1f), "Demo calculation"); MetricCard("Outstanding Balance", money(outstanding), Modifier.weight(1f)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Cash Recorded", money(collected), Modifier.weight(1f)); MetricCard("Bookings", bookings.size.toString(), Modifier.weight(1f)) }
@@ -2160,7 +2156,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Cash", "UPI").forEach { FilterChip(selected = method == it, onClick = { onMethod(it) }, label = { Text(it) }) } }
             Text("The customer pays the remaining balance directly to Swathi. Admin records the received amount here.", color = SecondaryText.copy(.65f), fontSize = 10.sp)
         }
-        val verified = bookings.filter { it.status.contains("Advance Verified") || it.status == "Assigned" || it.status in listOf("Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled") }
+        val verified = bookings.filter { it.status.contains("Advance Verified") || it.status == "Assigned" || it.status in listOf("In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled") }
         verified.forEach { b -> AuraCard(b.id, b.customer) {
             PriceRow("Booking value", money(b.total))
             PriceRow("Advance received", money(b.advance))
