@@ -446,9 +446,12 @@ private fun AuraDemoApp() {
             notify("This booking is not connected to Supabase.")
             return
         }
-        persistBusinessChange(if (approved) "Reschedule approved." else "Reschedule rejected.", {
+        persistBusinessChange(
+            if (approved) "Reschedule approved." else "Reschedule rejected.",
+            onSaved = onSaved
+        ) {
             businessDataSource.reviewReschedule(backendId, approved, if (approved) toIsoBookingDate(eventDate) else null, if (approved) timeSlot else null)
-        }, onSaved)
+        }
     }
 
     LaunchedEffect(Unit) {
