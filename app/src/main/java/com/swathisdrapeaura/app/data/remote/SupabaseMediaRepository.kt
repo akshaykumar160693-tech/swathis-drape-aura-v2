@@ -34,39 +34,43 @@ object SupabaseMediaRepository {
         parseAssets(request("/rest/v1/media_assets?$query", "GET"))
     }
 
-    suspend fun requestEmailOtp(email: String) = withContext(Dispatchers.IO) {
-        val normalizedEmail = email.trim()
-        require(normalizedEmail.isNotBlank() && normalizedEmail.contains("@")) {
-            "Enter a valid admin email address."
-        }
-        val body = JSONObject()
-            .put("email", normalizedEmail)
-            .put("create_user", false)
-            .toString()
+    suspend fun requestPhoneOtp(mobile: String) = withContext(Dispatchers.IO) {
+        val phone = normalizeIndianMobileNumber(mobile)
+        val body = JSONObject().put("phone", phone).put("create_user", false).toString()
         request("/auth/v1/otp", "POST", body = body)
         Unit
     }
 
-    suspend fun verifyEmailOtp(email: String, code: String): SupabaseMediaSession = withContext(Dispatchers.IO) {
-        val normalizedEmail = email.trim()
+    suspend fun verifyPhoneOtp(mobile: String, code: String): SupabaseMediaSession = withContext(Dispatchers.IO) {
+        val phone = normalizeIndianMobileNumber(mobile)
         val normalizedCode = code.trim()
-        require(normalizedEmail.isNotBlank() && normalizedCode.length in 6..10 && normalizedCode.all { it.isDigit() }) {
-            "Enter the verification code sent to your admin email."
+        require(normalizedCode.length == 6 && normalizedCode.all(Char::isDigit)) {
+            "Enter the six-digit SMS verification code."
         }
-        val body = JSONObject()
-            .put("email", normalizedEmail)
-            .put("token", normalizedCode)
-            .put("type", "email")
-            .toString()
+        val body = JSONObject().put("phone", phone).put("token", normalizedCode).put("type", "sms").toString()
         val response = JSONObject(request("/auth/v1/verify", "POST", body = body))
-        sessionFromAuthResponse(response, normalizedEmail)
+        sessionFromAuthResponse(response, phone)
+    }
+
+    suspend fun signInWithPhonePassword(mobile: String, password: String): SupabaseMediaSession = withContext(Dispatchers.IO) {
+        val phone = normalizeIndianMobileNumber(mobile)
+        require(password.isNotBlank()) { "Enter the Admin password." }
+        val body = JSONObject().put("phone", phone).put("password", password).toString()
+        val response = JSONObject(request("/auth/v1/token?grant_type=password", "POST", body = body))
+        sessionFromAuthResponse(response, phone)
+    }
+
+    private fun normalizeIndianMobileNumber(input: String): String {
+        val digits = input.filter(Char::isDigit)
+        require(digits.length == 10) { "Enter a valid 10-digit mobile number." }
+        return "+91$digits"
     }
 
     suspend fun refreshSessionIfNeeded(session: SupabaseMediaSession): SupabaseMediaSession = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis() / 1000
         if (session.expiresAtEpochSeconds > now + 120) return@withContext session
         require(session.refreshToken.isNotBlank()) {
-            "Your admin session has expired. Sign in again with email OTP."
+            "Your Admin session has expired. Sign in again with SMS OTP or your password."
         }
         val body = JSONObject().put("refresh_token", session.refreshToken).toString()
         val response = JSONObject(request("/auth/v1/token?grant_type=refresh_token", "POST", body = body))
