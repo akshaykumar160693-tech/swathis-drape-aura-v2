@@ -64,19 +64,6 @@ export const verifyAdvance = onCall(async request => {
   await audit(request.auth.uid, 'ADVANCE_VERIFIED', String(bookingId)); return { status: 'ADVANCE_VERIFIED_CONFIRMED' };
 });
 
-export const assignStaff = onCall(async request => {
-  requireRole(request, 'admin'); const { bookingId, staffUid } = request.data;
-  const staff = await db.collection('users').doc(String(staffUid)).get(); if (!staff.exists || staff.data()?.role !== 'staff' || staff.data()?.active !== true) throw new HttpsError('failed-precondition', 'Active staff account required');
-  const ref = db.collection('bookings').doc(String(bookingId)); await db.runTransaction(async tx => { const s=await tx.get(ref); if(!s.exists || s.data()!.status!=='ADVANCE_VERIFIED_CONFIRMED') throw new HttpsError('failed-precondition','Only confirmed bookings can be assigned'); tx.update(ref,{assignedStaffUid:staffUid,status:'ASSIGNED',assignedBy:request.auth!.uid,assignedAt:FieldValue.serverTimestamp()}); });
-  await audit(request.auth.uid,'STAFF_ASSIGNED',String(bookingId),{staffUid}); return {status:'ASSIGNED'};
-});
-
-export const staffUpdateTask = onCall(async request => {
-  requireRole(request,'staff'); const {bookingId,status,note}=request.data; const allowed=['ACCEPTED','TRAVELLING','ARRIVED','IN_PROGRESS','COMPLETED']; if(!allowed.includes(status)) throw new HttpsError('invalid-argument','Invalid task status');
-  const ref=db.collection('bookings').doc(String(bookingId)); await db.runTransaction(async tx=>{const s=await tx.get(ref); if(!s.exists || s.data()!.assignedStaffUid!==request.auth!.uid) throw new HttpsError('permission-denied','Task is not assigned to this staff member'); tx.update(ref,{status,staffNote:note||'',updatedAt:FieldValue.serverTimestamp()});});
-  await audit(request.auth.uid,`STAFF_${status}`,String(bookingId)); return {status};
-});
-
 export const recordBalanceSettlement = onCall(async request => {
   requireRole(request,'admin'); const {bookingId,amountPaise,method}=request.data; if(!Number.isInteger(amountPaise)||amountPaise<=0) throw new HttpsError('invalid-argument','Settlement amount required');
   const ref=db.collection('bookings').doc(String(bookingId)); await db.runTransaction(async tx=>{const s=await tx.get(ref); if(!s.exists) throw new HttpsError('not-found','Booking not found'); const b=s.data()!; if(amountPaise < b.balanceDuePaise) throw new HttpsError('failed-precondition','Settlement does not cover outstanding balance'); tx.update(ref,{balancePaidPaise:amountPaise,balanceDuePaise:0,status:'COMPLETED',balanceMethod:method||'UPI_OR_CASH',settledBy:request.auth!.uid,settledAt:FieldValue.serverTimestamp()}); const p=db.collection('payments').doc(); tx.set(p,{bookingId,customerUid:b.customerUid,amountPaise,type:'BALANCE',method,verifiedBy:request.auth!.uid,createdAt:FieldValue.serverTimestamp()});});
