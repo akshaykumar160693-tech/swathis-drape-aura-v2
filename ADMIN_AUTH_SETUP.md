@@ -77,6 +77,6 @@ Test on a real Android device:
 
 The existing Supabase project now has additive operational tables for profiles, customer addresses, service catalogue, offers, staff directory, bookings, booking items, assignments, payments, expenses, content, business settings and audit events. All new tables have RLS enabled. The existing `media_assets` and `media_admins` tables and media migration function are preserved.
 
-This schema is the backend foundation, not a claim that every Compose screen is already connected to live data. The current app still has preview/local state in several customer and Admin workflows. The next integration stage must connect those screens to Supabase repositories and move booking state transitions into trusted server-side RPC/Edge Function operations before production use.
+This schema is the backend foundation, not a claim that every Compose screen is already connected to live data. The current app still has preview/local state in several customer and Admin workflows. The trusted booking and Admin state-transition RPCs are now deployed. The next integration stage must connect the Compose screens to those RPCs and add the remaining read/query repositories before production use.
 
 Firebase Messaging is retained for Android push notifications. Crashlytics and Analytics are optional diagnostics/measurement SDKs; Firebase Auth, Firestore and Firebase Functions are not the target data/auth architecture.
