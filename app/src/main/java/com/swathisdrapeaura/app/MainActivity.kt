@@ -323,12 +323,13 @@ private fun AuraDemoApp() {
         }
     }
 
-    fun persistBusinessChange(message: String, action: suspend () -> Unit) {
+    fun persistBusinessChange(message: String, action: suspend () -> Unit, onSaved: (() -> Unit)? = null) {
         authScope.launch {
             runCatching { action() }
                 .onSuccess {
                     refreshBusinessData()
                     notify(message)
+                    onSaved?.invoke()
                 }
                 .onFailure { error ->
                     refreshBusinessData()
@@ -439,15 +440,15 @@ private fun AuraDemoApp() {
         }
     }
 
-    fun reviewReschedule(booking: PreviewBooking, approved: Boolean) {
+    fun reviewReschedule(booking: PreviewBooking, approved: Boolean, onSaved: (() -> Unit)? = null) {
         val backendId = booking.backendId
         if (backendId.isNullOrBlank()) {
             notify("This booking is not connected to Supabase.")
             return
         }
-        persistBusinessChange(if (approved) "Reschedule approved." else "Reschedule rejected.") {
+        persistBusinessChange(if (approved) "Reschedule approved." else "Reschedule rejected.", {
             businessDataSource.reviewReschedule(backendId, approved, if (approved) toIsoBookingDate(eventDate) else null, if (approved) timeSlot else null)
-        }
+        }, onSaved)
     }
 
     LaunchedEffect(Unit) {
@@ -894,7 +895,11 @@ private fun AuraDemoApp() {
                     Page.CANCELLATION_REQUEST -> currentBooking?.let { b -> CancellationRequestScreen(cancellationReason, { cancellationReason = it }, { updateBooking(b.copy(status = "Cancellation Requested", instructions = "Cancellation reason: $cancellationReason")) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
                     Page.CANCELLATION_REVIEW -> currentBooking?.let { b -> CancellationReviewScreen(refundAmountInput, { refundAmountInput = it }, { val amount = (refundAmountInput.toIntOrNull() ?: 0).coerceIn(0, b.total); updateBooking(b.copy(status = if (amount > 0) "Refund Pending" else "Cancelled", refund = amount)) { refundAmountInput = ""; page = Page.REFUND_MANAGEMENT } }) } ?: EmptyScreen("No booking selected")
                     Page.REFUND_MANAGEMENT -> RefundManagementScreen(bookings, { b -> updateBooking(b.copy(status = "Cancelled – Refund Processed")) { notify("Refund marked as processed for ${b.id}") } })
-                    Page.RESCHEDULE_REVIEW -> currentBooking?.let { b -> AdminRescheduleReviewScreen(b, eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { reviewReschedule(b, true); page = Page.ADMIN_BOOKINGS }, { reviewReschedule(b, false); page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("No booking selected")
+                    Page.RESCHEDULE_REVIEW -> currentBooking?.let { b -> AdminRescheduleReviewScreen(
+                        b, eventDate, { eventDate = it }, timeSlot, { timeSlot = it },
+                        { reviewReschedule(b, true) { page = Page.ADMIN_BOOKINGS } },
+                        { reviewReschedule(b, false) { page = Page.ADMIN_BOOKINGS } }
+                    ) } ?: EmptyScreen("No booking selected")
                     Page.RESCHEDULE_REQUEST -> currentBooking?.let { b -> RescheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { updateBooking(b.copy(status = "Reschedule Requested", rescheduleFromStatus = b.status)); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
                     Page.FEEDBACK -> currentBooking?.let { b -> FeedbackScreen(feedbackRating, { feedbackRating = it }, feedbackText, { feedbackText = it }, { updateBooking(b.copy(feedback = feedbackRating)) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
 
@@ -907,7 +912,7 @@ private fun AuraDemoApp() {
                         { updateBooking(b.copy(status = "Rejected")) { page = Page.ADMIN_BOOKINGS } },
                         { page = Page.STAFF_ASSIGNMENT },
                         { page = Page.CANCELLATION_REVIEW },
-                        { page = Page.RESCHEDULE_REVIEW },
+                        { eventDate = b.date; timeSlot = b.slot; page = Page.RESCHEDULE_REVIEW },
                         { page = Page.PAYMENTS },
                         { updateBooking(b.copy(status = "In Progress")) },
                         { updateBooking(b.copy(status = "Completed – Awaiting Balance")) }
