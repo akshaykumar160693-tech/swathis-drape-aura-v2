@@ -2,13 +2,88 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2';
+import { getAuth } from 'firebase-admin/auth';
+import { scryptSync, timingSafeEqual } from 'node:crypto';
+import { defineSecret, defineString } from 'firebase-functions/params';
 
 initializeApp();
 const db = getFirestore();
 setGlobalOptions({ region: 'asia-south1', maxInstances: 10 });
+const ADMIN_PASSWORD_HASH = defineSecret('ADMIN_PASSWORD_HASH');
+const ADMIN_PHONE_NUMBER = defineString('ADMIN_PHONE_NUMBER', { default: '+919790924803' });
+
+const normalizeIndianPhone = (value: unknown): string => {
+  let digits = String(value ?? '').replace(/\\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  return digits;
+};
 const requireRole = (request: any, role: string) => {
   if (!request.auth || request.auth.token.role !== role) throw new HttpsError('permission-denied', `${role} access required`);
 };
+
+/**
+ * Called after Firebase Phone Authentication succeeds. The server checks the
+ * verified Firebase phone_number claim before granting the owner-admin role.
+ * Password-issued admin tokens already carry the server-created admin claim.
+ */
+export const ensureAdminAccess = onCall(async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign-in is required');
+  if (request.auth.token.role === 'admin') return { role: 'admin' };
+
+  const verifiedPhone = normalizeIndianPhone(request.auth.token.phone_number);
+  const allowedPhone = normalizeIndianPhone(ADMIN_PHONE_NUMBER.value());
+  if (!verifiedPhone || verifiedPhone !== allowedPhone) {
+    throw new HttpsError('permission-denied', 'This mobile number is not authorised for admin access');
+  }
+
+  const auth = getAuth();
+  const user = await auth.getUser(request.auth.uid);
+  await auth.setCustomUserClaims(user.uid, { ...(user.customClaims ?? {}), role: 'admin' });
+  return { role: 'admin' };
+});
+
+/**
+ * Password fallback. Only the configured owner number can receive a token.
+ * The password is a salted scrypt hash held in Firebase Secret Manager; it is
+ * never stored in Firestore or included in the Android application.
+ */
+export const adminPasswordLogin = onCall(
+  { secrets: [ADMIN_PASSWORD_HASH] },
+  async request => {
+    const phone = normalizeIndianPhone(request.data?.phoneNumber);
+    const allowedPhone = normalizeIndianPhone(ADMIN_PHONE_NUMBER.value());
+    const password = typeof request.data?.password === 'string' ? request.data.password : '';
+
+    if (!phone || phone.length !== 10 || phone !== allowedPhone || !password || password.length > 256) {
+      throw new HttpsError('permission-denied', 'Invalid admin mobile number or password');
+    }
+
+    const [salt, expectedHex, extra] = ADMIN_PASSWORD_HASH.value().split(':');
+    if (!salt || !expectedHex || extra !== undefined || !/^[a-f0-9]{128}$/i.test(expectedHex)) {
+      throw new HttpsError('internal', 'Admin password secret is not configured correctly');
+    }
+
+    const expected = Buffer.from(expectedHex, 'hex');
+    const actual = scryptSync(password, salt, 64);
+    if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+      throw new HttpsError('permission-denied', 'Invalid admin mobile number or password');
+    }
+
+    const auth = getAuth();
+    const e164Phone = '+91' + phone;
+    let user;
+    try {
+      user = await auth.getUserByPhoneNumber(e164Phone);
+    } catch (error: any) {
+      if (error?.code !== 'auth/user-not-found') throw error;
+      user = await auth.createUser({ phoneNumber: e164Phone, disabled: false });
+    }
+
+    await auth.setCustomUserClaims(user.uid, { ...(user.customClaims ?? {}), role: 'admin' });
+    const customToken = await auth.createCustomToken(user.uid, { role: 'admin' });
+    return { customToken };
+  }
+);
 const audit = async (actor: string, action: string, bookingId: string, detail: Record<string, unknown> = {}) =>
   db.collection('audit').add({ actorUid: actor, action, bookingId, detail, createdAt: FieldValue.serverTimestamp() });
 
@@ -71,11 +146,7 @@ export const assignStaff = onCall(async request => {
   await audit(request.auth.uid,'STAFF_ASSIGNED',String(bookingId),{staffUid}); return {status:'ASSIGNED'};
 });
 
-export const staffUpdateTask = onCall(async request => {
-  requireRole(request,'staff'); const {bookingId,status,note}=request.data; const allowed=['ACCEPTED','TRAVELLING','ARRIVED','IN_PROGRESS','COMPLETED']; if(!allowed.includes(status)) throw new HttpsError('invalid-argument','Invalid task status');
-  const ref=db.collection('bookings').doc(String(bookingId)); await db.runTransaction(async tx=>{const s=await tx.get(ref); if(!s.exists || s.data()!.assignedStaffUid!==request.auth!.uid) throw new HttpsError('permission-denied','Task is not assigned to this staff member'); tx.update(ref,{status,staffNote:note||'',updatedAt:FieldValue.serverTimestamp()});});
-  await audit(request.auth.uid,`STAFF_${status}`,String(bookingId)); return {status};
-});
+
 
 export const recordBalanceSettlement = onCall(async request => {
   requireRole(request,'admin'); const {bookingId,amountPaise,method}=request.data; if(!Number.isInteger(amountPaise)||amountPaise<=0) throw new HttpsError('invalid-argument','Settlement amount required');
