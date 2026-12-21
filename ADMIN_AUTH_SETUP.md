@@ -62,7 +62,7 @@ firebase use --add
 Deploy the Admin authentication functions and Firestore rules:
 
 ~~~bash
-firebase deploy --only functions:ensureAdminAccess,functions:adminPasswordLogin
+firebase deploy --only functions:validateAdminPhone,functions:ensureAdminAccess,functions:adminPasswordLogin
 firebase deploy --only firestore:rules
 ~~~
 
