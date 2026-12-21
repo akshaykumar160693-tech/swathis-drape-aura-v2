@@ -288,6 +288,113 @@ private fun AuraDemoApp() {
         }
     }
 
+    fun persistBusinessChange(message: String, action: suspend () -> Unit) {
+        authScope.launch {
+            runCatching { action() }
+                .onSuccess {
+                    refreshBusinessData()
+                    notify(message)
+                }
+                .onFailure { error ->
+                    refreshBusinessData()
+                    notify(error.message ?: "Unable to save changes to Supabase.")
+                }
+        }
+    }
+
+    fun saveExpense(item: PreviewExpense) {
+        val existing = expenses.firstOrNull { it.id == item.id }
+        val request = ExpenseRequest(
+            title = item.title,
+            category = item.category,
+            amountPaise = item.amount.toLong() * 100L,
+            expenseDate = runCatching { toIsoBookingDate(item.date) }.getOrElse {
+                notify("Enter a valid expense date.")
+                return
+            },
+            status = if (item.status.equals("Pending", true)) "PENDING" else "PAID",
+            vendor = item.vendor,
+            paymentMethod = item.method,
+            recurring = item.recurring,
+            // A picked local URI is not a Storage object path; upload support is
+            // kept separate so we never persist an unusable device-only URI.
+            receiptPath = existing?.receiptUri?.takeIf { it.startsWith("sda-media/") }
+        )
+        persistBusinessChange(if (existing?.backendId == null) "Expense recorded." else "Expense updated.") {
+            val backendId = existing?.backendId
+            if (backendId.isNullOrBlank()) businessDataSource.createExpense(request)
+            else businessDataSource.updateExpense(request, backendId)
+        }
+    }
+
+    fun saveServiceRecord(service: BoutiqueService, message: String = "Service updated.") {
+        persistBusinessChange(message) {
+            businessDataSource.saveService(
+                RemoteService(
+                    id = service.backendId.orEmpty(),
+                    name = service.name,
+                    category = service.category,
+                    description = service.description,
+                    priceRupees = service.price,
+                    active = service.active,
+                    sortOrder = services.indexOfFirst { it.backendId == service.backendId }.coerceAtLeast(0)
+                )
+            )
+        }
+    }
+
+    fun saveOfferRecord(offer: PreviewOffer, message: String = "Offer updated.") {
+        persistBusinessChange(message) {
+            businessDataSource.saveOffer(
+                RemoteOffer(
+                    id = offer.backendId.orEmpty(),
+                    name = offer.name,
+                    description = offer.detail,
+                    discountType = if (offer.discountPercent > 0) "PERCENTAGE" else "FLAT",
+                    discountValue = if (offer.discountPercent > 0) offer.discountPercent else offer.flatDiscount,
+                    minimumSarees = offer.minSarees.coerceAtLeast(1),
+                    active = offer.active
+                )
+            )
+        }
+    }
+
+    fun saveStaffRecord(member: PreviewStaff, message: String = "Team member updated.") {
+        persistBusinessChange(message) {
+            businessDataSource.saveStaff(
+                RemoteStaff(
+                    id = member.backendId.orEmpty(),
+                    name = member.name,
+                    title = member.title,
+                    phone = "",
+                    active = member.active,
+                    availabilityStatus = when (member.leave) {
+                        "On Leave" -> "ON_LEAVE"
+                        "Unavailable" -> "UNAVAILABLE"
+                        else -> "AVAILABLE"
+                    }
+                )
+            )
+        }
+    }
+
+    fun saveBusinessSettings() {
+        persistBusinessChange("Business settings saved.") {
+            businessDataSource.saveBusinessSettings(slotCapacity, travelCharge)
+        }
+    }
+
+    fun reviewReschedule(booking: PreviewBooking, approved: Boolean) {
+        val backendId = booking.backendId
+        if (backendId.isNullOrBlank()) {
+            notify("This booking is not connected to Supabase.")
+            return
+        }
+        persistBusinessChange(if (approved) "Reschedule approved." else "Reschedule rejected.") {
+            businessDataSource.reviewReschedule(backendId, approved)
+        }
+    }
+
     LaunchedEffect(Unit) {
         val isAdmin = runCatching { SupabaseAdminAuth.isAdminSession() }.getOrDefault(false)
         if (isAdmin) {
