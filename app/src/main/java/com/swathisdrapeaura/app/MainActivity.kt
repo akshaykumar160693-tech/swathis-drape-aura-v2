@@ -293,13 +293,10 @@ private fun AuraDemoApp() {
     val revenue = bookings.filter { it.status.startsWith("Completed") }.sumOf { it.total }
     val collected = bookings.sumOf { booking ->
         val advanceReceived = booking.status.contains("Advance Verified") ||
-            booking.status in listOf(
-                "Assigned", "Accepted", "Travelling", "Arrived", "In Progress",
-                "Completed – Awaiting Balance", "Completed – Balance Settled"
-            )
+            booking.status in listOf("Completed – Awaiting Balance", "Completed – Balance Settled")
         (if (advanceReceived) booking.advance else 0) + booking.balanceCollected
     }
-    val outstandingStatuses = listOf("Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification", "Advance Verified – Confirmed", "Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
+    val outstandingStatuses = listOf("Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification", "Advance Verified – Confirmed", "Completed – Awaiting Balance")
     val outstanding = bookings.filter { it.status in outstandingStatuses && !it.balanceSettled }.sumOf { it.balance }
     val expenseTotal = expenses.filter { it.status == "Paid" }.sumOf { it.amount }
     val profit = revenue - expenseTotal
@@ -733,7 +730,7 @@ onUTR = { page = Page.PAYMENTS }
     }
 }
 @Composable private fun StatusPill(status: String) {
-    val color = when { status.contains("Completed") || status.contains("Verified") || status == "Assigned" -> Success; status.contains("Reject") || status.contains("Cancel") -> AccentRose; status.contains("Awaiting") || status.contains("Submitted") || status.contains("Request") -> Warning; else -> PrimaryText }
+    val color = when { status.contains("Completed") || status.contains("Verified") -> Success; status.contains("Reject") || status.contains("Cancel") -> AccentRose; status.contains("Awaiting") || status.contains("Submitted") || status.contains("Request") -> Warning; else -> PrimaryText }
     Surface(color = color.copy(.10f), shape = RoundedCornerShape(30.dp)) { Text(status, color = color, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) }
 }
 private fun serviceArtworkId(service: BoutiqueService): String {
