@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swathisdrapeaura.app.data.remote.SupabaseMediaRepository
@@ -53,12 +53,14 @@ import com.swathisdrapeaura.app.ui.theme.AuraPalette
 import kotlinx.coroutines.launch
 
 @Composable
-fun MediaManagementScreen() {
+fun MediaManagementScreen(
+    initialSession: SupabaseMediaSession,
+    onSessionUpdated: (SupabaseMediaSession) -> Unit,
+    onSignOut: (SupabaseMediaSession) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var session by remember { mutableStateOf<SupabaseMediaSession?>(null) }
+    var session by remember(initialSession.userId) { mutableStateOf(initialSession) }
     var assets by remember { mutableStateOf<List<MediaAsset>>(emptyList()) }
     var selectedCollection by remember { mutableStateOf(MediaCollection.BANNERS) }
     var title by remember { mutableStateOf("") }
@@ -66,22 +68,44 @@ fun MediaManagementScreen() {
     var message by remember { mutableStateOf("") }
     var assetToDelete by remember { mutableStateOf<MediaAsset?>(null) }
 
-    fun refreshAssets(activeSession: SupabaseMediaSession) {
+    suspend fun freshSession(): SupabaseMediaSession {
+        val refreshed = SupabaseMediaRepository.refreshSessionIfNeeded(session)
+        if (refreshed != session) {
+            session = refreshed
+            onSessionUpdated(refreshed)
+        }
+        check(SupabaseMediaRepository.isMediaAdmin(refreshed)) {
+            "Admin access has been removed. Sign in again or contact the app owner."
+        }
+        return refreshed
+    }
+
+    fun refreshAssets() {
         scope.launch {
             busy = true
-            runCatching { SupabaseMediaRepository.loadAdminAssets(activeSession) }
-                .onSuccess { assets = it; message = "Media list refreshed." }
-                .onFailure { message = it.message ?: "Unable to load media. Check admin access and SQL setup." }
+            runCatching {
+                val active = freshSession()
+                SupabaseMediaRepository.loadAdminAssets(active)
+            }.onSuccess {
+                assets = it
+                message = "Media list refreshed."
+            }.onFailure {
+                message = it.message ?: "Unable to load media. Check admin access and SQL setup."
+            }
             busy = false
         }
     }
 
+    LaunchedEffect(initialSession.userId) {
+        refreshAssets()
+    }
+
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        val activeSession = session
-        if (uri != null && activeSession != null) {
+        if (uri != null) {
             scope.launch {
                 busy = true
                 runCatching {
+                    val activeSession = freshSession()
                     val mimeType = context.contentResolver.getType(uri)?.lowercase()
                         ?: error("Unable to identify this image type.")
                     val extension = when (mimeType) {
@@ -124,162 +148,115 @@ fun MediaManagementScreen() {
             fontSize = 12.sp
         )
 
-        if (session == null) {
-            Card(colors = CardDefaults.cardColors(containerColor = AuraPalette.Surface), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Owner sign-in", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Text("Use the Supabase Auth user that has been explicitly granted media-admin access.", color = AuraPalette.TextSecondary, fontSize = 11.sp)
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Admin email") }
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        label = { Text("Password") }
-                    )
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                busy = true
-                                runCatching {
-                                    val signedIn = SupabaseMediaRepository.signIn(email, password)
-                                    check(SupabaseMediaRepository.isMediaAdmin(signedIn)) {
-                                        "This account is not enabled for media management yet. Add its Auth user ID to public.media_admins in Supabase SQL Editor."
-                                    }
-                                    val loaded = SupabaseMediaRepository.loadAdminAssets(signedIn)
-                                    session = signedIn
-                                    assets = loaded
-                                    password = ""
-                                    "Signed in. You can now manage media."
-                                }.onSuccess { message = it }
-                                    .onFailure { message = it.message ?: "Sign-in failed. Confirm the Auth user is on the media-admin allowlist." }
-                                busy = false
-                            }
-                        },
-                        enabled = !busy && email.isNotBlank() && password.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AuraPalette.Champagne, contentColor = AuraPalette.OnChampagne)
-                    ) { Text("Sign in securely") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Signed in as Admin", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(session.email, color = AuraPalette.TextSecondary, fontSize = 11.sp)
+            }
+            TextButton(onClick = { onSignOut(session) }, enabled = !busy) {
+                Text("Sign out", color = AuraPalette.Champagne)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = AuraPalette.Surface), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Add a new image", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text("Maximum 8 MB. JPG, PNG and WebP are supported.", color = AuraPalette.TextSecondary, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Collection", color = AuraPalette.TextSecondary, fontSize = 12.sp)
+                    TextButton(onClick = {
+                        val next = MediaCollection.entries
+                        selectedCollection = next[(next.indexOf(selectedCollection) + 1) % next.size]
+                    }) { Text(selectedCollection.displayName, color = AuraPalette.Champagne) }
+                }
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Image title") }
+                )
+                Button(
+                    onClick = { imagePicker.launch("image/*") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AuraPalette.Champagne, contentColor = AuraPalette.OnChampagne)
+                ) {
+                    Icon(Icons.Default.Upload, contentDescription = null)
+                    Text("Choose image and publish", modifier = Modifier.padding(start = 7.dp))
                 }
             }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Published and draft media", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { refreshAssets() }, enabled = !busy) {
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh media", tint = AuraPalette.Champagne)
+            }
+        }
+
+        if (assets.isEmpty()) {
+            Text("No media records found. Run the Supabase setup SQL and add your admin account if this is a new project.", color = AuraPalette.TextSecondary, fontSize = 12.sp)
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Signed in", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Text(session?.email.orEmpty(), color = AuraPalette.TextSecondary, fontSize = 11.sp)
-                }
-                TextButton(onClick = { session = null; assets = emptyList(); password = ""; message = "Signed out." }) {
-                    Text("Sign out", color = AuraPalette.Champagne)
-                }
-            }
-
-            Card(colors = CardDefaults.cardColors(containerColor = AuraPalette.Surface), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Add a new image", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Text("Maximum 8 MB. JPG, PNG and WebP are supported.", color = AuraPalette.TextSecondary, fontSize = 11.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Collection", color = AuraPalette.TextSecondary, fontSize = 12.sp)
-                        TextButton(onClick = {
-                            val next = MediaCollection.entries
-                            selectedCollection = next[(next.indexOf(selectedCollection) + 1) % next.size]
-                        }) { Text(selectedCollection.displayName, color = AuraPalette.Champagne) }
-                    }
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Image title") }
-                    )
-                    Button(
-                        onClick = { imagePicker.launch("image/*") },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AuraPalette.Champagne, contentColor = AuraPalette.OnChampagne)
-                    ) {
-                        Icon(Icons.Default.Upload, contentDescription = null)
-                        Text("Choose image and publish", modifier = Modifier.padding(start = 7.dp))
-                    }
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Published and draft media", color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { session?.let(::refreshAssets) }, enabled = !busy) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh media", tint = AuraPalette.Champagne)
-                }
-            }
-
-            if (assets.isEmpty()) {
-                Text("No media records found. Run the Supabase setup SQL and add your admin account if this is a new project.", color = AuraPalette.TextSecondary, fontSize = 12.sp)
-            } else {
-                assets.forEach { asset ->
-                    val group = assets.filter { it.collection == asset.collection }.sortedBy { it.sortOrder }
-                    val position = group.indexOfFirst { it.id == asset.id }
-                    Card(colors = CardDefaults.cardColors(containerColor = AuraPalette.Surface), shape = RoundedCornerShape(14.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(asset.title, color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
-                            Text("${asset.collection.displayName} · Order ${asset.sortOrder} · ${if (asset.published) "Published" else "Hidden"}", color = AuraPalette.TextSecondary, fontSize = 10.sp)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val other = group.getOrNull(position - 1)
-                                        val active = session
-                                        if (other != null && active != null) scope.launch {
-                                            busy = true
-                                            runCatching {
-                                                SupabaseMediaRepository.updateSortOrder(active, asset, other.sortOrder)
-                                                SupabaseMediaRepository.updateSortOrder(active, other, asset.sortOrder)
-                                                SupabaseMediaRepository.loadAdminAssets(active)
-                                            }.onSuccess { assets = it; message = "Display order updated." }
-                                                .onFailure { message = it.message ?: "Unable to reorder." }
-                                            busy = false
-                                        }
-                                    },
-                                    enabled = !busy && position > 0
-                                ) { Icon(Icons.Default.ArrowUpward, contentDescription = "Move up") }
-                                OutlinedButton(
-                                    onClick = {
-                                        val other = group.getOrNull(position + 1)
-                                        val active = session
-                                        if (other != null && active != null) scope.launch {
-                                            busy = true
-                                            runCatching {
-                                                SupabaseMediaRepository.updateSortOrder(active, asset, other.sortOrder)
-                                                SupabaseMediaRepository.updateSortOrder(active, other, asset.sortOrder)
-                                                SupabaseMediaRepository.loadAdminAssets(active)
-                                            }.onSuccess { assets = it; message = "Display order updated." }
-                                                .onFailure { message = it.message ?: "Unable to reorder." }
-                                            busy = false
-                                        }
-                                    },
-                                    enabled = !busy && position < group.lastIndex
-                                ) { Icon(Icons.Default.ArrowDownward, contentDescription = "Move down") }
-                                OutlinedButton(
-                                    onClick = {
-                                        val active = session ?: return@OutlinedButton
-                                        scope.launch {
-                                            busy = true
-                                            runCatching {
-                                                SupabaseMediaRepository.setPublished(active, asset, !asset.published)
-                                                SupabaseMediaRepository.loadAdminAssets(active)
-                                            }.onSuccess { assets = it; message = if (asset.published) "Image hidden from customers." else "Image published." }
-                                                .onFailure { message = it.message ?: "Unable to change publish status." }
-                                            busy = false
-                                        }
-                                    },
-                                    enabled = !busy
-                                ) { Text(if (asset.published) "Hide" else "Publish") }
-                                IconButton(onClick = { assetToDelete = asset }, enabled = !busy) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete image", tint = AuraPalette.AccentRose)
-                                }
+            assets.forEach { asset ->
+                val group = assets.filter { it.collection == asset.collection }.sortedBy { it.sortOrder }
+                val position = group.indexOfFirst { it.id == asset.id }
+                Card(colors = CardDefaults.cardColors(containerColor = AuraPalette.Surface), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(asset.title, color = AuraPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("${asset.collection.displayName} · Order ${asset.sortOrder} · ${if (asset.published) "Published" else "Hidden"}", color = AuraPalette.TextSecondary, fontSize = 10.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    val other = group.getOrNull(position - 1)
+                                    if (other != null) scope.launch {
+                                        busy = true
+                                        runCatching {
+                                            val active = freshSession()
+                                            SupabaseMediaRepository.updateSortOrder(active, asset, other.sortOrder)
+                                            SupabaseMediaRepository.updateSortOrder(active, other, asset.sortOrder)
+                                            SupabaseMediaRepository.loadAdminAssets(active)
+                                        }.onSuccess { assets = it; message = "Display order updated." }
+                                            .onFailure { message = it.message ?: "Unable to reorder." }
+                                        busy = false
+                                    }
+                                },
+                                enabled = !busy && position > 0
+                            ) { Icon(Icons.Default.ArrowUpward, contentDescription = "Move up") }
+                            OutlinedButton(
+                                onClick = {
+                                    val other = group.getOrNull(position + 1)
+                                    if (other != null) scope.launch {
+                                        busy = true
+                                        runCatching {
+                                            val active = freshSession()
+                                            SupabaseMediaRepository.updateSortOrder(active, asset, other.sortOrder)
+                                            SupabaseMediaRepository.updateSortOrder(active, other, asset.sortOrder)
+                                            SupabaseMediaRepository.loadAdminAssets(active)
+                                        }.onSuccess { assets = it; message = "Display order updated." }
+                                            .onFailure { message = it.message ?: "Unable to reorder." }
+                                        busy = false
+                                    }
+                                },
+                                enabled = !busy && position < group.lastIndex
+                            ) { Icon(Icons.Default.ArrowDownward, contentDescription = "Move down") }
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        runCatching {
+                                            val active = freshSession()
+                                            SupabaseMediaRepository.setPublished(active, asset, !asset.published)
+                                            SupabaseMediaRepository.loadAdminAssets(active)
+                                        }.onSuccess { assets = it; message = if (asset.published) "Image hidden from customers." else "Image published." }
+                                            .onFailure { message = it.message ?: "Unable to change publish status." }
+                                        busy = false
+                                    }
+                                },
+                                enabled = !busy
+                            ) { Text(if (asset.published) "Hide" else "Publish") }
+                            IconButton(onClick = { assetToDelete = asset }, enabled = !busy) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete image", tint = AuraPalette.AccentRose)
                             }
                         }
                     }
@@ -299,14 +276,14 @@ fun MediaManagementScreen() {
         AlertDialog(
             onDismissRequest = { assetToDelete = null },
             title = { Text("Delete this image?") },
-            text = { Text("'${selected.title}' will be removed from the customer app and Storage if it was uploaded there.") },
+            text = { Text("' ${selected.title}' will be removed from the customer app and Storage if it was uploaded there.") },
             confirmButton = {
                 TextButton(onClick = {
-                    val active = session
                     assetToDelete = null
-                    if (active != null) scope.launch {
+                    scope.launch {
                         busy = true
                         runCatching {
+                            val active = freshSession()
                             SupabaseMediaRepository.deleteAsset(active, selected)
                             SupabaseMediaRepository.loadAdminAssets(active)
                         }.onSuccess { assets = it; message = "Image deleted." }

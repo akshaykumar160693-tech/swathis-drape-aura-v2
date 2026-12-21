@@ -55,11 +55,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
 import com.swathisdrapeaura.app.ui.theme.AuraPalette
 import com.swathisdrapeaura.app.domain.model.MediaCollection
+import com.swathisdrapeaura.app.data.remote.SupabaseMediaRepository
+import com.swathisdrapeaura.app.data.remote.SupabaseMediaSession
 import com.swathisdrapeaura.app.ui.media.GitHubMediaImage
 import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
 import com.swathisdrapeaura.app.ui.media.rememberPublishedMediaAssets
@@ -112,6 +115,7 @@ private enum class Page {
 @Composable
 private fun AuraDemoApp() {
     val context = LocalContext.current
+    val appScope = rememberCoroutineScope()
     var csvPayload by remember { mutableStateOf("") }
     val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
@@ -122,6 +126,7 @@ private fun AuraDemoApp() {
         }
     }
     var workspace by remember { mutableStateOf(Workspace.CUSTOMER) }
+    var adminSession by remember { mutableStateOf<SupabaseMediaSession?>(null) }
     var page by remember { mutableStateOf(Page.SPLASH) }
     var previousPage by remember { mutableStateOf(Page.HOME) }
     var selectedService by remember { mutableStateOf(starterServices.first()) }
@@ -203,6 +208,14 @@ private fun AuraDemoApp() {
     var activeDateRange by remember { mutableStateOf("This Month") }
 
     fun notify(message: String) { toast = message; audit.add(0, message) }
+    fun signOutAdmin(sessionToRevoke: SupabaseMediaSession? = adminSession) {
+        adminSession = null
+        workspace = Workspace.CUSTOMER
+        page = Page.HOME
+        sessionToRevoke?.let { active ->
+            appScope.launch { runCatching { SupabaseMediaRepository.signOut(active) } }
+        }
+    }
     fun booking(id: String): PreviewBooking? = bookings.firstOrNull { it.id == id }
     fun updateBooking(updated: PreviewBooking) {
         val index = bookings.indexOfFirst { it.id == updated.id }
@@ -532,9 +545,18 @@ private fun AuraDemoApp() {
                     Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
                     Page.ONBOARDING -> OnboardingScreen({ page = Page.LOGIN }, { page = Page.HOME })
                     Page.LOGIN -> LoginScreen(
-                        name = customerName, onName = { customerName = it }, phone = phone, onPhone = { phone = it },
-                        onCustomer = { workspace = Workspace.CUSTOMER; page = Page.HOME },
-                        onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD },
+                        onRequestAdminOtp = { email -> SupabaseMediaRepository.requestEmailOtp(email) },
+                        onVerifyAdminOtp = { email, code ->
+                            val verifiedSession = SupabaseMediaRepository.verifyEmailOtp(email, code)
+                            val allowed = SupabaseMediaRepository.isMediaAdmin(verifiedSession)
+                            if (!allowed) {
+                                runCatching { SupabaseMediaRepository.signOut(verifiedSession) }
+                                error("This email is verified, but the account is not authorised for admin access.")
+                            }
+                            adminSession = verifiedSession
+                            workspace = Workspace.ADMIN
+                            page = Page.ADMIN_DASHBOARD
+                        },
                         onStaff = { workspace = Workspace.STAFF; page = Page.STAFF_DASHBOARD }
                     )
                     Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
@@ -552,7 +574,27 @@ private fun AuraDemoApp() {
                         { id -> wishlist.remove(id) }, wishlist.toSet(),
                         title = "Saved services"
                     )
-                    Page.PROFILE -> ProfileScreen(customerName, phone, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, workspace, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" }) { role -> workspace = role; page = when (role) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD } }
+                    Page.PROFILE -> ProfileScreen(
+                        name = customerName,
+                        phone = phone,
+                        addresses = { page = Page.ADDRESSES },
+                        help = { page = Page.FAQ },
+                        policy = { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY },
+                        login = { page = Page.LOGIN },
+                        signOut = { signOutAdmin() },
+                        workspace = workspace,
+                        onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" },
+                        changeWorkspace = { role ->
+                            if (role != Workspace.ADMIN || adminSession != null) {
+                                workspace = role
+                                page = when (role) {
+                                    Workspace.CUSTOMER -> Page.HOME
+                                    Workspace.ADMIN -> Page.ADMIN_DASHBOARD
+                                    Workspace.STAFF -> Page.STAFF_DASHBOARD
+                                }
+                            }
+                        }
+                    )
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
@@ -611,7 +653,13 @@ private fun AuraDemoApp() {
                         } else notify("Enter an offer name and valid discount")
                     }, { i -> if (i in offers.indices) offers[i] = offers[i].copy(active = !offers[i].active) })
                     Page.CONTENT_ADMIN -> ContentAdminScreen(bannerIndex, { bannerIndex = it }, carouselTitles, promoHeadline, { promoHeadline = it }, promoCaption, { promoCaption = it }, galleryContent, testimonials, faqItems, { notify("Homepage content saved for this demo session") })
-                     Page.MEDIA_MANAGEMENT -> MediaManagementScreen()
+                    Page.MEDIA_MANAGEMENT -> adminSession?.let { activeSession ->
+                        MediaManagementScreen(
+                            initialSession = activeSession,
+                            onSessionUpdated = { adminSession = it },
+                            onSignOut = { currentSession -> signOutAdmin(currentSession) }
+                        )
+                    } ?: EmptyScreen("Admin authentication is required to manage media.")
                     Page.STAFF_ADMIN -> StaffAdminScreen(staff, newStaffName, { newStaffName = it }, { if (newStaffName.isNotBlank()) { staff.add(PreviewStaff(newStaffName, "Draper")); newStaffName = ""; notify("Staff member added") } }, { i -> if (i in staff.indices) staff[i] = staff[i].copy(active = !staff[i].active) }, { i -> if (i in staff.indices) staff[i] = staff[i].copy(leave = if (staff[i].leave == "Available") "On Leave" else "Available") }, { page = Page.ADMIN_BOOKINGS })
                     Page.REPORTS -> ReportsScreen(bookings, revenue, collected, outstanding, expenseTotal, profit, { exportBookingCsv() })
                     Page.BI -> BusinessIntelligenceScreen(activeBiTab, { activeBiTab = it }, activeDateRange, { activeDateRange = it }, bookings, revenue, collected, outstanding, expenseTotal, profit)
@@ -816,16 +864,97 @@ private fun galleryAssetId(index: Int): String = listOf(
         Spacer(Modifier.height(18.dp)); PrimaryAction("Next", next); TextButton(onClick = skip) { Text("Continue as guest", color = AccentRose) }
     }
 }
-@Composable private fun LoginScreen(name: String, onName: (String) -> Unit, phone: String, onPhone: (String) -> Unit, onCustomer: () -> Unit, onAdmin: () -> Unit, onStaff: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Business access", "Sign in to manage Swathi’s Drape Aura.", "PREVIEW")
-        AuraCard("Owner / Admin access", "Manage bookings, services, payments and business operations.") {
-            PrimaryAction("Continue as Admin", onAdmin)
+@Composable private fun LoginScreen(
+    onRequestAdminOtp: suspend (String) -> Unit,
+    onVerifyAdminOtp: suspend (String, String) -> Unit,
+    onStaff: () -> Unit
+) {
+    var email by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
+    var otpRequested by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    fun requestCode() {
+        scope.launch {
+            busy = true
+            message = ""
+            runCatching { onRequestAdminOtp(email.trim()) }
+                .onSuccess {
+                    otpRequested = true
+                    otp = ""
+                    message = "A verification code has been sent. Check your inbox."
+                }
+                .onFailure { message = it.message ?: "Unable to send the verification code. Please try again." }
+            busy = false
         }
-        AuraCard("Staff access", "Open assigned appointments and staff tasks.") {
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScreenTitle("Secure admin access", "Sign in to manage Swathi’s Drape Aura.", "SUPABASE EMAIL OTP")
+        AuraCard("Owner / Admin access", "Enter the registered admin email address. We will send a one-time verification code.") {
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it.trimStart().take(120) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = !busy && !otpRequested,
+                label = { Text("Admin email address") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                shape = RoundedCornerShape(14.dp)
+            )
+            if (!otpRequested) {
+                PrimaryAction("Send email OTP", ::requestCode, enabled = !busy && email.contains("@"))
+            } else {
+                OutlinedTextField(
+                    value = otp,
+                    onValueChange = { otp = it.filter { character -> character.isDigit() }.take(10) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    enabled = !busy,
+                    label = { Text("Enter verification code") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                PrimaryAction(
+                    if (busy) "Verifying…" else "Verify OTP and continue",
+                    {
+                        scope.launch {
+                            busy = true
+                            message = ""
+                            runCatching { onVerifyAdminOtp(email.trim(), otp) }
+                                .onFailure { message = it.message ?: "Verification failed. Check the code and try again." }
+                            busy = false
+                        }
+                    },
+                    enabled = !busy && otp.length in 6..10
+                )
+                TextButton(onClick = { otpRequested = false; otp = ""; message = "" }, enabled = !busy) {
+                    Text("Use a different email address", color = AccentRose)
+                }
+                Text("For security, OTP resend requests are rate-limited by Supabase.", color = SecondaryText, fontSize = 10.sp)
+                TextButton(onClick = ::requestCode, enabled = !busy) {
+                    Text("Resend OTP", color = AccentRose)
+                }
+            }
+            if (busy) CircularProgressIndicator(color = Champagne, modifier = Modifier.size(22.dp))
+            if (message.isNotBlank()) {
+                Text(
+                    message,
+                    color = if (message.startsWith("A verification")) Success else AccentRose,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        AuraCard("Staff access (preview)", "Open assigned appointments and staff tasks.") {
             SecondaryAction("Continue as Staff", onStaff)
         }
-        Text("This repository currently uses demo role switching, not verified authentication. Enable and enforce Firebase authentication and admin role claims before production use.", color = AccentRose, fontSize = 10.sp)
+        Text(
+            "Admin access is granted only after email OTP verification and a check against the approved admin list. Staff preview access is not verified authentication.",
+            color = SecondaryText,
+            fontSize = 10.sp
+        )
     }
 }
 
@@ -1097,7 +1226,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         PrimaryAction("Back to profile", back)
     }
 }
-@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, workspace: Workspace, onJoin: (String, String) -> Unit, changeWorkspace: (Workspace) -> Unit) {
+@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, signOut: () -> Unit, workspace: Workspace, onJoin: (String, String) -> Unit, changeWorkspace: (Workspace) -> Unit) {
     var showMembershipDialog by remember { mutableStateOf(false) }
     var memberName by remember { mutableStateOf("") }
     var memberPhone by remember { mutableStateOf("") }
@@ -1121,13 +1250,18 @@ private fun galleryAssetId(index: Int): String = listOf(
         MenuRow("Help & FAQs", onClick = help)
         MenuRow("Cancellation & refund policy", onClick = policy)
         AuraCard("Business access", "For the Swathi’s Drape Aura team") {
-            SecondaryAction("Login as Admin", login)
+            if (workspace == Workspace.ADMIN) {
+                Text("A verified admin session is active on this device.", color = Success, fontSize = 11.sp)
+                SecondaryAction("Sign out from Admin", signOut)
+            } else {
+                SecondaryAction("Login as Admin", login)
+            }
             if (workspace == Workspace.STAFF) {
                 Text("Staff preview is restricted to tasks assigned to the signed-in demo staff profile.", color = AccentRose, fontSize = 10.sp)
                 SecondaryAction("Return to staff workspace", { changeWorkspace(Workspace.STAFF) })
             }
         }
-        Text("Guest browsing is available without signing in. Admin and staff role access in this preview is a demo switch; production authentication must be enabled before public release.", color = AccentRose, fontSize = 10.sp)
+        Text("Guest browsing is available without signing in. Admin access requires Supabase email OTP verification. Staff preview remains a demo role.", color = SecondaryText, fontSize = 10.sp)
     }
 
     if (showMembershipDialog) {

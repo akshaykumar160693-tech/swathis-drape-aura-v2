@@ -25,15 +25,17 @@ Run the SQL migrations in order:
 
 The completed inventory is **29 database records backed by 23 unique Storage objects** (approximately 34.9 MB). For this project, all 23 objects have already been uploaded and checksum-verified, and all 29 records now point to Storage.
 
-## 2. Create the owner login
+## 2. Create and configure the owner login
 
 1. Open **Authentication → Users**.
-2. Choose **Add user** / **Create new user**.
-3. Enter the owner's email address and a strong password.
-4. Confirm/create the user.
-5. Copy the user's **UID**.
+2. Choose **Add user** / **Create new user** and create the owner's account using the email address that should receive admin OTPs.
+3. Confirm the email address for this Auth user. The Android app requests OTP with user creation disabled, so an unknown email cannot create a new account or become an admin.
+4. Open **Authentication → Email Templates**.
+5. Update both the **Magic Link or OTP** template and the **Confirm Sign Up** template to include the six-digit code variable `{{ .Token }}` (instead of relying only on `{{ .ConfirmationURL }}`). The Android app expects the owner to type this code into the app.
+6. Ensure Auth email delivery is configured. For production, configure a custom SMTP provider under the project's Auth email settings and verify the sender domain.
 
-Do not send the password to anyone or commit it to GitHub.
+The Android app does not store or require the owner's Supabase password. It uses email OTP and then checks the signed-in Auth UID against `public.media_admins`.
+
 
 ## 3. Grant media-admin access
 

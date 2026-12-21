@@ -14,7 +14,9 @@ import java.util.UUID
 data class SupabaseMediaSession(
     val accessToken: String,
     val userId: String,
-    val email: String
+    val email: String,
+    val refreshToken: String,
+    val expiresAtEpochSeconds: Long
 )
 
 /**
@@ -32,16 +34,56 @@ object SupabaseMediaRepository {
         parseAssets(request("/rest/v1/media_assets?$query", "GET"))
     }
 
-    suspend fun signIn(email: String, password: String): SupabaseMediaSession = withContext(Dispatchers.IO) {
-        require(email.isNotBlank() && password.isNotBlank()) { "Enter your admin email and password." }
-        val body = JSONObject().put("email", email.trim()).put("password", password).toString()
-        val json = JSONObject(request("/auth/v1/token?grant_type=password", "POST", body = body))
-        val user = json.optJSONObject("user") ?: error("Supabase did not return an authenticated user.")
+    suspend fun requestEmailOtp(email: String) = withContext(Dispatchers.IO) {
+        val normalizedEmail = email.trim()
+        require(normalizedEmail.isNotBlank() && normalizedEmail.contains("@")) {
+            "Enter a valid admin email address."
+        }
+        val body = JSONObject()
+            .put("email", normalizedEmail)
+            .put("create_user", false)
+            .toString()
+        request("/auth/v1/otp", "POST", body = body)
+        Unit
+    }
+
+    suspend fun verifyEmailOtp(email: String, code: String): SupabaseMediaSession = withContext(Dispatchers.IO) {
+        val normalizedEmail = email.trim()
+        val normalizedCode = code.trim()
+        require(normalizedEmail.isNotBlank() && normalizedCode.length in 6..10 && normalizedCode.all { it.isDigit() }) {
+            "Enter the verification code sent to your admin email."
+        }
+        val body = JSONObject()
+            .put("email", normalizedEmail)
+            .put("token", normalizedCode)
+            .put("type", "email")
+            .toString()
+        val response = JSONObject(request("/auth/v1/verify", "POST", body = body))
+        sessionFromAuthResponse(response, normalizedEmail)
+    }
+
+    suspend fun refreshSessionIfNeeded(session: SupabaseMediaSession): SupabaseMediaSession = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis() / 1000
+        if (session.expiresAtEpochSeconds > now + 120) return@withContext session
+        require(session.refreshToken.isNotBlank()) {
+            "Your admin session has expired. Sign in again with email OTP."
+        }
+        val body = JSONObject().put("refresh_token", session.refreshToken).toString()
+        val response = JSONObject(request("/auth/v1/token?grant_type=refresh_token", "POST", body = body))
+        val user = response.optJSONObject("user")
         SupabaseMediaSession(
-            accessToken = json.getString("access_token"),
-            userId = user.getString("id"),
-            email = user.optString("email", email.trim())
+            accessToken = response.getString("access_token"),
+            userId = user?.optString("id")?.takeIf { it.isNotBlank() } ?: session.userId,
+            email = user?.optString("email")?.takeIf { it.isNotBlank() } ?: session.email,
+            refreshToken = response.optString("refresh_token").ifBlank { session.refreshToken },
+            expiresAtEpochSeconds = response.optLong("expires_at").takeIf { it > 0 }
+                ?: now + response.optLong("expires_in", 3600)
         )
+    }
+
+    suspend fun signOut(session: SupabaseMediaSession) = withContext(Dispatchers.IO) {
+        request("/auth/v1/logout", "POST", bearer = session.accessToken)
+        Unit
     }
 
     suspend fun isMediaAdmin(session: SupabaseMediaSession): Boolean = withContext(Dispatchers.IO) {
@@ -160,6 +202,19 @@ object SupabaseMediaRepository {
         }
     }
 
+    private fun sessionFromAuthResponse(response: JSONObject, fallbackEmail: String): SupabaseMediaSession {
+        val user = response.optJSONObject("user") ?: error("Supabase did not return an authenticated user.")
+        val now = System.currentTimeMillis() / 1000
+        return SupabaseMediaSession(
+            accessToken = response.getString("access_token"),
+            userId = user.getString("id"),
+            email = user.optString("email", fallbackEmail),
+            refreshToken = response.optString("refresh_token"),
+            expiresAtEpochSeconds = response.optLong("expires_at").takeIf { it > 0 }
+                ?: now + response.optLong("expires_in", 3600)
+        )
+    }
+
     private fun parseAssets(raw: String): List<MediaAsset> =
         SupabaseMediaAssetParser.parse(raw, baseUrl, SupabaseMediaConfig.MEDIA_BUCKET)
 
@@ -192,7 +247,13 @@ object SupabaseMediaRepository {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val message = runCatching { JSONObject(response).optString("message") }.getOrDefault("")
+                val message = runCatching {
+                    val errorJson = JSONObject(response)
+                    listOf("message", "msg", "error_description", "error")
+                        .firstNotNullOfOrNull { key ->
+                            errorJson.optString(key).takeIf { it.isNotBlank() && it != "null" }
+                        }
+                }.getOrNull().orEmpty()
                 error(message.ifBlank { "Supabase request failed (HTTP $code)." })
             }
             response
