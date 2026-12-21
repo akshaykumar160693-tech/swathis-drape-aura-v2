@@ -5,7 +5,7 @@ All credentials and records are sample data. Do not make real payments or use th
 ## 1. Open the app
 
 1. Launch **Swathi's Drape Aura**.
-2. Tap **Get started** → **Next** → **Send OTP (demo)**, or choose **Continue as guest**.
+2. Tap **Get started** → **Next** or **Continue as guest** to enter the customer home screen. Admin sign-in is opened separately from **Profile → Login as Admin**.
 3. Customer guest browsing is available without an account. Admin business access requires the approved Supabase account.
 
 ## 2. Customer booking → advance → UTR
