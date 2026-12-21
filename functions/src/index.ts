@@ -46,7 +46,7 @@ export const ensureAdminAccess = onCall(async request => {
   }
 
   const auth = getAuth();
-  const user = await auth.getUser(request.auth.uid);
+  const user = await auth.getUser(request.auth!.uid);
   await auth.setCustomUserClaims(user.uid, { ...(user.customClaims ?? {}), role: 'admin' });
   return { role: 'admin' };
 });
@@ -132,11 +132,11 @@ export const submitBooking = onCall(async (request) => {
   const total = d.items.reduce((sum: number, item: any) => sum + Number(item.pricePaise || 0), 0);
   if (total <= 0 || total > 50000000) throw new HttpsError('invalid-argument', 'Invalid booking total');
   const ref = db.collection('bookings').doc();
-  await ref.create({ customerUid: request.auth.uid, items: d.items, eventDate: d.eventDate, slotId: d.slotId,
+  await ref.create({ customerUid: request.auth!.uid, items: d.items, eventDate: d.eventDate, slotId: d.slotId,
     location: d.location, address: d.address, instructions: d.instructions || '', referenceImagePaths: d.referenceImagePaths || [],
     totalPaise: total, advanceDuePaise: Math.ceil(total * 0.20), advancePaidPaise: 0, balanceDuePaise: total,
     status: 'REQUESTED', policyVersion: d.policyVersion, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  await audit(request.auth.uid, 'BOOKING_REQUESTED', ref.id);
+  await audit(request.auth!.uid, 'BOOKING_REQUESTED', ref.id);
   return { bookingId: ref.id, status: 'REQUESTED', totalPaise: total, advanceDuePaise: Math.ceil(total * .2) };
 });
 
@@ -151,7 +151,7 @@ export const reviewBooking = onCall(async (request) => {
     tx.update(ref, { status: decision === 'APPROVE' ? 'APPROVED_AWAITING_ADVANCE' : 'REJECTED', adminReason: reason || '',
       slotHoldUntil: decision === 'APPROVE' && holdUntil ? Timestamp.fromDate(new Date(holdUntil)) : null, reviewedBy: request.auth!.uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   });
-  await audit(request.auth.uid, `BOOKING_${decision}`, String(bookingId), { reason: reason || '' });
+  await audit(request.auth!.uid, `BOOKING_${decision}`, String(bookingId), { reason: reason || '' });
   return { status: decision === 'APPROVE' ? 'APPROVED_AWAITING_ADVANCE' : 'REJECTED' };
 });
 
@@ -162,7 +162,7 @@ export const submitUtr = onCall(async request => {
   await db.runTransaction(async tx => { const s = await tx.get(ref); if (!s.exists || s.data()!.customerUid !== request.auth!.uid) throw new HttpsError('not-found', 'Booking not found');
     if (s.data()!.status !== 'APPROVED_AWAITING_ADVANCE') throw new HttpsError('failed-precondition', 'Booking is not awaiting advance');
     tx.update(ref, { utr: utr.trim(), status: 'UTR_SUBMITTED', utrSubmittedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }); });
-  await audit(request.auth.uid, 'UTR_SUBMITTED', String(bookingId)); return { status: 'UTR_SUBMITTED' };
+  await audit(request.auth!.uid, 'UTR_SUBMITTED', String(bookingId)); return { status: 'UTR_SUBMITTED' };
 });
 
 export const verifyAdvance = onCall(async request => {
@@ -173,14 +173,14 @@ export const verifyAdvance = onCall(async request => {
     const b = s.data()!; if (amountPaise < b.advanceDuePaise) throw new HttpsError('failed-precondition', 'Verified advance is below required amount');
     tx.update(ref, { status: 'ADVANCE_VERIFIED_CONFIRMED', advancePaidPaise: amountPaise, balanceDuePaise: Math.max(0, b.totalPaise - amountPaise), advanceVerifiedBy: request.auth!.uid, advanceVerifiedAt: FieldValue.serverTimestamp(), paymentMethod: paymentMethod || 'UPI', updatedAt: FieldValue.serverTimestamp() });
     const payment = db.collection('payments').doc(); tx.set(payment, { bookingId, customerUid: b.customerUid, amountPaise, type: 'ADVANCE', verifiedBy: request.auth!.uid, createdAt: FieldValue.serverTimestamp() }); });
-  await audit(request.auth.uid, 'ADVANCE_VERIFIED', String(bookingId)); return { status: 'ADVANCE_VERIFIED_CONFIRMED' };
+  await audit(request.auth!.uid, 'ADVANCE_VERIFIED', String(bookingId)); return { status: 'ADVANCE_VERIFIED_CONFIRMED' };
 });
 
 export const assignStaff = onCall(async request => {
   requireRole(request, 'admin'); const { bookingId, staffUid } = request.data;
   const staff = await db.collection('users').doc(String(staffUid)).get(); if (!staff.exists || staff.data()?.role !== 'staff' || staff.data()?.active !== true) throw new HttpsError('failed-precondition', 'Active staff account required');
   const ref = db.collection('bookings').doc(String(bookingId)); await db.runTransaction(async tx => { const s=await tx.get(ref); if(!s.exists || s.data()!.status!=='ADVANCE_VERIFIED_CONFIRMED') throw new HttpsError('failed-precondition','Only confirmed bookings can be assigned'); tx.update(ref,{assignedStaffUid:staffUid,status:'ASSIGNED',assignedBy:request.auth!.uid,assignedAt:FieldValue.serverTimestamp()}); });
-  await audit(request.auth.uid,'STAFF_ASSIGNED',String(bookingId),{staffUid}); return {status:'ASSIGNED'};
+  await audit(request.auth!.uid,'STAFF_ASSIGNED',String(bookingId),{staffUid}); return {status:'ASSIGNED'};
 });
 
 
@@ -188,7 +188,7 @@ export const assignStaff = onCall(async request => {
 export const recordBalanceSettlement = onCall(async request => {
   requireRole(request,'admin'); const {bookingId,amountPaise,method}=request.data; if(!Number.isInteger(amountPaise)||amountPaise<=0) throw new HttpsError('invalid-argument','Settlement amount required');
   const ref=db.collection('bookings').doc(String(bookingId)); await db.runTransaction(async tx=>{const s=await tx.get(ref); if(!s.exists) throw new HttpsError('not-found','Booking not found'); const b=s.data()!; if(amountPaise < b.balanceDuePaise) throw new HttpsError('failed-precondition','Settlement does not cover outstanding balance'); tx.update(ref,{balancePaidPaise:amountPaise,balanceDuePaise:0,status:'COMPLETED',balanceMethod:method||'UPI_OR_CASH',settledBy:request.auth!.uid,settledAt:FieldValue.serverTimestamp()}); const p=db.collection('payments').doc(); tx.set(p,{bookingId,customerUid:b.customerUid,amountPaise,type:'BALANCE',method,verifiedBy:request.auth!.uid,createdAt:FieldValue.serverTimestamp()});});
-  await audit(request.auth.uid,'BALANCE_SETTLED',String(bookingId)); return {status:'COMPLETED'};
+  await audit(request.auth!.uid,'BALANCE_SETTLED',String(bookingId)); return {status:'COMPLETED'};
 });
 
-export const createExpense = onCall(async request => { requireRole(request,'admin'); const d=request.data; if(!d.title || !Number.isInteger(d.amountPaise) || d.amountPaise<=0 || !d.category) throw new HttpsError('invalid-argument','Expense title, category and amount required'); const ref=await db.collection('expenses').add({...d,createdBy:request.auth!.uid,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()}); await audit(request.auth.uid,'EXPENSE_CREATED',ref.id); return {expenseId:ref.id}; });
+export const createExpense = onCall(async request => { requireRole(request,'admin'); const d=request.data; if(!d.title || !Number.isInteger(d.amountPaise) || d.amountPaise<=0 || !d.category) throw new HttpsError('invalid-argument','Expense title, category and amount required'); const ref=await db.collection('expenses').add({...d,createdBy:request.auth!.uid,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()}); await audit(request.auth!.uid,'EXPENSE_CREATED',ref.id); return {expenseId:ref.id}; });
