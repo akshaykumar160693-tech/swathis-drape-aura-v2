@@ -1,9 +1,11 @@
 package com.swathisdrapeaura.app
 
 import io.github.jan.supabase.createSupabaseClient
-import io.github.jan.supabase.gotrue.GoTrue
-import io.github.jan.supabase.gotrue.OtpType
-import io.github.jan.supabase.gotrue.providers.builtin.Phone
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.OtpType
+import io.github.jan.supabase.auth.providers.builtin.OTP
+import io.github.jan.supabase.auth.providers.builtin.Phone
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.json.JsonObject
@@ -22,29 +24,30 @@ internal object SupabaseAdminAuth {
             supabaseUrl = BuildConfig.SUPABASE_URL,
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         ) {
-            install(GoTrue)
+            install(Auth)
             install(Postgrest)
         }
     }
 
     suspend fun sendOtp(phoneE164: String) {
-        client.gotrue.sendOtpTo(Phone) {
-            phoneNumber = phoneE164
+        client.auth.signInWith(OTP) {
+            phone = phoneE164
+            createUser = false
         }
     }
 
     suspend fun verifyOtp(phoneE164: String, token: String) {
-        client.gotrue.verifyPhoneOtp(
+        client.auth.verifyPhoneOtp(
             type = OtpType.Phone.SMS,
-            phoneNumber = phoneE164,
+            phone = phoneE164,
             token = token
         )
         requireAdminMembership()
     }
 
     suspend fun signInWithPassword(phoneE164: String, password: String) {
-        client.gotrue.loginWith(Phone) {
-            phoneNumber = phoneE164
+        client.auth.signInWith(Phone) {
+            phone = phoneE164
             this.password = password
         }
         requireAdminMembership()
@@ -55,7 +58,7 @@ internal object SupabaseAdminAuth {
     }.isSuccess
 
     private suspend fun requireAdminMembership() {
-        val userId = client.gotrue.currentSessionOrNull()?.user?.id
+        val userId = client.auth.currentSessionOrNull()?.user?.id
             ?: error("No authenticated Supabase session was created.")
         val memberships = client.postgrest.from("media_admins").select {
             filter { eq("user_id", userId) }
@@ -66,6 +69,6 @@ internal object SupabaseAdminAuth {
     }
 
     suspend fun signOut() {
-        client.gotrue.logout()
+        client.auth.signOut()
     }
 }
