@@ -154,6 +154,7 @@ private fun AuraDemoApp() {
     var savedCategory by remember { mutableStateOf("All") }
     val services = remember { mutableStateListOf<BoutiqueService>() }
     val bookings: SnapshotStateList<PreviewBooking> = remember { mutableStateListOf() }
+    val payments = remember { mutableStateListOf<RemotePayment>() }
     val expenses = remember { mutableStateListOf<PreviewExpense>() }
     val staff = remember { mutableStateListOf<PreviewStaff>() }
     val offers = remember { mutableStateListOf<PreviewOffer>() }
@@ -225,6 +226,8 @@ private fun AuraDemoApp() {
             expenses.addAll(snapshot.expenses.map { it.toPreviewExpense() })
             bookings.clear()
             bookings.addAll(snapshot.bookings.map { it.toPreviewBooking(serviceMap) })
+            payments.clear()
+            payments.addAll(snapshot.payments)
             if (selectedBookingId.isBlank() || bookings.none { it.id == selectedBookingId }) {
                 selectedBookingId = bookings.firstOrNull()?.id.orEmpty()
             }
@@ -291,6 +294,10 @@ private fun AuraDemoApp() {
                             ?: error("Choose an active team member from the live staff directory.")
                         businessDataSource.assignStaff(backendId, requireNotNull(assigned.backendId))
                     }
+                    updated.status == "In Progress" ->
+                        businessDataSource.startService(backendId)
+                    updated.status == "Completed – Awaiting Balance" ->
+                        businessDataSource.completeService(backendId)
                     updated.status == "Completed – Balance Settled" ->
                         businessDataSource.settleBalance(backendId, original.balance.toLong() * 100L, updated.balanceMethod.ifBlank { balancePaymentMethod })
                     updated.status == "Cancellation Requested" ->
@@ -526,8 +533,7 @@ private fun AuraDemoApp() {
         if (cart.isEmpty()) { notify("Add at least one saree and service first"); page = Page.SERVICES; return }
         if (!cancellationAccepted) { notify("Please accept the cancellation and refund policy"); return }
         if (customerName.trim().length < 3 || customerName.trim().equals("Guest Customer", ignoreCase = true) ||
-            phone.filter { it.isDigit() }.takeLast(10).length != 10 ||
-            phone.filter { it.isDigit() }.takeLast(10) == "9876543210") {
+            phone.filter { it.isDigit() }.takeLast(10).length != 10) {
             notify("Add your real name and 10-digit mobile number in My Account before booking.")
             page = Page.PROFILE
             return
@@ -898,11 +904,22 @@ private fun AuraDemoApp() {
 
                     Page.ADMIN_DASHBOARD -> AdminDashboard(bookings, revenue, collected, outstanding, expenseTotal, profit, { page = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) })
                     Page.ADMIN_BOOKINGS -> AdminBookingsScreen(bookings, selectedFilter, { selectedFilter = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) }, { b, status -> updateBooking(b.copy(status = status)) })
-                    Page.ADMIN_BOOKING_DETAIL -> currentBooking?.let { b -> AdminBookingDetailScreen(b, staff.map { it.name }, { updateBooking(b.copy(status = "Approved – Awaiting Advance")) { page = Page.ADMIN_BOOKINGS } }, { updateBooking(b.copy(status = "Rejected")) { page = Page.ADMIN_BOOKINGS } }, { page = Page.STAFF_ASSIGNMENT }, { page = Page.CANCELLATION_REVIEW }, { page = Page.RESCHEDULE_REVIEW }, { page = Page.PAYMENTS }) } ?: EmptyScreen("Select a booking")
+                    Page.ADMIN_BOOKING_DETAIL -> currentBooking?.let { b -> AdminBookingDetailScreen(
+                        b,
+                        staff.filter { it.active }.map { it.name },
+                        { updateBooking(b.copy(status = "Approved – Awaiting Advance")) { page = Page.ADMIN_BOOKINGS } },
+                        { updateBooking(b.copy(status = "Rejected")) { page = Page.ADMIN_BOOKINGS } },
+                        { page = Page.STAFF_ASSIGNMENT },
+                        { page = Page.CANCELLATION_REVIEW },
+                        { page = Page.RESCHEDULE_REVIEW },
+                        { page = Page.PAYMENTS },
+                        { updateBooking(b.copy(status = "In Progress")) },
+                        { updateBooking(b.copy(status = "Completed – Awaiting Balance")) }
+                    ) } ?: EmptyScreen("Select a booking")
                     Page.CALENDAR -> CalendarAvailabilityScreen(bookings, slotCapacity, { slotCapacity = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) })
                     Page.STAFF_ASSIGNMENT -> currentBooking?.let { b -> StaffAssignmentScreen(b, staff.filter { it.active }, { name -> updateBooking(b.copy(staff = name, status = "Assigned")) { page = Page.ADMIN_BOOKINGS } }, { page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("Select a booking before assigning staff")
                     Page.PAYMENTS -> PaymentVerificationScreen(bookings, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) }, { b -> updateBooking(b.copy(status = "Advance Verified – Confirmed")) { page = Page.PAYMENT_LEDGER } }, { b -> updateBooking(b.copy(status = "Approved – Awaiting Advance", utr = "")) })
-                    Page.PAYMENT_LEDGER -> PaymentLedgerScreen(bookings, balancePaymentMethod, { balancePaymentMethod = it }, { b, method -> updateBooking(b.copy(status = "Completed – Balance Settled", balanceSettled = true, balanceCollected = b.balance, balanceMethod = method)) { page = Page.PAYMENT_LEDGER } })
+                    Page.PAYMENT_LEDGER -> PaymentLedgerScreen(bookings, payments, balancePaymentMethod, { balancePaymentMethod = it }, { b, method -> updateBooking(b.copy(status = "Completed – Balance Settled", balanceSettled = true, balanceCollected = b.balance, balanceMethod = method)) { page = Page.PAYMENT_LEDGER } })
                     Page.EXPENSES -> ExpensesManagementScreen(
                         expenses,
                         save = { item -> saveExpense(item) },
@@ -2090,15 +2107,17 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         }
     }
 }
-@Composable private fun AdminBookingDetailScreen(b: PreviewBooking, staff: List<String>, approve: () -> Unit, reject: () -> Unit, assign: () -> Unit, cancellation: () -> Unit, reschedule: () -> Unit, verifyPayment: () -> Unit) {
+@Composable private fun AdminBookingDetailScreen(b: PreviewBooking, staff: List<String>, approve: () -> Unit, reject: () -> Unit, assign: () -> Unit, cancellation: () -> Unit, reschedule: () -> Unit, verifyPayment: () -> Unit, startService: () -> Unit, completeService: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Booking Approval", b.id)
         AuraCard("Customer & appointment") { Text(b.customer, color = PrimaryText, fontWeight = FontWeight.Bold); Text(b.phone, color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("${b.date} · ${b.slot}", color = SecondaryText); Text("${b.location} · ${b.address}", color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("Instructions: ${b.instructions.ifBlank { "None" }}", fontSize = 11.sp) }
         AuraCard("Requested services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", money(it.service.price)) }; Divider(); PriceRow("Subtotal", money(b.subtotal)); PriceRow("Travel", money(b.travel)); PriceRow("Total", money(b.total), true); PriceRow("Advance due (20%)", money(b.advance)) }
-        AuraCard("Staff availability") { staff.forEach { Text("•  $it · demo staff profile", color = SecondaryText, fontSize = 11.sp) } }
+        AuraCard("Team availability") { if (staff.isEmpty()) Text("No team members configured yet.", color = SecondaryText, fontSize = 11.sp) else staff.forEach { Text("•  $it", color = SecondaryText, fontSize = 11.sp) } }
         if (b.status == "Request Submitted") { PrimaryAction("Approve booking", approve); SecondaryAction("Reject booking", reject) }
         if (b.status == "UTR Submitted – Awaiting Verification") PrimaryAction("Verify submitted UTR", verifyPayment)
         if (b.status.contains("Confirmed") || b.status == "Assigned") PrimaryAction("Assign / Reassign staff", assign)
+        if (b.status == "Assigned") PrimaryAction("Mark service started", startService)
+        if (b.status == "Assigned" || b.status == "In Progress") PrimaryAction("Mark service completed", completeService)
         if (b.status == "Cancellation Requested") PrimaryAction("Review cancellation request", cancellation)
         if (b.status == "Reschedule Requested") PrimaryAction("Review reschedule request", reschedule)
         Text("Approval does not collect payment. Customer must submit UTR and admin must verify it manually.", color = AccentRose, fontSize = 11.sp)
@@ -2134,7 +2153,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         pending.forEach { b -> AuraCard(b.id, "${b.customer} · ${b.date}") { StatusPill(b.status); Text("UTR: ${b.utr}", color = PrimaryText, fontWeight = FontWeight.Bold); PriceRow("Claimed advance", money(b.advance)); Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { OutlinedButton(onClick = { open(b) }, modifier = Modifier.weight(1f)) { Text("Details", fontSize = 10.sp) }; Button(onClick = { verify(b) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = OnChampagne)) { Text("Verify", fontSize = 10.sp) } }; TextButton(onClick = { reject(b) }) { Text("Reject UTR / request correction", color = AccentRose) } } }
     }
 }
-@Composable private fun PaymentLedgerScreen(bookings: List<PreviewBooking>, method: String, onMethod: (String) -> Unit, settle: (PreviewBooking, String) -> Unit) {
+@Composable private fun PaymentLedgerScreen(bookings: List<PreviewBooking>, payments: List<RemotePayment>, method: String, onMethod: (String) -> Unit, settle: (PreviewBooking, String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Payment Ledger", "Separate booking value, advance, balance, refunds and collected cash.")
         AuraCard("Balance settlement method") {
@@ -2143,11 +2162,26 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         }
         val verified = bookings.filter { it.status.contains("Advance Verified") || it.status == "Assigned" || it.status in listOf("Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled") }
         verified.forEach { b -> AuraCard(b.id, b.customer) {
-            PriceRow("Booking value", money(b.total)); PriceRow("Advance received", money(b.advance)); PriceRow("Balance due", money(if (b.balanceSettled) 0 else b.balance))
+            PriceRow("Booking value", money(b.total))
+            PriceRow("Advance received", money(b.advance))
+            PriceRow("Balance due", money(if (b.balanceSettled) 0 else b.balance))
             if (!b.balanceSettled && b.status == "Completed – Awaiting Balance") PrimaryAction("Record balance settlement", { settle(b, method) })
             else if (b.balanceSettled) { StatusPill("Balance Settled · ${b.balanceMethod}"); PriceRow("Balance received", money(b.balanceCollected), true) }
             else StatusPill("Awaiting service completion")
         } }
+        AuraCard("Verified transaction history", "Advance, balance and refund entries recorded by Admin") {
+            if (payments.isEmpty()) EmptyScreen("No payment transactions recorded yet")
+            payments.take(100).forEach { payment ->
+                val booking = bookings.firstOrNull { it.backendId == payment.bookingId }
+                PriceRow(
+                    "${payment.paymentType} · ${booking?.id ?: payment.bookingId.take(8)}",
+                    money((payment.amountPaise / 100L).toInt())
+                )
+                Text("${payment.method} · ${payment.createdAt}", color = SecondaryText.copy(.6f), fontSize = 9.sp)
+                if (payment.reference.isNotBlank()) Text("Reference: ${payment.reference}", color = SecondaryText, fontSize = 10.sp)
+                Divider(color = BorderSubtle.copy(.4f))
+            }
+        }
         Text("Cash / UPI balance settlement is recorded by Admin. Staff cannot view or collect financial information.", color = AccentRose, fontSize = 10.sp)
     }
 }
