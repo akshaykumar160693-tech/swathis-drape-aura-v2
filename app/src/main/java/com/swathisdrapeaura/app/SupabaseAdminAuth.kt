@@ -67,6 +67,12 @@ internal object SupabaseAdminAuth {
         }
     }
 
+    suspend fun ensureCustomerSession() {
+        if (client.auth.currentSessionOrNull() == null) {
+            client.auth.signInAnonymously()
+        }
+    }
+
     suspend fun signOut() {
         client.auth.signOut()
     }
