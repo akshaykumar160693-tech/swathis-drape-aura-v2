@@ -393,7 +393,7 @@ private fun AuraDemoApp() {
             return
         }
         persistBusinessChange(if (approved) "Reschedule approved." else "Reschedule rejected.") {
-            businessDataSource.reviewReschedule(backendId, approved)
+            businessDataSource.reviewReschedule(backendId, approved, if (approved) toIsoBookingDate(eventDate) else null, if (approved) timeSlot else null)
         }
     }
 
