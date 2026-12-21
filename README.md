@@ -5,7 +5,7 @@
 **Stack:** Kotlin · Jetpack Compose · Material 3  
 **Build:** Android Gradle Plugin 8.9.2 · Gradle 8.11.1 wrapper · compile/target SDK 35 · min SDK 26
 
-This repository contains a single-APK Android **design and workflow preview** for the approved Swathi's Drape Aura screens. It uses local illustrative data so the customer, admin, staff and BI journeys can be explored without waiting for Firebase or WhatsApp credentials.
+This repository contains a single-APK Android **design and workflow preview** for the approved Swathi's Drape Aura screens. It uses local illustrative data for customer and business Admin journeys. Admin sign-in is handled by Supabase Auth; media administration is connected to the existing Supabase project.
 
 The approved design boards supplied by the owner are retained unchanged in `design-reference/approved-originals/`. They are the visual acceptance references, not live data sources.
 
@@ -17,19 +17,15 @@ Splash, onboarding, simulated phone login / guest entry, home with a five-slide 
 
 ### Owner / Admin workspace
 
-Dashboard, booking list and filters, booking detail, approve/reject, calendar and slot capacity, staff assignment/reassignment, UTR verification/rejection, payment ledger and Cash/UPI balance settlement, refund review and recording, expenses add/edit/delete, category/date/vendor/payment method/recurring flag/receipt picker and Paid/Pending status, customer directory and history, services/pricing add/adjust/enable, discount-configurable offers, editable five-slide carousel, local banner/gallery/testimonial/FAQ content lists, staff create/activate/leave availability, booking CSV file export, reports, BI, settings and audit history.
-
-### Staff workspace
-
-Staff dashboard, assigned task list, assigned appointment detail, customer contact, address navigation, accepted/travelling/arrived/in-progress/completed progression, completion photo picker and schedule. The staff preview does not display payment, revenue, refunds, expense or CRM details.
+Dashboard, booking list and filters, booking detail, approve/reject, calendar and slot capacity, UTR verification/rejection, payment ledger and Cash/UPI balance settlement, refund review and recording, expenses add/edit/delete, category/date/vendor/payment method/recurring flag/receipt picker and Paid/Pending status, customer directory and history, services/pricing add/adjust/enable, discount-configurable offers, editable five-slide carousel, local banner/gallery/testimonial/FAQ content lists, booking CSV file export, reports, BI, settings and audit history.
 
 ### Business Intelligence
 
-Overview, Revenue, Bookings, Services, Customers, Marketing, Staff, Expenses, Forecast and Alerts tabs. BI figures shown on the approved BI board are illustrative, kept separate from the operational demo booking list.
+Overview, Revenue, Bookings, Services, Customers, Marketing, Expenses, Forecast and Alerts tabs. BI figures shown on the approved BI board are illustrative, kept separate from the operational demo booking list.
 
 ## Demo journeys to try
 
-Open `PREVIEW_GUIDE.md` for a click-by-click walkthrough. A ready-to-use customer booking (`SDA-2026-0848`) is seeded in **Approved – Awaiting Advance** so you can try the advance/UTR flow immediately. An admin UTR-verification example (`SDA-2026-0841`), an admin request awaiting approval (`SDA-2026-0845`) and a staff-assigned appointment (`SDA-2026-0847`) are also seeded.
+Open `PREVIEW_GUIDE.md` for a click-by-click walkthrough. A ready-to-use customer booking (`SDA-2026-0848`) is seeded in **Approved – Awaiting Advance** so you can try the advance/UTR flow immediately. An admin UTR-verification example (`SDA-2026-0841`), an admin request awaiting approval (`SDA-2026-0845`) and a confirmed appointment (`SDA-2026-0847`) are also seeded.
 
 All demo state lives in Compose memory. Changes are lost when the app process is stopped or the app is reinstalled.
 
@@ -68,8 +64,8 @@ This is a **debug APK**, not a signed production release.
 
 This deliverable is a local-data design/flow preview, **not a production-connected app**:
 
-- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments, most admin data and staff workflows remain local preview data. The broader `functions/` and booking rules are starter scaffolding and need production security review before use. See `FIREBASE_MEDIA_SETUP.md`.
-- The login and role switch are simulation controls. UI role separation is for preview only; it is not server-enforced security.
+- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments, reporting, and most Admin business data remain local preview data. The `functions/` and Firestore booking rules are starter scaffolding and need production security review before use. Admin phone authentication and media administration use Supabase; see `SUPABASE_MEDIA_SETUP.md`.
+- Admin login is authenticated by Supabase using phone SMS OTP or phone/password. The signed-in Auth user ID must be present in `public.media_admins`. The customer login / guest flow remains a preview control.
 - Customer WhatsApp messages are represented in screen copy only. No WhatsApp provider is configured and no message is sent.
 - The UPI ID and QR on the advance screen are explicitly demo placeholders. Do not send money to them.
 - UTR and completion images are selected locally for the preview; they are not uploaded to Storage.
@@ -78,11 +74,11 @@ This deliverable is a local-data design/flow preview, **not a production-connect
 - The Compose layouts have been revised to more closely follow the approved boards: editorial serif headings, plum/burgundy shell and system bars, ivory surface, champagne accents, photo-led cards, image-based service rows, a five-slide hero, a revenue line chart, donut charts, a booking funnel and BI service thumbnails. The root hamburger now opens workspace-specific navigation. Admin edits to the banner headline/caption, gallery titles, testimonials and FAQs feed the corresponding customer preview screens. The configured demo travel charge is reflected in the location and booking summary screens. Services can be renamed, repriced, enabled and disabled in the admin preview. Exact pixel equivalence is still not certified: no Android emulator/device screenshot comparison could be run in this environment, and source font files / original photo assets were not supplied.
 - BI figures are fixed sample data from the approved BI board; operational summary figures are calculated from local demo bookings. These are separate datasets and must not be used for accounting.
 - Cancellation time windows and refund percentages are deliberately not hard-coded; the owner must configure the final policy.
-- The expense editor, content editor, service editor, travel-charge setting and booking CSV save path are local-device demo functions; no server persistence is active. No actual payment processing, availability transaction, WhatsApp messaging, Firebase role security, historical BI or production audit persistence is active.
+- The expense editor, content editor, service editor, travel-charge setting and booking CSV save path are local-device demo functions; no server persistence is active. No actual payment processing, availability transaction, WhatsApp messaging, historical BI or production audit persistence is active.
 
 ## Production work still required
 
-Configure Firebase and secure custom claims; connect repositories and Firestore listeners; implement server-validated slot capacity and lifecycle transitions; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
+Finish Supabase persistence and server-side authorization for bookings, payments and business data; implement server-validated slot capacity and lifecycle transitions; configure and test the SMS provider for Admin authentication; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
 
 ## Design references
 
@@ -94,4 +90,4 @@ Palette: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F8EFE7
 
 ## Free image management
 
-See [FIREBASE_MEDIA_SETUP.md](FIREBASE_MEDIA_SETUP.md) for the GitHub-hosted image workflow. Firebase Storage is not used for marketing images.
+See [SUPABASE_MEDIA_SETUP.md](SUPABASE_MEDIA_SETUP.md) for Supabase Auth and media setup. Firebase Storage is not used for marketing images.
