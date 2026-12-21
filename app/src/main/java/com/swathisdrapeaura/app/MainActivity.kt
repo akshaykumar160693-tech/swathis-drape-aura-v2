@@ -203,7 +203,7 @@ private fun AuraDemoApp() {
     var activeDateRange by remember { mutableStateOf("This Month") }
     var adminSessionResolved by remember { mutableStateOf(false) }
 
-    fun notify(message: String) { toast = message; audit.add(0, message) }
+    fun notify(message: String) { toast = message }
     fun booking(id: String): PreviewBooking? = bookings.firstOrNull { it.id == id }
 
     suspend fun refreshBusinessData() {
@@ -230,6 +230,8 @@ private fun AuraDemoApp() {
             }
             slotCapacity = snapshot.slotCapacity
             travelCharge = snapshot.travelChargeRupees
+            audit.clear()
+            audit.addAll(snapshot.auditEvents)
             businessDataLoaded = true
         } catch (error: Throwable) {
             notify(error.message ?: "Unable to load live business data from Supabase.")
@@ -420,8 +422,8 @@ private fun AuraDemoApp() {
             }
         }
         csvPayload = rows
-        csvExportLauncher.launch("Swathis_Drape_Aura_Bookings_Demo.csv")
-        notify("Choose a location to save the demo booking CSV")
+        csvExportLauncher.launch("Swathis_Drape_Aura_Bookings.csv")
+        notify("Choose a location to save the booking CSV")
     }
     fun openBooking(b: PreviewBooking, destination: Page = Page.BOOKING_DETAIL) {
         selectedBookingId = b.id; utr = b.utr; page = destination
@@ -1605,7 +1607,7 @@ private fun galleryAssetId(index: Int): String = listOf(
             if (isAdmin) SecondaryAction("Sign out from Admin", logoutAdmin)
             else SecondaryAction("Login as Admin", login)
         }
-        Text("Guest browsing is available without signing in. Admin access requires verified Firebase authentication.", color = AccentRose, fontSize = 10.sp)
+        Text("Guest browsing is available without signing in. Admin access requires verified Supabase authentication.", color = AccentRose, fontSize = 10.sp)
     }
 
     if (showMembershipDialog) {
@@ -2293,7 +2295,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 }
 @Composable private fun ReportsScreen(bookings: List<PreviewBooking>, revenue: Int, collected: Int, outstanding: Int, expenses: Int, profit: Int, export: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenTitle("Reports & Exports", "Operational summaries and finance reports · demo records")
+        ScreenTitle("Reports & Exports", "Operational summaries from the current business records")
         listOf("Total booking value" to money(bookings.sumOf { it.total }), "Completed revenue" to money(revenue), "Advance collected" to money(collected), "Outstanding balance" to money(outstanding), "Operating expenses" to money(expenses), "Operating result" to money(profit)).forEach { (a, b) -> AuraCard(a) { Text(b, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 20.sp) } }
         PrimaryAction("Export CSV (demo)", export)
     }
@@ -2308,7 +2310,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         AuraCard("Travel charges") {
             FormField(travelInput, { travelInput = it }, "Default home-service travel charge in ₹", numeric = true)
             PrimaryAction("Save travel charge", { travelInput.toIntOrNull()?.takeIf { it >= 0 }?.let(onTravelCharge) })
-            Text("The saved demo charge is reflected in the location screen and booking summary. Admin can still review the final amount.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
+            Text("The server-side travel charge is applied automatically to home-service bookings.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
         }
         MenuRow("Cancellation & refund policy", "Review current preview policy", policy)
         listOf("WhatsApp Business provider configuration", "Language: English / Tamil", "Branch management", "Backup and data export", "Privacy and terms").forEach { Text("•  $it · integration / configuration pending", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp)) }
@@ -2316,8 +2318,8 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 }
 @Composable private fun AuditScreen(events: List<String>) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        ScreenTitle("Audit History", "Recent demo actions and booking-state changes.")
-        events.forEachIndexed { i, e -> AuraCard("${i + 1}. $e", "Preview audit event") { Text("Local demo event · not written to a server", color = SecondaryText.copy(.55f), fontSize = 10.sp) } }
+        ScreenTitle("Audit History", "Recent server-recorded business and booking events.")
+        events.forEachIndexed { i, e -> AuraCard("${i + 1}. $e", "Recorded by Supabase") { Text("Server audit event", color = SecondaryText.copy(.55f), fontSize = 10.sp) } }
     }
 }
 @Composable private fun AdminMoreScreen(navigate: (Page) -> Unit) {
