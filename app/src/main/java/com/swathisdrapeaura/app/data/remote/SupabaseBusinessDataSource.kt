@@ -171,6 +171,16 @@ class SupabaseBusinessDataSource(
         )
     }
 
+    suspend fun rejectAdvance(bookingId: String, reason: String = "") {
+        client.postgrest.rpc(
+            "admin_reject_advance",
+            buildJsonObject {
+                put("p_booking_id", bookingId)
+                put("p_reason", reason)
+            }
+        )
+    }
+
     suspend fun verifyAdvance(bookingId: String, amountPaise: Long, method: String = "UPI") {
         client.postgrest.rpc(
             "admin_verify_advance",
@@ -297,6 +307,21 @@ class SupabaseBusinessDataSource(
             put("setting_key", "travel_charge_paise")
             put("setting_value", buildJsonObject { put("amountPaise", travelChargeRupees.coerceAtLeast(0) * 100) })
         })
+    }
+
+    suspend fun updateExpense(expense: ExpenseRequest, id: String) {
+        client.postgrest.from("expenses").update({
+            set("title", expense.title)
+            set("category", expense.category)
+            set("expense_date", expense.expenseDate)
+            set("amount_paise", expense.amountPaise)
+            set("status", expense.status)
+            set("vendor", expense.vendor)
+            set("payment_method", expense.paymentMethod)
+            set("recurring", expense.recurring)
+            set("receipt_path", expense.receiptPath)
+            set("notes", expense.notes)
+        }) { filter { eq("id", id) } }
     }
 
     suspend fun updateExpenseStatus(id: String, status: String) {
