@@ -13,7 +13,7 @@ The approved design boards supplied by the owner are retained unchanged in `desi
 
 ### Customer workspace
 
-Splash, onboarding, simulated phone login / guest entry, home with a five-slide auto-advancing carousel, service catalogue with sample saree imagery, search and categories, service detail, style discovery, image-led sample gallery, configurable local offers, FAQ, wishlist, profile, saved addresses, multi-saree booking cart, date and slot selection, home/studio location, address and instructions, offer selection and itemised booking summary, policy acceptance, request submission, booking history and details, approval state, demo UPI instructions, UTR submission with optional local image picker, timeline, cancellation request, reschedule request, feedback and rating.
+Splash, onboarding and guest entry, home with a five-slide auto-advancing carousel, service catalogue with sample saree imagery, search and categories, service detail, style discovery, image-led sample gallery, configurable local offers, FAQ, wishlist, profile, saved addresses, multi-saree booking cart, date and slot selection, home/studio location, address and instructions, offer selection and itemised booking summary, policy acceptance, request submission, booking history and details, approval state, demo UPI instructions, UTR submission with optional local image picker, timeline, cancellation request, reschedule request, feedback and rating.
 
 ### Owner / Admin workspace
 
@@ -64,7 +64,7 @@ This is a **debug APK**, not a signed production release.
 
 This deliverable is a local-data design/flow preview, **not a production-connected app**:
 
-- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments, most admin data and staff workflows remain local preview data. The broader `functions/` and booking rules are starter scaffolding and need production security review before use. See `FIREBASE_MEDIA_SETUP.md`.
+- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments and most Admin operations remain local preview data. The broader `functions/` and booking rules are starter scaffolding and need production security review before use. See `FIREBASE_MEDIA_SETUP.md`.
 - Admin login uses Firebase Phone Authentication (SMS OTP) or a password verified by a callable Cloud Function. The Admin role is server-issued through Firebase custom claims. Configure the password Secret Manager value and Firebase Phone provider by following `ADMIN_AUTH_SETUP.md`. Other booking, payment, content and operations data still use local demo state and are not production-persistent.
 - Customer WhatsApp messages are represented in screen copy only. No WhatsApp provider is configured and no message is sent.
 - The UPI ID and QR on the advance screen are explicitly demo placeholders. Do not send money to them.
