@@ -36,11 +36,13 @@ Configure the account once before testing:
 
 1. Open **Authentication → Users** and locate the existing owner account that is already authorised in `public.media_admins`. Do not create a second Auth user for the same owner; the allowlist is keyed by the Auth user ID.
 2. Add the owner's mobile number to that existing user in international format (`+91` followed by the 10-digit Indian mobile number). Verify/confirm that phone number through the configured SMS flow before using OTP sign-in.
-3. Open **Authentication → Providers → Phone** and enable phone authentication. Configure a supported SMS provider and its credentials in the Supabase Dashboard. SMS delivery can incur provider charges and is subject to provider and Supabase rate limits.
+3. Open **Authentication → Sign In / Providers → Phone** and enable phone authentication. Configure a supported SMS provider and its credentials in the Supabase Dashboard. SMS delivery can incur provider charges and is subject to provider and Supabase rate limits. For an Indian sender, complete the applicable TRAI DLT registration for the sender/header and message template with your SMS provider before live delivery.
 4. Set a strong, unique password on the same Auth user. Use a new password that has not been shared in messages or committed to source control. Supabase Auth manages password hashing and verification.
 5. Keep the existing owner Auth user's UID in `public.media_admins`. After either sign-in method returns a session, the app checks that UID against this allowlist before opening the Admin workspace. An authenticated but non-allowlisted user is signed out and denied access.
 
-The app sends OTP requests with user creation disabled (`create_user = false`), so an unknown phone number cannot create a new owner account. The password is sent only to Supabase Auth over HTTPS; it is never written to Firestore, Postgres application tables, local preferences, source code, or the APK.
+The app sends OTP requests with user creation disabled (`create_user = false`), so an unknown phone number cannot create a new owner account. The app disables OTP entry after five minutes. Supabase's hosted Auth OTP lifetime is configured separately; the hosted default is one hour. To make the server-side OTP lifetime five minutes too, set the project's OTP expiry to **300 seconds** in **Authentication → Sign In / Providers**. Supabase applies that expiry setting to other confirmation/recovery/change/invitation codes as well, so check those flows before changing it. The password is sent only to Supabase Auth over HTTPS; it is never written to Firestore, Postgres application tables, local preferences, source code, or the APK.
+
+Official configuration references: [Supabase Phone Login](https://supabase.com/docs/guides/auth/phone-login), [Password-based Auth](https://supabase.com/docs/guides/auth/passwords), and [Production Security Checklist](https://supabase.com/docs/guides/security/production-checklist).
 
 ## 3. Grant media-admin access
 
