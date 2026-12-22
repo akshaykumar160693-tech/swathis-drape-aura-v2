@@ -47,7 +47,7 @@ Direct customer booking inserts/updates are denied; the approved customer bookin
 
 ## Auth setup and limitations
 
-Admin access requires the same Supabase Auth UUID already in `media_admins`, with the Admin phone confirmed and a password set on that account. Enable the Phone provider. No SMS provider or OTP expiry setting is needed for phone/password sign-in. The migration function is one-use for this Admin identity: it refuses to overwrite any non-empty phone field. Its service-role key remains server-only; never expose a service-role key in the APK.
+Admin access requires the same Supabase Auth UUID already in `media_admins`, with the Admin phone confirmed and a password set on that account. For first-time setup, use the in-app email migration screen; it authenticates the existing email/password identity and calls the protected `migrate-admin-phone` Edge Function. The function verifies the caller JWT, exact Admin UUID and allowlist row, then attaches a phone only if the Auth phone field is empty. It does not change the password or send SMS/OTP. Enable the Phone provider after migration. The service-role key remains server-only; never expose it in the APK.
 
 Guest booking uses Supabase Anonymous Sign-Ins. Enable anonymous sign-ins in Auth Providers and add CAPTCHA/rate limiting before public launch. Anonymous users use the `authenticated` Postgres role; RLS ownership checks restrict their records. Anonymous identities cannot be recovered across sign-out, app-data clearing/reinstall or another device until an account-linking/recovery flow is built.
 
