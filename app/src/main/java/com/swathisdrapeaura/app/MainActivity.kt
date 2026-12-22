@@ -60,7 +60,7 @@ import java.util.Locale
 
 import com.swathisdrapeaura.app.ui.theme.AuraPalette
 import com.swathisdrapeaura.app.domain.model.MediaCollection
-import com.swathisdrapeaura.app.ui.media.GitHubMediaImage
+import com.swathisdrapeaura.app.ui.media.PublishedMediaImage
 import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
 import com.swathisdrapeaura.app.ui.media.rememberPublishedMediaAssets
 import coil.compose.AsyncImage
@@ -808,7 +808,7 @@ private fun AuraDemoApp() {
                                     }
                                 }
                             }
-                            GitHubMediaImage(collection = MediaCollection.BRANDING, assetId = "swathi_drape_aura_logo", contentDescription = "Swathi’s Drape Aura", contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(38.dp))
+                            PublishedMediaImage(collection = MediaCollection.BRANDING, assetId = "swathi_drape_aura_logo", contentDescription = "Swathi’s Drape Aura", contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(38.dp))
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Swathi’s Drape Aura", color = Champagne, fontFamily = FontFamily.Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -1190,7 +1190,7 @@ private fun galleryAssetId(index: Int): String = listOf(
 @Composable private fun ServiceTile(service: BoutiqueService, onOpen: () -> Unit, onSave: () -> Unit, saved: Boolean) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            GitHubMediaImage(
+            PublishedMediaImage(
                 collection = MediaCollection.SERVICES,
                 assetId = serviceArtworkId(service),
                 contentDescription = service.name,
@@ -1244,7 +1244,7 @@ private fun galleryAssetId(index: Int): String = listOf(
 @Composable private fun OnboardingScreen(next: () -> Unit, skip: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(25.dp))) {
-            GitHubMediaImage(collection = MediaCollection.EDITORIAL, assetId = "photo_hero", contentDescription = "Saree styling inspiration", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            PublishedMediaImage(collection = MediaCollection.EDITORIAL, assetId = "photo_hero", contentDescription = "Saree styling inspiration", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(16.dp), horizontalAlignment = Alignment.Start) {
                 Text("SWATHI’S DRAPE AURA", color = Champagne, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 Text("The art of a beautiful drape", color = Color.White, fontFamily = FontFamily.Serif, fontSize = 23.sp, lineHeight = 26.sp)
@@ -1575,7 +1575,7 @@ private fun galleryAssetId(index: Int): String = listOf(
             listOf(Triple("Draping", "draping", services), Triple("Pre-pleating", "prepleating", services), Triple("Bridal looks", "bridal_looks", styles), Triple("Our work", "our_work", gallery)).forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(64.dp).clip(CircleShape)) {
-                        GitHubMediaImage(
+                        PublishedMediaImage(
                             collection = MediaCollection.SERVICES,
                             assetId = item.second,
                             contentDescription = item.first,
@@ -1653,7 +1653,7 @@ private fun galleryAssetId(index: Int): String = listOf(
 @Composable private fun ServiceDetailScreen(service: BoutiqueService, saved: Boolean, toggleSave: () -> Unit, add: () -> Unit, gallery: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Box(Modifier.fillMaxWidth().height(235.dp).clip(RoundedCornerShape(22.dp))) {
-            GitHubMediaImage(
+            PublishedMediaImage(
                 collection = MediaCollection.SERVICES,
                 assetId = serviceArtworkId(service),
                 contentDescription = service.name,
@@ -1695,7 +1695,7 @@ private fun galleryAssetId(index: Int): String = listOf(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        GitHubMediaImage(
+                        PublishedMediaImage(
                             collection = MediaCollection.GALLERY,
                             assetId = artworkIds[index],
                             contentDescription = label,
@@ -1716,7 +1716,7 @@ private fun galleryAssetId(index: Int): String = listOf(
     if (selectedArtwork in artworkIds.indices) {
         Dialog(onDismissRequest = { selectedArtwork = -1 }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                GitHubMediaImage(
+                PublishedMediaImage(
                     collection = MediaCollection.GALLERY,
                     assetId = artworkIds[selectedArtwork],
                     contentDescription = galleryTitles.getOrElse(selectedArtwork) { "Gallery image" },
@@ -2792,7 +2792,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     val artworkId = listOf("photo_hero", "photo_bridal", "photo_promo", "photo_saree_detail")[index % 4]
     AuraCard(name) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            GitHubMediaImage(collection = MediaCollection.EDITORIAL, assetId = artworkId, contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)))
+            PublishedMediaImage(collection = MediaCollection.EDITORIAL, assetId = artworkId, contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(bookings, color = SecondaryText.copy(.68f), fontSize = 10.sp); Text(revenue, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp); ProgressLine("Performance index", (92f - index * 8).coerceAtLeast(35f)) }
         }
     }
