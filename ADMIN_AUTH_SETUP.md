@@ -4,7 +4,7 @@ The Android app now uses Supabase Auth and the existing Supabase project for the
 
 ## Admin authentication
 
-The Admin login is **mobile number + password only**. There is no Admin OTP flow, SMS delivery, passwordless login or in-app phone-linking setup.
+The Admin login is **mobile number + password only**. There is no Admin OTP flow, SMS delivery or passwordless login. A one-time existing-account migration screen is provided only to attach the phone to the already-established email/password Admin identity.
 
 - The app signs in to Supabase Auth using the registered Indian mobile number and password.
 - The phone Auth provider must be enabled in Supabase.
@@ -13,18 +13,18 @@ The Admin login is **mobile number + password only**. There is no Admin OTP flow
 - The app never creates an Admin account and never trusts user-editable metadata for authorization.
 - Customer guest sign-in remains unchanged and continues to use Supabase Anonymous Sign-Ins.
 
-### Existing Admin account migration (one time, outside the app)
+### Existing Admin account migration (one time)
 
-The existing email/password Admin identity must be retained. Do not create a second Auth user.
+The existing email/password Auth identity must be retained. Do not create a second Auth user or edit `auth.users` directly with SQL.
 
-1. In Supabase Dashboard → Authentication → Users, locate the existing Admin Auth user and note its UUID.
-2. Confirm that exact UUID is already present in `public.media_admins`. Do not add a different/new UUID to work around a login failure.
-3. Verify the owner-controlled mobile number out of band before attaching it to the existing Auth user. The phone number must be unique and confirmed on that same Auth identity.
-4. If the existing Auth user already has the correct confirmed phone, no account migration is required.
-5. If the phone needs to be attached without SMS/OTP, use a trusted, access-controlled server-side Supabase Auth Admin operation to update that existing user by UUID and set `phone` plus `phone_confirm: true`. This operation must run only in a secure server environment using a secret/service-role credential. Never place that credential in Android, Git, `local.properties`, or this chat.
-6. Re-check that the Auth UUID is unchanged and still matches the `media_admins` row. Then enable the Phone provider and test the Admin phone/password login.
+1. Open the Admin login screen and choose **First-time setup? Link existing Admin account**.
+2. Enter the intended 10-digit mobile number, the email used by the current Admin account, and its existing email password.
+3. The Android app signs in using the existing email identity, checks its UUID against `public.media_admins`, and calls the protected `migrate-admin-phone` Edge Function with that user's short-lived access token.
+4. The Edge Function independently verifies the caller's JWT, requires the exact existing Admin UUID and exactly one matching `media_admins` row, and only attaches a phone if the Auth user's phone field is still empty. It sets `phone_confirm: true` through the server-side Auth Admin API. It does not accept an arbitrary user ID and cannot replace a phone that is already set.
+5. The existing email and password remain unchanged. The function sends no OTP/SMS. After setup, sign in through the normal mobile-number + password form.
+6. Confirm the Auth UUID remains unchanged and that the same UUID is still in `media_admins`.
 
-Do not edit `auth.users` directly with SQL. Do not expose an Admin API endpoint that allows arbitrary phone changes or user IDs; if a temporary migration function is used, restrict it to a trusted operator, validate the exact existing Auth UUID and verified owner phone, log the operation, and remove/disable it after migration.
+The function is deployed with JWT verification enabled. Its service-role credential is used only inside the Supabase Edge Function and is never put in Android, Git, `local.properties`, or this chat. Disable or remove the migration function after the owner has completed and tested the one-time setup.
 
 Supabase supports phone/password authentication when Phone Auth is enabled. Supabase's Auth Admin API can update a user and mark a phone as confirmed, but this privileged operation is server-only. See the official Supabase documentation:
 - [Phone + password authentication](https://supabase.com/docs/guides/auth/passwords)
@@ -74,7 +74,7 @@ The app does not collect funds or verify UPI transactions automatically. Custome
 ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 ~~~
 
-The Admin login rule tests cover Indian E.164 formatting, invalid mobile numbers, login-button eligibility when a password is present, and Admin allowlist requirements.
+The Admin login rule tests cover Indian E.164 formatting, invalid mobile numbers, phone/password login eligibility, existing-account migration eligibility, and Admin allowlist requirements.
 
 Test on a real Android device after completing the setup above:
 
