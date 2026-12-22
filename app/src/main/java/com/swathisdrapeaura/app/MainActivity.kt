@@ -153,6 +153,9 @@ private fun AuraDemoApp() {
     var savedSearch by remember { mutableStateOf("") }
     var savedCategory by remember { mutableStateOf("All") }
     val services = remember { mutableStateListOf<BoutiqueService>() }
+    // Customer browsing is never blank while Supabase is unavailable: start with the
+    // same six APK catalogue records used before the backend integration.
+    val customerServices = remember { mutableStateListOf<BoutiqueService>().apply { addAll(starterServices) } }
     val bookings: SnapshotStateList<PreviewBooking> = remember { mutableStateListOf() }
     val payments = remember { mutableStateListOf<RemotePayment>() }
     val expenses = remember { mutableStateListOf<PreviewExpense>() }
@@ -218,6 +221,10 @@ private fun AuraDemoApp() {
                 val independentlyMapped = preloadedServices.mapIndexed { index, service -> service.toPreviewService(index) }
                 services.clear()
                 services.addAll(independentlyMapped)
+                if (independentlyMapped.isNotEmpty()) {
+                    customerServices.clear()
+                    customerServices.addAll(independentlyMapped)
+                }
                 serviceLoadError = ""
                 if (selectedService.backendId !in independentlyMapped.filter { it.active }.map { it.backendId }) {
                     independentlyMapped.firstOrNull { it.active }?.let { selectedService = it }
@@ -232,6 +239,10 @@ private fun AuraDemoApp() {
             val serviceMap = mappedServices.mapNotNull { service -> service.backendId?.let { it to service } }.toMap()
             services.clear()
             services.addAll(mappedServices)
+            if (mappedServices.isNotEmpty()) {
+                customerServices.clear()
+                customerServices.addAll(mappedServices)
+            }
             serviceLoadError = ""
             if (selectedService.backendId !in mappedServices.filter { it.active }.map { it.backendId }) {
                 mappedServices.firstOrNull { it.active }?.let { selectedService = it }
@@ -865,15 +876,15 @@ private fun AuraDemoApp() {
                     Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { if (adminSessionResolved && workspace == Workspace.CUSTOMER) { page = Page.HOME } })
                     Page.ONBOARDING -> OnboardingScreen({ workspace = Workspace.CUSTOMER; page = Page.HOME }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
                     Page.LOGIN -> LoginScreen(onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD })
-                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
-                    Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
+                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), customerServices.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.SERVICES -> ServicesScreen(customerServices.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
                     Page.STYLE_DISCOVERY -> StyleDiscoveryScreen({ selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
                     Page.GALLERY -> GalleryScreen(galleryContent, { page = Page.SERVICES })
                     Page.OFFERS -> OffersScreen(offers.filter { it.active }) { offer -> selectedOffer = offer.name; page = Page.SERVICES }
                     Page.FAQ -> FaqScreen(faqItems, { page = Page.PROFILE })
                     Page.WISHLIST -> ServicesScreen(
-                        services.filter { it.id in wishlist && it.active },
+                        customerServices.filter { it.id in wishlist && it.active },
                         savedSearch, { savedSearch = it },
                         savedCategory, { savedCategory = it },
                         { selectedService = it; page = Page.SERVICE_DETAIL },
@@ -897,7 +908,7 @@ private fun AuraDemoApp() {
                             businessDataSource.saveCustomerAddress(address, customerName, phone)
                         }
                     }, { page = Page.BOOKING_LOCATION })
-                    Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
+                    Page.BOOKING_CART -> BookingCartScreen(cart, customerServices.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_LOCATION -> LocationScreen(serviceLocation, { serviceLocation = it }, address, { address = it }, instructions, { instructions = it }, addresses, referencePhotoUris.size,{ uris ->
                         referencePhotoUris.clear()
