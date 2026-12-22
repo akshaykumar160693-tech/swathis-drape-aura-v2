@@ -99,7 +99,11 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
-        setContent { AuraDemoApp() }
+        // A new Activity task is a fresh app launch. Clear a stale Admin login
+        // before the Compose startup session check can route into Admin again.
+        setContent {
+            AuraDemoApp(clearAdminSessionOnStartup = savedInstanceState == null)
+        }
     }
 }
 
@@ -115,7 +119,7 @@ private enum class Page {
 }
 
 @Composable
-private fun AuraDemoApp() {
+private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
     val context = LocalContext.current
     val authScope = rememberCoroutineScope()
     var csvPayload by remember { mutableStateOf("") }
@@ -487,7 +491,10 @@ private fun AuraDemoApp() {
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(clearAdminSessionOnStartup) {
+        if (clearAdminSessionOnStartup) {
+            runCatching { SupabaseAdminAuth.clearAdminSessionForAppExit() }
+        }
         val isAdmin = runCatching { SupabaseAdminAuth.isAdminSession() }.getOrDefault(false)
         if (isAdmin) {
             workspace = Workspace.ADMIN
@@ -551,7 +558,11 @@ private fun AuraDemoApp() {
         }
     }
     BackHandler {
-        if (page == Page.HOME && workspace == Workspace.CUSTOMER) {
+        val isRootPage = page in setOf(
+            Page.HOME, Page.SERVICES, Page.BOOKINGS, Page.WISHLIST, Page.PROFILE,
+            Page.ADMIN_DASHBOARD, Page.ADMIN_BOOKINGS, Page.CALENDAR, Page.BI, Page.ADMIN_MORE
+        )
+        if (isRootPage) {
             showExitDialog = true
         } else {
             goBack()
@@ -699,7 +710,7 @@ private fun AuraDemoApp() {
                 },
                 text = {
                     Text(
-                        "We miss the opportunity to serve you better, stay back and get your slot booked.",
+                        "Your Admin sign-in will be cleared when you exit. Next time you open the app, you’ll start again from the home screen.",
                         color = SecondaryText.copy(alpha = 0.78f),
                         lineHeight = 22.sp
                     )
@@ -707,8 +718,11 @@ private fun AuraDemoApp() {
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            showExitDialog = false
-                            (context as? Activity)?.finish()
+                            authScope.launch {
+                                runCatching { SupabaseAdminAuth.clearAdminSessionForAppExit() }
+                                showExitDialog = false
+                                (context as? Activity)?.finish()
+                            }
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = PrimaryText)
                     ) {
