@@ -1835,6 +1835,7 @@ private fun galleryAssetId(index: Int): String = listOf(
 @Composable private fun HomeScreen(customerName: String, index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: (Int) -> Unit, previous: (Int) -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
     var slideDirection by remember { mutableStateOf(1) }
     val remoteBanners = rememberPublishedMediaAssets(MediaCollection.BANNERS)
+    val publishedServiceAssets = rememberPublishedMediaAssets(MediaCollection.SERVICES)
     // The carousel count follows the currently published remote banner records.
     val slideCount = remoteBanners.size.coerceAtLeast(1)
     val currentIndex = index.coerceIn(0, slideCount - 1)
@@ -1915,7 +1916,9 @@ private fun galleryAssetId(index: Int): String = listOf(
         }
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = PrimaryText, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(Triple("Draping", "draping", services), Triple("Pre-pleating", "prepleating", services), Triple("Bridal looks", "bridal_looks", styles), Triple("Our work", "our_work", gallery)).forEach { item ->
+            listOf(Triple("Draping", "draping", services), Triple("Pre-pleating", "prepleating", services), Triple("Bridal looks", "bridal_looks", styles), Triple("Our work", "our_work", gallery))
+                .filter { item -> publishedServiceAssets.any { asset -> asset.id == item.second } }
+                .forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(64.dp).clip(CircleShape)) {
                         PublishedMediaImage(
@@ -2024,50 +2027,49 @@ private fun galleryAssetId(index: Int): String = listOf(
     }
 }
 @Composable private fun GalleryScreen(galleryTitles: List<String>, openServices: () -> Unit) {
-    val artworkIds = listOf(
-        "bridal_draping", "madisar_draping", "bridesmaid_draping",
-        "prepleated_saree", "lpressed_pleats", "fluffy_pleats"
-    )
-    var selectedArtwork by remember { mutableIntStateOf(-1) }
+    // The gallery must be driven by the published Supabase media manifest.
+    // A hidden/deleted image must remove its card, not leave an empty placeholder.
+    val publishedGalleryAssets = rememberPublishedMediaAssets(MediaCollection.GALLERY)
+    var selectedArtworkId by remember { mutableStateOf<String?>(null) }
+    val selectedArtwork = publishedGalleryAssets.firstOrNull { it.id == selectedArtworkId }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Work Gallery", "A showcase of draping, pleating and styling inspiration.")
-        galleryTitles.forEachIndexed { index, label ->
-            if (index < artworkIds.size) {
-                Card(
-                    Modifier.fillMaxWidth().height(190.dp).clickable { selectedArtwork = index },
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        PublishedMediaImage(
-                            collection = MediaCollection.GALLERY,
-                            assetId = artworkIds[index],
-                            contentDescription = label,
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(9.dp)) {
-                            Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text("Tap to view full image", color = Champagne, fontSize = 9.sp)
-                        }
+        publishedGalleryAssets.forEachIndexed { index, asset ->
+            val label = galleryTitles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: asset.title
+            Card(
+                Modifier.fillMaxWidth().height(190.dp).clickable { selectedArtworkId = asset.id },
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    PublishedMediaImage(
+                        collection = MediaCollection.GALLERY,
+                        assetId = asset.id,
+                        contentDescription = label,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(9.dp)) {
+                        Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("Tap to view full image", color = Champagne, fontSize = 9.sp)
                     }
                 }
             }
         }
-        if (galleryTitles.isEmpty()) EmptyScreen("The work gallery is being updated.")
+        if (publishedGalleryAssets.isEmpty()) EmptyScreen("The work gallery is being updated.")
         PrimaryAction("Browse services", openServices)
     }
-    if (selectedArtwork in artworkIds.indices) {
-        Dialog(onDismissRequest = { selectedArtwork = -1 }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    selectedArtwork?.let { asset ->
+        Dialog(onDismissRequest = { selectedArtworkId = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 PublishedMediaImage(
                     collection = MediaCollection.GALLERY,
-                    assetId = artworkIds[selectedArtwork],
-                    contentDescription = galleryTitles.getOrElse(selectedArtwork) { "Gallery image" },
+                    assetId = asset.id,
+                    contentDescription = asset.title,
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
                 IconButton(
-                    onClick = { selectedArtwork = -1 },
+                    onClick = { selectedArtworkId = null },
                     modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(46.dp).background(SurfaceHeader, CircleShape)
                 ) {
                     Icon(Icons.Default.Close, contentDescription = "Close full-screen image", tint = Color.White)
