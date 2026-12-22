@@ -17,8 +17,13 @@ import java.util.UUID
 class SupabaseBusinessDataSource(
     private val client: io.github.jan.supabase.SupabaseClient = SupabaseAdminAuth.client
 ) {
-    suspend fun loadSnapshot(): BusinessSnapshot {
-        val serviceRows = client.postgrest.from("service_catalog").select().decodeList<JsonObject>()
+    /** Loads the catalogue independently so a failure in another Admin dataset cannot hide services. */
+    suspend fun loadServices(): List<RemoteService> =
+        client.postgrest.from("service_catalog").select().decodeList<JsonObject>()
+            .map { it.toRemoteService() }
+
+    suspend fun loadSnapshot(preloadedServices: List<RemoteService>? = null): BusinessSnapshot {
+        val services = preloadedServices ?: loadServices()
         val offerRows = client.postgrest.from("offers").select().decodeList<JsonObject>()
         val currentUserId = client.auth.currentSessionOrNull()?.user?.id
         val profileRows = runCatching {
@@ -74,7 +79,6 @@ class SupabaseBusinessDataSource(
             .associate { row -> row.text("booking_id") to (activeStaffById[row.text("staff_id")]?.name ?: "Unassigned") }
         val itemsByBooking = itemRows.groupBy { it.text("booking_id") }
 
-        val services = serviceRows.map { it.toRemoteService() }
         val serviceById = services.associateBy { it.id }
         val bookings = bookingRows.map { row ->
             val id = row.text("id")
