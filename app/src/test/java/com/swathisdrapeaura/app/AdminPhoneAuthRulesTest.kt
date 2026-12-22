@@ -57,59 +57,31 @@ class AdminPhoneAuthRulesTest {
         assertFalse(AdminPhoneAuthRules.isAllowlistedAdmin("", 1))
         assertFalse(AdminPhoneAuthRules.isAllowlistedAdmin("auth-user-id", 0))
     }
-    @Test
-    fun membershipRegistrationCreatesNewIdentityWhenNoGuestSessionExists() {
-        assertEquals(
-            CustomerMemberRegistrationRules.IdentityMode.CREATE_NEW_MEMBER,
-            CustomerMemberRegistrationRules.mode(null, AppSessionRules.ADMIN_USER_ID)
-        )
-        assertEquals(
-            CustomerMemberRegistrationRules.IdentityMode.CREATE_NEW_MEMBER,
-            CustomerMemberRegistrationRules.mode("", AppSessionRules.ADMIN_USER_ID)
-        )
-        assertEquals(
-            "new-member-id",
-            CustomerMemberRegistrationRules.expectedUserId(
-                CustomerMemberRegistrationRules.IdentityMode.CREATE_NEW_MEMBER,
-                null,
-                "new-member-id"
-            )
-        )
-    }
 
     @Test
-    fun membershipRegistrationPreservesExistingGuestIdentity() {
-        assertEquals(
-            CustomerMemberRegistrationRules.IdentityMode.UPGRADE_GUEST,
-            CustomerMemberRegistrationRules.mode("guest-user-id", AppSessionRules.ADMIN_USER_ID)
-        )
+    fun membershipRegistrationRequiresTheExistingGuestIdentity() {
         assertEquals(
             "guest-user-id",
-            CustomerMemberRegistrationRules.expectedUserId(
-                CustomerMemberRegistrationRules.IdentityMode.UPGRADE_GUEST,
-                "guest-user-id",
-                "unexpected-server-id"
-            )
+            CustomerMemberRegistrationRules.requireGuestUserId("guest-user-id", AppSessionRules.ADMIN_USER_ID)
         )
     }
 
     @Test
-    fun membershipRegistrationRejectsAdminAndMissingIdentity() {
+    fun membershipRegistrationRejectsMissingOrAdminIdentity() {
         try {
-            CustomerMemberRegistrationRules.mode(AppSessionRules.ADMIN_USER_ID, AppSessionRules.ADMIN_USER_ID)
-            throw AssertionError("Admin identity should not be convertible.")
+            CustomerMemberRegistrationRules.requireGuestUserId(null, AppSessionRules.ADMIN_USER_ID)
+            throw AssertionError("Missing guest identity should fail.")
         } catch (_: IllegalArgumentException) {
             // Expected.
         }
 
         try {
-            CustomerMemberRegistrationRules.expectedUserId(
-                CustomerMemberRegistrationRules.IdentityMode.CREATE_NEW_MEMBER,
-                null,
-                null
+            CustomerMemberRegistrationRules.requireGuestUserId(
+                AppSessionRules.ADMIN_USER_ID,
+                AppSessionRules.ADMIN_USER_ID
             )
-            throw AssertionError("A missing server user ID should fail.")
-        } catch (_: IllegalStateException) {
+            throw AssertionError("Admin identity should not be convertible.")
+        } catch (_: IllegalArgumentException) {
             // Expected.
         }
     }
