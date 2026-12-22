@@ -24,7 +24,7 @@ import java.net.URL
  * Supabase session. Phone Auth and SMS delivery are not used.
  */
 internal object SupabaseAdminAuth {
-    private const val ADMIN_USER_ID = "8e7c6697-4829-43a6-82fc-388b3aa15a4c"
+    private const val ADMIN_USER_ID = AppSessionRules.ADMIN_USER_ID
 
     internal val client by lazy {
         require(BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
@@ -196,6 +196,18 @@ internal object SupabaseAdminAuth {
             accessToken = session.accessToken,
             userId = userId
         )
+    }
+
+    /**
+     * Clear only the owner's Admin session when the app is explicitly exited
+     * or starts as a fresh task. Keep anonymous customer sessions so existing
+     * guest bookings remain associated with the same device identity.
+     */
+    suspend fun clearAdminSessionForAppExit() {
+        val currentUserId = client.auth.currentSessionOrNull()?.user?.id
+        if (AppSessionRules.shouldClearOnAppExit(currentUserId)) {
+            client.auth.signOut()
+        }
     }
 
     suspend fun signOut() {
