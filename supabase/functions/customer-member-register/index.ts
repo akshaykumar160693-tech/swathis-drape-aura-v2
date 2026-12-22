@@ -171,6 +171,25 @@ Deno.serve(async (request: Request) => {
     if (!session?.access_token || !session?.refresh_token || session.user?.id !== currentUser.id) {
       return json(500, { error: "Your account was created. Please sign in using your mobile number and password." });
     }
+
+    // Verify Auth has actually converted the anonymous identity into a permanent one.
+    // The new password-grant token is fresh, so it must no longer carry is_anonymous=true.
+    const verifiedUserResponse = await fetch(`${projectUrl}/auth/v1/user`, {
+      headers: {
+        apikey: publishableKey,
+        Authorization: `Bearer ${session.access_token}`,
+      },
+    });
+    if (!verifiedUserResponse.ok) {
+      console.error("Unable to verify the newly registered member identity.");
+      return json(500, { error: "Unable to verify your membership. Please contact support before retrying." });
+    }
+    const verifiedUser = await verifiedUserResponse.json();
+    if (verifiedUser.id !== currentUser.id || verifiedUser.is_anonymous !== false) {
+      console.error("Customer registration did not produce a permanent Auth identity.");
+      return json(500, { error: "Your membership could not be made permanent. Please contact support before retrying." });
+    }
+
     await resetAttempts(projectUrl, serviceKey, attempt.subjectHash, attempt.ipHash);
     return json(200, {
       access_token: session.access_token,
