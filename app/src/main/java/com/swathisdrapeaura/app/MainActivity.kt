@@ -3074,7 +3074,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             if (pendingDelete?.id == service.id) {
                 AlertDialog(
                     onDismissRequest = { pendingDelete = null },
-                    title = { Text("Delete ${service.name}?") },
+                    title = { Text("Hide ${service.name}?") },
                     text = {
                         Text("This service will be hidden from customers. Existing bookings and their prices will remain unchanged.")
                     },
