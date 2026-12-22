@@ -130,7 +130,7 @@ private fun AuraDemoApp() {
     var workspace by remember { mutableStateOf(Workspace.CUSTOMER) }
     var page by remember { mutableStateOf(Page.SPLASH) }
     var previousPage by remember { mutableStateOf(Page.HOME) }
-    var selectedService by remember { mutableStateOf(starterServices.first()) }
+    var selectedService by remember { mutableStateOf(BoutiqueService(0, "", "", 0, "")) }
     var selectedBookingId by remember { mutableStateOf("") }
     var bannerIndex by remember { mutableIntStateOf(0) }
     val carouselTitles = remember { mutableStateListOf("Celebrate every occasion in style", "Grace in every fold", "Your special day, beautifully draped", "Traditional elegance, modern finish", "Make every moment memorable", "Beautifully styled for every celebration", "Elegance in every detail", "The art of graceful draping") }
@@ -153,9 +153,6 @@ private fun AuraDemoApp() {
     var savedSearch by remember { mutableStateOf("") }
     var savedCategory by remember { mutableStateOf("All") }
     val services = remember { mutableStateListOf<BoutiqueService>() }
-    // Customer browsing is never blank while Supabase is unavailable: start with the
-    // same six APK catalogue records used before the backend integration.
-    val customerServices = remember { mutableStateListOf<BoutiqueService>().apply { addAll(starterServices) } }
     val bookings: SnapshotStateList<PreviewBooking> = remember { mutableStateListOf() }
     val payments = remember { mutableStateListOf<RemotePayment>() }
     val expenses = remember { mutableStateListOf<PreviewExpense>() }
@@ -165,6 +162,7 @@ private fun AuraDemoApp() {
     var businessDataLoading by remember { mutableStateOf(false) }
     var businessDataLoaded by remember { mutableStateOf(false) }
     var serviceLoadError by remember { mutableStateOf("") }
+    var serviceLoading by remember { mutableStateOf(false) }
     var isSubmittingBooking by remember { mutableStateOf(false) }
     val cart = remember { mutableStateListOf<CartLine>() }
     val wishlist = remember { mutableStateListOf<Int>() }
@@ -213,6 +211,7 @@ private fun AuraDemoApp() {
 
     suspend fun refreshBusinessData() {
         businessDataLoading = true
+        serviceLoading = true
         try {
             // Load the catalogue first so unrelated Admin data cannot hide "Our Services".
             val serviceLoad = runCatching { businessDataSource.loadServices() }
@@ -221,17 +220,16 @@ private fun AuraDemoApp() {
                 val independentlyMapped = preloadedServices.mapIndexed { index, service -> service.toPreviewService(index) }
                 services.clear()
                 services.addAll(independentlyMapped)
-                if (independentlyMapped.isNotEmpty()) {
-                    customerServices.clear()
-                    customerServices.addAll(independentlyMapped)
-                }
                 serviceLoadError = ""
+                serviceLoading = false
                 if (selectedService.backendId !in independentlyMapped.filter { it.active }.map { it.backendId }) {
                     independentlyMapped.firstOrNull { it.active }?.let { selectedService = it }
                 }
             } else {
+                services.clear()
                 serviceLoadError = serviceLoad.exceptionOrNull()?.message
                     ?: "Unable to load services from Supabase."
+                serviceLoading = false
             }
 
             val snapshot = businessDataSource.loadSnapshot(preloadedServices)
@@ -239,11 +237,8 @@ private fun AuraDemoApp() {
             val serviceMap = mappedServices.mapNotNull { service -> service.backendId?.let { it to service } }.toMap()
             services.clear()
             services.addAll(mappedServices)
-            if (mappedServices.isNotEmpty()) {
-                customerServices.clear()
-                customerServices.addAll(mappedServices)
-            }
             serviceLoadError = ""
+            serviceLoading = false
             if (selectedService.backendId !in mappedServices.filter { it.active }.map { it.backendId }) {
                 mappedServices.firstOrNull { it.active }?.let { selectedService = it }
             }
@@ -289,8 +284,12 @@ private fun AuraDemoApp() {
             audit.addAll(snapshot.auditEvents)
             businessDataLoaded = true
         } catch (error: Throwable) {
+            if (services.isEmpty() && serviceLoadError.isBlank()) {
+                serviceLoadError = error.message ?: "Unable to load services from Supabase."
+            }
             notify(error.message ?: "Unable to load live business data from Supabase.")
         } finally {
+            serviceLoading = false
             businessDataLoading = false
         }
     }
@@ -876,20 +875,21 @@ private fun AuraDemoApp() {
                     Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { if (adminSessionResolved && workspace == Workspace.CUSTOMER) { page = Page.HOME } })
                     Page.ONBOARDING -> OnboardingScreen({ workspace = Workspace.CUSTOMER; page = Page.HOME }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
                     Page.LOGIN -> LoginScreen(onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD })
-                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), customerServices.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
-                    Page.SERVICES -> ServicesScreen(customerServices.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
+                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet(), loading = serviceLoading, loadError = serviceLoadError, retry = { authScope.launch { refreshBusinessData() } })
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
-                    Page.STYLE_DISCOVERY -> StyleDiscoveryScreen({ selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
+                    Page.STYLE_DISCOVERY -> StyleDiscoveryScreen(services.filter { it.active }, { selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
                     Page.GALLERY -> GalleryScreen(galleryContent, { page = Page.SERVICES })
                     Page.OFFERS -> OffersScreen(offers.filter { it.active }) { offer -> selectedOffer = offer.name; page = Page.SERVICES }
                     Page.FAQ -> FaqScreen(faqItems, { page = Page.PROFILE })
                     Page.WISHLIST -> ServicesScreen(
-                        customerServices.filter { it.id in wishlist && it.active },
+                        services.filter { it.id in wishlist && it.active },
                         savedSearch, { savedSearch = it },
                         savedCategory, { savedCategory = it },
                         { selectedService = it; page = Page.SERVICE_DETAIL },
                         { id -> wishlist.remove(id) }, wishlist.toSet(),
-                        title = "Saved services"
+                        title = "Saved services", loading = serviceLoading, loadError = serviceLoadError,
+                        retry = { authScope.launch { refreshBusinessData() } }
                     )
                     Page.PROFILE -> ProfileScreen(customerName, phone, workspace == Workspace.ADMIN, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, { authScope.launch { runCatching { SupabaseAdminAuth.signOut() }; workspace = Workspace.CUSTOMER; page = Page.HOME } }, onJoin = { memberName, memberPhone ->
                         customerName = memberName
@@ -908,7 +908,7 @@ private fun AuraDemoApp() {
                             businessDataSource.saveCustomerAddress(address, customerName, phone)
                         }
                     }, { page = Page.BOOKING_LOCATION })
-                    Page.BOOKING_CART -> BookingCartScreen(cart, customerServices.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
+                    Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_LOCATION -> LocationScreen(serviceLocation, { serviceLocation = it }, address, { address = it }, instructions, { instructions = it }, addresses, referencePhotoUris.size,{ uris ->
                         referencePhotoUris.clear()
@@ -1547,7 +1547,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         Text("Beautifully draped. Confidently celebrated.", color = AccentRose, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(14.dp))
     }
 }
-@Composable private fun ServicesScreen(services: List<BoutiqueService>, search: String, onSearch: (String) -> Unit, category: String, onCategory: (String) -> Unit, open: (BoutiqueService) -> Unit, save: (Int) -> Unit, saved: Set<Int>, title: String = "Our Services") {
+@Composable private fun ServicesScreen(services: List<BoutiqueService>, search: String, onSearch: (String) -> Unit, category: String, onCategory: (String) -> Unit, open: (BoutiqueService) -> Unit, save: (Int) -> Unit, saved: Set<Int>, title: String = "Our Services", loading: Boolean = false, loadError: String = "", retry: () -> Unit = {}) {
     val filterOptions = listOf("All", "Draping", "Prepleating")
     fun categoryKey(value: String): String = value.lowercase().filter { it.isLetterOrDigit() }
         .let { key -> if (key == "prepleating" || key == "prepleated") "prepleating" else key }
@@ -1575,7 +1575,20 @@ private fun galleryAssetId(index: Int): String = listOf(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             filtered.forEach { service -> ServiceTile(service, { open(service) }, { save(service.id) }, service.id in saved) }
-            if (filtered.isEmpty()) EmptyScreen(if (title == "Saved services") "No saved services in this category." else "No services found in this category.")
+            if (filtered.isEmpty()) {
+                when {
+                    loading -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = AccentRose)
+                        Text("Loading services from Supabase…", color = SecondaryText)
+                    }
+                    loadError.isNotBlank() -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Unable to load services. Please check your connection and try again.", color = SecondaryText, textAlign = TextAlign.Center)
+                        OutlinedButton(onClick = retry) { Text("Retry") }
+                    }
+                    title == "Saved services" -> EmptyScreen("No saved services in this category.")
+                    else -> EmptyScreen("No services are currently available.")
+                }
+            }
         }
     }
 }
@@ -1601,12 +1614,11 @@ private fun galleryAssetId(index: Int): String = listOf(
         PrimaryAction("Add to booking", add)
     }
 }
-@Composable private fun StyleDiscoveryScreen(open: (BoutiqueService) -> Unit, gallery: () -> Unit) {
+@Composable private fun StyleDiscoveryScreen(services: List<BoutiqueService>, open: (BoutiqueService) -> Unit, gallery: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Style Discovery", "Find a look for weddings, festivals and special occasions.")
-        listOf("Bridal elegance", "Traditional Madisar", "Bridesmaid styling", "Soft fluffy pleats", "Crisp pressed pleats").forEachIndexed { i, name ->
-            MenuRow(name, "Explore curated draping inspiration", { open(starterServices[i.coerceAtMost(starterServices.lastIndex)]) })
-        }
+        ScreenTitle("Style Discovery", "Explore the services currently offered.")
+        services.forEach { service -> MenuRow(service.name, service.description, { open(service) }) }
+        if (services.isEmpty()) EmptyScreen("Services will appear here when the catalogue is available.")
         PrimaryAction("Explore all work", gallery)
     }
 }
