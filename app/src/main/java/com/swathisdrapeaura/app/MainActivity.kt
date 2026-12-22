@@ -2385,7 +2385,7 @@ private fun galleryAssetId(index: Int): String = listOf(
                     }
                 }
             }
-            SecondaryAction("Sign out of membership", logout)
+            SecondaryAction("Sign out of membership", logout, enabled = !saving)
         } else {
             ScreenTitle("My Profile", "Account details and preferences.")
             AuraCard("Welcome to Swathi’s Drape Aura", "Create your free membership to keep your bookings and payment history together.") {
@@ -2398,7 +2398,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         MenuRow("Help & FAQs", onClick = help)
         MenuRow("Cancellation & refund policy", onClick = policy)
         AuraCard("Business access", "For the Swathi’s Drape Aura team") {
-            if (isAdmin) SecondaryAction("Sign out from Admin", logout)
+            if (isAdmin) SecondaryAction("Sign out from Admin", logout, enabled = !saving)
             else SecondaryAction("Login as Admin", loginAdmin)
         }
         Text("Your personal information and customer records are managed by Supabase.", color = SecondaryText.copy(.55f), fontSize = 10.sp)
