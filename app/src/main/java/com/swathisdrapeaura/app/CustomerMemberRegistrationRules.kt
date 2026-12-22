@@ -6,12 +6,13 @@ package com.swathisdrapeaura.app
  */
 internal object CustomerMemberRegistrationRules {
     fun requireGuestUserId(currentUserId: String?, adminUserId: String): String {
-        require(!currentUserId.isNullOrBlank()) {
-            "A secure guest session is required before membership can be created."
-        }
-        require(currentUserId != adminUserId) {
+        val userId = currentUserId?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException(
+                "A secure guest session is required before membership can be created."
+            )
+        require(userId != adminUserId) {
             "Admin accounts cannot be converted to customer membership."
         }
-        return currentUserId
+        return userId
     }
 }
