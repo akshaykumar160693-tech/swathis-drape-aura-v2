@@ -1,6 +1,7 @@
 package com.swathisdrapeaura.app.data.remote
 
 import com.swathisdrapeaura.app.domain.model.MediaAsset
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -24,13 +25,15 @@ internal object PublishedMediaRepository {
             return@withContext cachedAssets
         }
 
-        runCatching { SupabaseMediaRepository.loadPublishedAssets() }
-            .onSuccess { assets ->
+        try {
+            SupabaseMediaRepository.loadPublishedAssets().also { assets ->
                 cachedAssets = assets
                 cachedAtMillis = now
             }
-            .getOrElse { failure ->
-                if (cachedAssets.isNotEmpty()) cachedAssets else throw failure
-            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (cachedAssets.isNotEmpty()) cachedAssets else throw failure
+        }
     }
 }
