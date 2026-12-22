@@ -19,6 +19,7 @@ class AdminPhoneAuthRulesTest {
         assertEquals(null, AdminPhoneAuthRules.toIndianE164("5790924803"))
         assertEquals(null, AdminPhoneAuthRules.toIndianE164("97A0924803"))
         assertEquals(null, AdminPhoneAuthRules.toIndianE164("+919790924803"))
+        assertEquals(null, AdminPhoneAuthRules.toIndianE164(" 9790924803"))
     }
 
     @Test
@@ -27,36 +28,24 @@ class AdminPhoneAuthRulesTest {
         assertFalse(AdminPhoneAuthRules.isValidIndianE164("9790924803"))
         assertFalse(AdminPhoneAuthRules.isValidIndianE164("+915790924803"))
         assertFalse(AdminPhoneAuthRules.isValidIndianE164("+91979092480"))
+        assertFalse(AdminPhoneAuthRules.isValidIndianE164("+919790924803 "))
     }
 
     @Test
-    fun acceptsOnlySixAsciiOtpDigits() {
-        assertTrue(AdminPhoneAuthRules.isValidOtp("123456"))
-        assertFalse(AdminPhoneAuthRules.isValidOtp("12345"))
-        assertFalse(AdminPhoneAuthRules.isValidOtp("1234567"))
-        assertFalse(AdminPhoneAuthRules.isValidOtp("12A456"))
-    }
-
-    @Test
-    fun otpVerificationRequiresAnUnexpiredWindow() {
-        assertTrue(AdminPhoneAuthRules.canVerifyOtp("123456", 1))
-        assertFalse(AdminPhoneAuthRules.canVerifyOtp("123456", 0))
-        assertFalse(AdminPhoneAuthRules.canVerifyOtp("123456", -1))
-        assertFalse(AdminPhoneAuthRules.canVerifyOtp("12345", 120))
+    fun passwordLoginRequiresValidIndianMobileAndNonBlankPassword() {
+        assertTrue(AdminPhoneAuthRules.canSubmitLogin("9790924803", "secure-password"))
+        assertFalse(AdminPhoneAuthRules.canSubmitLogin("9790924803", ""))
+        assertFalse(AdminPhoneAuthRules.canSubmitLogin("9790924803", "   "))
+        assertFalse(AdminPhoneAuthRules.canSubmitLogin("5790924803", "secure-password"))
+        assertFalse(AdminPhoneAuthRules.canSubmitLogin("979092480", "secure-password"))
     }
 
     @Test
     fun adminAccessRequiresAnAuthenticatedAllowlistedIdentity() {
         assertTrue(AdminPhoneAuthRules.isAllowlistedAdmin("auth-user-id", 1))
+        assertTrue(AdminPhoneAuthRules.isAllowlistedAdmin("auth-user-id", 3))
         assertFalse(AdminPhoneAuthRules.isAllowlistedAdmin(null, 1))
         assertFalse(AdminPhoneAuthRules.isAllowlistedAdmin("", 1))
         assertFalse(AdminPhoneAuthRules.isAllowlistedAdmin("auth-user-id", 0))
-    }
-
-    @Test
-    fun otpDisabledErrorExplainsExistingAccountLinking() {
-        val message = AdminPhoneAuthRules.otpDisabledHelp("otp_disabled: Signups not allowed for otp")
-        assertTrue(message.contains("not linked to the existing Admin account"))
-        assertTrue(message.contains("SMS provider"))
     }
 }
