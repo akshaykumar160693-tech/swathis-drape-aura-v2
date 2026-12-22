@@ -42,6 +42,24 @@ class AdminPhoneAuthRulesTest {
 
 
     @Test
+    fun smsOtpRequiresExactlySixAsciiDigits() {
+        assertTrue(AdminPhoneAuthRules.isValidOtp("123456"))
+        assertFalse(AdminPhoneAuthRules.isValidOtp("12345"))
+        assertFalse(AdminPhoneAuthRules.isValidOtp("1234567"))
+        assertFalse(AdminPhoneAuthRules.isValidOtp("12A456"))
+        assertFalse(AdminPhoneAuthRules.isValidOtp("１２３４５６"))
+    }
+
+    @Test
+    fun otpRequestAndVerificationRequireValidIndianMobile() {
+        assertTrue(AdminPhoneAuthRules.canRequestOtp("9790924803"))
+        assertFalse(AdminPhoneAuthRules.canRequestOtp("5790924803"))
+        assertTrue(AdminPhoneAuthRules.canVerifyOtp("9790924803", "123456"))
+        assertFalse(AdminPhoneAuthRules.canVerifyOtp("979092480", "123456"))
+        assertFalse(AdminPhoneAuthRules.canVerifyOtp("9790924803", "12345"))
+    }
+
+    @Test
     fun appExitClearsOnlyTheAdminSession() {
         assertTrue(AppSessionRules.shouldClearOnAppExit(AppSessionRules.ADMIN_USER_ID))
         assertFalse(AppSessionRules.shouldClearOnAppExit(null))
