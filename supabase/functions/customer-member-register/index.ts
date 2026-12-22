@@ -185,7 +185,7 @@ Deno.serve(async (request: Request) => {
   // first-time customer may have no session when anonymous sign-ins are off.
   // Any supplied bearer token is still validated against GoTrue below.
   const bearer = request.headers.get("authorization") ?? "";
-  const token = bearer.match(/^Bearer\\s+(.+)$/i)?.[1] ?? "";
+  const token = bearer.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
   let currentUser: Record<string, unknown> | null = null;
   if (token) {
     const currentUserResponse = await fetch(`${projectUrl}/auth/v1/user`, {
