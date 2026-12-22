@@ -1392,11 +1392,25 @@ private fun galleryAssetId(index: Int): String = listOf(
     var mobile by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var otp by remember { mutableStateOf("") }
+    var otpRequested by remember { mutableStateOf(false) }
+    var otpSecondsRemaining by remember { mutableIntStateOf(0) }
+    var otpGeneration by remember { mutableIntStateOf(0) }
+    var useOtp by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var success by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val phoneE164 = AdminPhoneAuthRules.toIndianE164(mobile)
+    LaunchedEffect(otpGeneration, otpRequested) {
+        if (otpRequested) {
+            otpSecondsRemaining = 300
+            while (otpSecondsRemaining > 0) {
+                delay(1_000)
+                otpSecondsRemaining -= 1
+            }
+        }
+    }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Champagne,
         focusedLabelColor = Champagne,
@@ -1431,6 +1445,57 @@ private fun galleryAssetId(index: Int): String = listOf(
                 .onFailure { e ->
                     error = e.message
                         ?: "Unable to sign in. Check the registered Admin mobile number and password."
+                }
+            loading = false
+        }
+    }
+
+    fun requestAdminOtp() {
+        val e164 = phoneE164
+        if (e164 == null) {
+            error = "Enter a valid 10-digit Indian Admin mobile number."
+            return
+        }
+        scope.launch {
+            loading = true
+            error = ""
+            success = ""
+            runCatching { SupabaseAdminAuth.requestPhoneOtp(e164) }
+                .onSuccess {
+                    otp = ""
+                    otpRequested = true
+                    otpGeneration += 1
+                    success = "A one-time code has been sent by SMS."
+                }
+                .onFailure { failure ->
+                    error = failure.message ?: "Unable to send the SMS code. Please try again."
+                }
+            loading = false
+        }
+    }
+
+    fun verifyAdminOtp() {
+        val e164 = phoneE164
+        if (e164 == null || !AdminPhoneAuthRules.canVerifyOtp(mobile, otp)) {
+            error = "Enter a valid mobile number and six-digit OTP."
+            return
+        }
+        if (otpSecondsRemaining <= 0) {
+            error = "The five-minute OTP window has expired. Request a new code."
+            return
+        }
+        scope.launch {
+            loading = true
+            error = ""
+            success = ""
+            runCatching { SupabaseAdminAuth.verifyPhoneOtp(e164, otp) }
+                .onSuccess {
+                    otp = ""
+                    password = ""
+                    onAdmin()
+                }
+                .onFailure { failure ->
+                    error = failure.message ?: "OTP verification failed. Request a new code and try again."
                 }
             loading = false
         }
@@ -1505,6 +1570,9 @@ private fun galleryAssetId(index: Int): String = listOf(
                     value = mobile,
                     onValueChange = { value ->
                         mobile = value.filter { it in '0'..'9' }.take(10)
+                        otp = ""
+                        otpRequested = false
+                        otpSecondsRemaining = 0
                         error = ""
                         success = ""
                     },
@@ -1527,34 +1595,111 @@ private fun galleryAssetId(index: Int): String = listOf(
                     }
                 }
 
-                Spacer(Modifier.height(2.dp))
-                Text("PASSWORD", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        error = ""
-                        success = ""
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Admin password") },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = SecondaryText.copy(.75f)) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 12.sp)
+                if (!useOtp) {
+                    Spacer(Modifier.height(2.dp))
+                    Text("PASSWORD", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            error = ""
+                            success = ""
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Admin password") },
+                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = SecondaryText.copy(.75f)) },
+                        singleLine = true,
+                        visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 12.sp)
+                            }
+                        },
+                        shape = RoundedCornerShape(15.dp),
+                        colors = fieldColors
+                    )
+                    PrimaryAction(
+                        "Login as Admin",
+                        { signInWithPassword() },
+                        enabled = AdminPhoneAuthRules.canSubmitLogin(mobile, password) && !loading
+                    )
+                    TextButton(
+                        onClick = {
+                            useOtp = true
+                            otp = ""
+                            otpRequested = false
+                            error = ""
+                            success = ""
+                        },
+                        enabled = !loading && phoneE164 != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Use SMS OTP instead", color = AccentRose)
+                    }
+                } else {
+                    Spacer(Modifier.height(2.dp))
+                    Text("SMS OTP VERIFICATION", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    if (!otpRequested) {
+                        Text("We will send a six-digit code to your registered Admin mobile number.", color = SecondaryText.copy(.72f), fontSize = 11.sp, lineHeight = 16.sp)
+                        PrimaryAction(
+                            "Send SMS OTP",
+                            { requestAdminOtp() },
+                            enabled = AdminPhoneAuthRules.canRequestOtp(mobile) && !loading
+                        )
+                    } else {
+                        val minutes = otpSecondsRemaining / 60
+                        val seconds = otpSecondsRemaining % 60
+                        Text(
+                            if (otpSecondsRemaining > 0) "OTP expires in ${minutes}:${seconds.toString().padStart(2, '0')}"
+                            else "The five-minute OTP window has expired.",
+                            color = if (otpSecondsRemaining > 0) SecondaryText else Warning,
+                            fontSize = 11.sp
+                        )
+                        OutlinedTextField(
+                            value = otp,
+                            onValueChange = { value ->
+                                otp = value.filter { it in '0'..'9' }.take(6)
+                                error = ""
+                                success = ""
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Enter 6-digit OTP") },
+                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = SecondaryText.copy(.75f)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            shape = RoundedCornerShape(15.dp),
+                            colors = fieldColors
+                        )
+                        PrimaryAction(
+                            "Verify OTP and continue",
+                            { verifyAdminOtp() },
+                            enabled = AdminPhoneAuthRules.canVerifyOtp(mobile, otp) && otpSecondsRemaining > 0 && !loading
+                        )
+                        TextButton(
+                            onClick = {
+                                otpRequested = false
+                                requestAdminOtp()
+                            },
+                            enabled = !loading && AdminPhoneAuthRules.canRequestOtp(mobile),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Resend SMS OTP", color = AccentRose)
                         }
-                    },
-                    shape = RoundedCornerShape(15.dp),
-                    colors = fieldColors
-                )
-
-                PrimaryAction(
-                    "Login as Admin",
-                    { signInWithPassword() },
-                    enabled = AdminPhoneAuthRules.canSubmitLogin(mobile, password) && !loading
-                )
+                    }
+                    TextButton(
+                        onClick = {
+                            useOtp = false
+                            otp = ""
+                            otpRequested = false
+                            error = ""
+                            success = ""
+                        },
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Use password instead", color = AccentRose)
+                    }
+                }
 
                 if (loading) {
                     Row(
