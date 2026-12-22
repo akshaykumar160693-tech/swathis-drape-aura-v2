@@ -445,7 +445,7 @@ class SupabaseBusinessDataSource(
         val normalizedName = name.trim()
         val normalizedPhone = phone.trim()
         val normalizedSex = sex?.takeIf { it.isNotBlank() }
-        require(normalizedName.length <= 60) { "Name must be 60 characters or fewer." }
+        require(normalizedName.length in 3..60) { "Name must contain at least 3 characters and no more than 60." }
         require(normalizedPhone.isNotBlank()) { "Your member mobile number is missing. Sign in again and retry." }
         require(ageYears == null || ageYears in 1..120) { "Enter an age from 1 to 120, or leave it blank." }
         require(normalizedSex == null || normalizedSex in setOf("Male", "Female", "Other", "Prefer not to say")) {
