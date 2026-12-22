@@ -351,7 +351,9 @@ internal object SupabaseAdminAuth {
     }
 
     suspend fun signOut() {
-        awaitStableSessionStatus()
+        // Sign-out is triggered only from an authenticated screen. Do not wait for
+        // session restoration here; the caller clears its UI immediately and starts
+        // anonymous guest-session restoration after this local sign-out completes.
         client.auth.signOut()
     }
 }
