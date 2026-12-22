@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
@@ -109,7 +111,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Workspace { CUSTOMER, ADMIN }
 private enum class Page {
-    SPLASH, ONBOARDING, LOGIN, HOME, SERVICES, SERVICE_DETAIL, STYLE_DISCOVERY, GALLERY, OFFERS, FAQ,
+    SPLASH, ONBOARDING, LOGIN, MEMBER_CHOICE, MEMBER_LOGIN, MEMBER_REGISTER, HOME, SERVICES, SERVICE_DETAIL, STYLE_DISCOVERY, GALLERY, OFFERS, FAQ,
     WISHLIST, PROFILE, ADDRESSES, BOOKING_CART, BOOKING_SCHEDULE, BOOKING_LOCATION, BOOKING_SUMMARY,
     REQUEST_SUBMITTED, BOOKINGS, BOOKING_DETAIL, RECEIPT, UPI_PAYMENT, UTR_SUBMISSION, CANCELLATION_POLICY,
     CANCELLATION_REQUEST, CANCELLATION_REVIEW, REFUND_MANAGEMENT, RESCHEDULE_REQUEST, RESCHEDULE_REVIEW, FEEDBACK,
@@ -175,6 +177,12 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
 
     var customerName by remember { mutableStateOf("Guest Customer") }
     var phone by remember { mutableStateOf("") }
+    var isCustomerMember by remember { mutableStateOf(false) }
+    var customerAgeYears by remember { mutableStateOf<Int?>(null) }
+    var customerSex by remember { mutableStateOf("") }
+    var customerHeightCm by remember { mutableStateOf<Double?>(null) }
+    var memberAuthBusy by remember { mutableStateOf(false) }
+    var memberAuthError by remember { mutableStateOf("") }
     var sareeLabel by remember { mutableStateOf("Bride") }
     var eventDate by remember { mutableStateOf("21 Dec 2026") }
     var timeSlot by remember { mutableStateOf("10:00 AM") }
@@ -263,6 +271,10 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
             travelCharge = snapshot.travelChargeRupees
             if (snapshot.customerName.isNotBlank()) customerName = snapshot.customerName
             if (snapshot.customerPhone.isNotBlank()) phone = snapshot.customerPhone
+            customerAgeYears = snapshot.customerAgeYears
+            customerSex = snapshot.customerSex
+            customerHeightCm = snapshot.customerHeightCm
+            isCustomerMember = snapshot.customerIsMember
             addresses.clear()
             addresses.addAll(snapshot.customerAddresses)
             if (address.isBlank() && addresses.isNotEmpty()) address = addresses.first()
@@ -541,6 +553,8 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
             Page.BOOKING_SUMMARY -> Page.BOOKING_LOCATION
             Page.REQUEST_SUBMITTED -> Page.HOME
             Page.LOGIN -> Page.PROFILE
+            Page.MEMBER_CHOICE -> Page.PROFILE
+            Page.MEMBER_LOGIN, Page.MEMBER_REGISTER -> Page.MEMBER_CHOICE
             Page.BOOKING_DETAIL -> if (workspace == Workspace.ADMIN) Page.ADMIN_BOOKINGS else Page.BOOKINGS
             Page.RECEIPT -> Page.BOOKING_DETAIL
             Page.UPI_PAYMENT -> Page.BOOKING_DETAIL
@@ -840,7 +854,7 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                 }
             },
             bottomBar = {
-                if (page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN, Page.REQUEST_SUBMITTED, Page.UPI_PAYMENT, Page.UTR_SUBMISSION, Page.FEEDBACK)) {
+                if (page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN, Page.MEMBER_CHOICE, Page.MEMBER_LOGIN, Page.MEMBER_REGISTER, Page.REQUEST_SUBMITTED, Page.UPI_PAYMENT, Page.UTR_SUBMISSION, Page.FEEDBACK)) {
                     NavigationBar(containerColor = SurfaceHeader, contentColor = Color.White) {
                         val nav = when (workspace) {
                             Workspace.CUSTOMER -> listOf(Page.HOME to "Home", Page.SERVICES to "Services", Page.BOOKINGS to "Bookings", Page.WISHLIST to "Saved", Page.PROFILE to "Profile")
@@ -889,7 +903,64 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                     Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { if (adminSessionResolved && workspace == Workspace.CUSTOMER) { page = Page.HOME } })
                     Page.ONBOARDING -> OnboardingScreen({ workspace = Workspace.CUSTOMER; page = Page.HOME }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
                     Page.LOGIN -> LoginScreen(onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD })
-                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.MEMBER_CHOICE -> MemberChoiceScreen(
+                        back = { page = Page.PROFILE },
+                        login = { memberAuthError = ""; page = Page.MEMBER_LOGIN },
+                        register = { memberAuthError = ""; page = Page.MEMBER_REGISTER }
+                    )
+                    Page.MEMBER_LOGIN -> MemberLoginScreen(
+                        loading = memberAuthBusy,
+                        error = memberAuthError,
+                        onErrorCleared = { memberAuthError = "" },
+                        back = { page = Page.MEMBER_CHOICE },
+                        onSubmit = { mobile, password ->
+                            val e164 = AdminPhoneAuthRules.toIndianE164(mobile)
+                            if (e164 == null) memberAuthError = "Enter a valid 10-digit Indian mobile number."
+                            else authScope.launch {
+                                memberAuthBusy = true
+                                memberAuthError = ""
+                                runCatching {
+                                    SupabaseAdminAuth.signInCustomerMember(e164, password)
+                                    workspace = Workspace.CUSTOMER
+                                    isCustomerMember = true
+                                    refreshBusinessData()
+                                }.onSuccess {
+                                    page = Page.PROFILE
+                                    notify("Welcome back to Swathi’s Drape Aura.")
+                                }.onFailure {
+                                    memberAuthError = it.message ?: "Unable to sign in. Please try again."
+                                }
+                                memberAuthBusy = false
+                            }
+                        }
+                    )
+                    Page.MEMBER_REGISTER -> MemberRegisterScreen(
+                        loading = memberAuthBusy,
+                        error = memberAuthError,
+                        onErrorCleared = { memberAuthError = "" },
+                        back = { page = Page.MEMBER_CHOICE },
+                        onSubmit = { mobile, password, ageYears, sex, heightCm ->
+                            val e164 = AdminPhoneAuthRules.toIndianE164(mobile)
+                            if (e164 == null) memberAuthError = "Enter a valid 10-digit Indian mobile number."
+                            else authScope.launch {
+                                memberAuthBusy = true
+                                memberAuthError = ""
+                                runCatching {
+                                    SupabaseAdminAuth.registerCustomerMember(e164, password, ageYears, sex, heightCm)
+                                    workspace = Workspace.CUSTOMER
+                                    isCustomerMember = true
+                                    refreshBusinessData()
+                                }.onSuccess {
+                                    page = Page.PROFILE
+                                    notify("Your membership has been created securely.")
+                                }.onFailure {
+                                    memberAuthError = it.message ?: "Unable to register. Please try again."
+                                }
+                                memberAuthBusy = false
+                            }
+                        }
+                    )
+                    Page.HOME -> HomeScreen(if (isCustomerMember) phone else customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
                     Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet(), loading = serviceLoading, loadError = serviceLoadError, retry = { authScope.launch { refreshBusinessData() } })
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
                     Page.STYLE_DISCOVERY -> StyleDiscoveryScreen(services.filter { it.active }, { selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
@@ -905,18 +976,57 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                         title = "Saved services", loading = serviceLoading, loadError = serviceLoadError,
                         retry = { authScope.launch { refreshBusinessData() } }
                     )
-                    Page.PROFILE -> ProfileScreen(customerName, phone, workspace == Workspace.ADMIN, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, { authScope.launch { runCatching { SupabaseAdminAuth.signOut() }; workspace = Workspace.CUSTOMER; page = Page.HOME } }, onJoin = { memberName, memberPhone ->
-                        customerName = memberName
-                        phone = "+91 $memberPhone"
-                        authScope.launch {
-                            runCatching {
-                                SupabaseAdminAuth.ensureCustomerSession()
-                                businessDataSource.saveCustomerProfile(memberName, "+91 $memberPhone")
+                    Page.PROFILE -> CustomerAccountScreen(
+                        name = customerName,
+                        phone = phone,
+                        isMember = isCustomerMember,
+                        isAdmin = workspace == Workspace.ADMIN,
+                        ageYears = customerAgeYears,
+                        sex = customerSex,
+                        heightCm = customerHeightCm,
+                        bookings = bookings.toList(),
+                        payments = payments.toList(),
+                        onJoin = { memberAuthError = ""; page = Page.MEMBER_CHOICE },
+                        onSaveProfile = { updatedName, age, updatedSex, height ->
+                            authScope.launch {
+                                runCatching {
+                                    businessDataSource.saveCustomerProfile(updatedName, phone, age, updatedSex, height)
+                                    refreshBusinessData()
+                                }.onSuccess {
+                                    customerName = updatedName
+                                    customerAgeYears = age
+                                    customerSex = updatedSex.orEmpty()
+                                    customerHeightCm = height
+                                    notify("Your profile details were updated in Supabase.")
+                                }.onFailure {
+                                    notify(it.message ?: "Unable to update your profile.")
+                                }
                             }
-                                .onSuccess { notify("Your profile was saved securely.") }
-                                .onFailure { notify(it.message ?: "Unable to save your customer profile.") }
+                        },
+                        openBookings = { page = Page.BOOKINGS },
+                        openBooking = { openBooking(it) },
+                        addresses = { page = Page.ADDRESSES },
+                        help = { page = Page.FAQ },
+                        policy = { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY },
+                        loginAdmin = { page = Page.LOGIN },
+                        logout = {
+                            authScope.launch {
+                                runCatching {
+                                    SupabaseAdminAuth.signOut()
+                                    SupabaseAdminAuth.ensureCustomerSession()
+                                }.onFailure { notify(it.message ?: "Unable to sign out.") }
+                                isCustomerMember = false
+                                customerAgeYears = null
+                                customerSex = ""
+                                customerHeightCm = null
+                                customerName = "Guest Customer"
+                                phone = ""
+                                refreshBusinessData()
+                                workspace = Workspace.CUSTOMER
+                                page = Page.HOME
+                            }
                         }
-                    })
+                    )
                     Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, {
                         persistBusinessChange("Address saved.") {
                             businessDataSource.saveCustomerAddress(address, customerName, phone)
@@ -930,7 +1040,7 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                     } , travelCharge, { page = Page.BOOKING_SUMMARY })
                     Page.BOOKING_SUMMARY -> BookingSummaryScreen(cart, eventDate, timeSlot, serviceLocation, address, instructions, if (serviceLocation == "Home service") travelCharge else 0, offers.filter { it.active }, selectedOffer, { selectedOffer = it }, appliedDiscount, cancellationAccepted, { cancellationAccepted = it }, { previousPage = Page.BOOKING_SUMMARY; page = Page.CANCELLATION_POLICY }, { submitBooking() })
                     Page.REQUEST_SUBMITTED -> RequestSubmittedScreen(selectedBookingId, { page = Page.BOOKING_DETAIL }, { page = Page.HOME })
-                    Page.BOOKINGS -> BookingHistoryScreen(bookings.filter { workspace != Workspace.CUSTOMER || it.customer == customerName || it.customer == "Guest Customer" }, myBookingsFilter, { myBookingsFilter = it }, { openBooking(it) })
+                    Page.BOOKINGS -> BookingHistoryScreen(bookings.toList(), myBookingsFilter, { myBookingsFilter = it }, { openBooking(it) })
                     Page.BOOKING_DETAIL -> currentBooking?.let { b -> BookingDetailScreen(
                         booking = b, workspace = workspace,
                         onPay = { page = Page.UPI_PAYMENT }, onCancel = { page = Page.CANCELLATION_REQUEST }, onReschedule = { page = Page.RESCHEDULE_REQUEST },
@@ -1748,107 +1858,317 @@ private fun galleryAssetId(index: Int): String = listOf(
         PrimaryAction("Back to profile", back)
     }
 }
-@Composable private fun ProfileScreen(name: String, phone: String, isAdmin: Boolean, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, logoutAdmin: () -> Unit, onJoin: (String, String) -> Unit) {
-    var showMembershipDialog by remember { mutableStateOf(false) }
-    var memberName by remember { mutableStateOf("") }
-    var memberPhone by remember { mutableStateOf("") }
-    val isMember = name.trim() != "Guest Customer" && phone.filter { it.isDigit() }.takeLast(10).length == 10
-    val canBecomeMember = memberName.trim().length >= 3 && memberPhone.length == 10
+@Composable private fun MemberChoiceScreen(back: () -> Unit, login: () -> Unit, register: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        ScreenTitle("Your Membership", "Sign in to continue or create your free member account.")
+        AuraCard("Welcome back", "Already have a Swathi’s Drape Aura membership?") {
+            PrimaryAction("Already a Member", login)
+        }
+        AuraCard("Join our community", "Create an account to keep your bookings, profile and payment history together.") {
+            SecondaryAction("Register as Member", register)
+        }
+        Text("Your account details and records are securely maintained in our backend.", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+        SecondaryAction("Back to profile", back)
+    }
+}
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        ScreenTitle("My Profile", "Account details and preferences.")
-        if (isMember) {
-            AuraCard("Customer details") {
-                Text(name, color = PrimaryText, fontWeight = FontWeight.Bold)
-                Text(phone, color = SecondaryText.copy(.65f), fontSize = 12.sp)
+@Composable private fun MemberLoginScreen(
+    loading: Boolean,
+    error: String,
+    onErrorCleared: () -> Unit,
+    back: () -> Unit,
+    onSubmit: (String, String) -> Unit
+) {
+    var mobile by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Champagne, focusedLabelColor = Champagne,
+        unfocusedBorderColor = BorderSubtle, unfocusedLabelColor = SecondaryText,
+        cursorColor = Champagne, focusedTextColor = PrimaryText,
+        unfocusedTextColor = PrimaryText, focusedContainerColor = SurfaceRaised,
+        unfocusedContainerColor = SurfaceRaised
+    )
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ScreenTitle("Already a Member", "Sign in with your registered mobile number and password.")
+        AuraCard("Member sign in") {
+            OutlinedTextField(
+                value = mobile,
+                onValueChange = { mobile = it.filter(Char::isDigit).take(10); onErrorCleared() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Mobile number") },
+                leadingIcon = { Text("+91", color = SecondaryText, modifier = Modifier.padding(start = 8.dp)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it; onErrorCleared() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 11.sp)
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
+            PrimaryAction(
+                if (loading) "Signing in…" else "Login",
+                { onSubmit(mobile, password) },
+                enabled = !loading && mobile.length == 10 && password.isNotBlank()
+            )
+        }
+        SecondaryAction("Back", back)
+    }
+}
+
+@Composable private fun MemberRegisterScreen(
+    loading: Boolean,
+    error: String,
+    onErrorCleared: () -> Unit,
+    back: () -> Unit,
+    onSubmit: (String, String, Int?, String?, Double?) -> Unit
+) {
+    var mobile by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var age by remember { mutableStateOf("") }
+    var height by remember { mutableStateOf("") }
+    var sex by remember { mutableStateOf("") }
+    var sexMenuExpanded by remember { mutableStateOf(false) }
+    val ageValue = age.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+    val heightValue = height.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+    val ageValid = age.isBlank() || (ageValue != null && ageValue in 1..120)
+    val heightValid = height.isBlank() || (heightValue != null && heightValue in 50.0..250.0)
+    val canSubmit = mobile.length == 10 && password.length >= 8 && ageValid && heightValid && !loading
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Champagne, focusedLabelColor = Champagne,
+        unfocusedBorderColor = BorderSubtle, unfocusedLabelColor = SecondaryText,
+        cursorColor = Champagne, focusedTextColor = PrimaryText,
+        unfocusedTextColor = PrimaryText, focusedContainerColor = SurfaceRaised,
+        unfocusedContainerColor = SurfaceRaised
+    )
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ScreenTitle("Register as Member", "Create your account. Age, sex and height are optional.")
+        AuraCard("Create your membership") {
+            OutlinedTextField(
+                value = mobile,
+                onValueChange = { mobile = it.filter(Char::isDigit).take(10); onErrorCleared() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Mobile number") },
+                leadingIcon = { Text("+91", color = SecondaryText, modifier = Modifier.padding(start = 8.dp)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it; onErrorCleared() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Create password (minimum 8 characters)") },
+                singleLine = true,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 11.sp)
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            Divider(color = BorderSubtle)
+            Text("Basic details · Optional", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            FormField(age, { age = it.filter(Char::isDigit).take(3); onErrorCleared() }, "Age in years (optional)", numeric = true)
+            if (!ageValid) Text("Enter an age from 1 to 120, or leave this blank.", color = AccentRose, fontSize = 10.sp)
+            FormField(height, { height = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5); onErrorCleared() }, "Height in cm (optional)", numeric = true)
+            if (!heightValid) Text("Enter a height between 50 and 250 cm, or leave this blank.", color = AccentRose, fontSize = 10.sp)
+            Box {
+                OutlinedTextField(
+                    value = sex.ifBlank { "Not specified" },
+                    onValueChange = {},
+                    modifier = Modifier.fillMaxWidth().clickable { sexMenuExpanded = true },
+                    label = { Text("Sex (optional)") },
+                    readOnly = true,
+                    trailingIcon = { IconButton(onClick = { sexMenuExpanded = true }) { Icon(Icons.Default.ArrowDropDown, "Choose sex", tint = AccentRose) } },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors
+                )
+                DropdownMenu(expanded = sexMenuExpanded, onDismissRequest = { sexMenuExpanded = false }) {
+                    listOf("Not specified", "Male", "Female", "Other", "Prefer not to say").forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = { sex = if (option == "Not specified") "" else option; sexMenuExpanded = false; onErrorCleared() }
+                        )
+                    }
+                }
             }
+            Text("You can add or update these details later from My Account.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
+            if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
+            PrimaryAction(
+                if (loading) "Creating account…" else "Create Membership",
+                { onSubmit(mobile, password, ageValue, sex.ifBlank { null }, heightValue) },
+                enabled = canSubmit
+            )
+        }
+        SecondaryAction("Back", back)
+    }
+}
+
+@Composable private fun CustomerAccountScreen(
+    name: String,
+    phone: String,
+    isMember: Boolean,
+    isAdmin: Boolean,
+    ageYears: Int?,
+    sex: String,
+    heightCm: Double?,
+    bookings: List<PreviewBooking>,
+    payments: List<RemotePayment>,
+    onJoin: () -> Unit,
+    onSaveProfile: (String, Int?, String?, Double?) -> Unit,
+    openBookings: () -> Unit,
+    openBooking: (PreviewBooking) -> Unit,
+    addresses: () -> Unit,
+    help: () -> Unit,
+    policy: () -> Unit,
+    loginAdmin: () -> Unit,
+    logout: () -> Unit
+) {
+    var editedName by remember(name) { mutableStateOf(name.takeUnless { it == "Guest Customer" }.orEmpty()) }
+    var editedAge by remember(ageYears) { mutableStateOf(ageYears?.toString().orEmpty()) }
+    var editedSex by remember(sex) { mutableStateOf(sex) }
+    var editedHeight by remember(heightCm) { mutableStateOf(heightCm?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }.orEmpty()) }
+    var sexMenuExpanded by remember { mutableStateOf(false) }
+    val ageValue = editedAge.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+    val heightValue = editedHeight.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+    val ageValid = editedAge.isBlank() || (ageValue != null && ageValue in 1..120)
+    val heightValid = editedHeight.isBlank() || (heightValue != null && heightValue in 50.0..250.0)
+    val canSave = ageValid && heightValid
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        if (isMember) {
+            ScreenTitle("My Account", "Hi, ${phone.ifBlank { "Member" }}!")
+            AuraCard("Member details", "Your account information is stored securely in Supabase.") {
+                Text("Username / Mobile number", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+                Text(phone.ifBlank { "Not available" }, color = PrimaryText, fontWeight = FontWeight.SemiBold)
+                FormField(editedName, { editedName = it.take(60) }, "Name (optional)")
+                FormField(editedAge, { editedAge = it.filter(Char::isDigit).take(3) }, "Age (optional)", numeric = true)
+                if (!ageValid) Text("Enter an age from 1 to 120, or leave this blank.", color = AccentRose, fontSize = 10.sp)
+                FormField(editedHeight, { editedHeight = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) }, "Height in cm (optional)", numeric = true)
+                if (!heightValid) Text("Enter a height between 50 and 250 cm, or leave this blank.", color = AccentRose, fontSize = 10.sp)
+                Box {
+                    OutlinedTextField(
+                        value = editedSex.ifBlank { "Not specified" },
+                        onValueChange = {},
+                        modifier = Modifier.fillMaxWidth().clickable { sexMenuExpanded = true },
+                        label = { Text("Sex (optional)") },
+                        readOnly = true,
+                        trailingIcon = { IconButton(onClick = { sexMenuExpanded = true }) { Icon(Icons.Default.ArrowDropDown, "Choose sex", tint = AccentRose) } },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Champagne, focusedLabelColor = Champagne,
+                            unfocusedBorderColor = BorderSubtle, unfocusedLabelColor = SecondaryText,
+                            cursorColor = Champagne, focusedTextColor = PrimaryText,
+                            unfocusedTextColor = PrimaryText, focusedContainerColor = SurfaceRaised,
+                            unfocusedContainerColor = SurfaceRaised
+                        )
+                    )
+                    DropdownMenu(expanded = sexMenuExpanded, onDismissRequest = { sexMenuExpanded = false }) {
+                        listOf("Not specified", "Male", "Female", "Other", "Prefer not to say").forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option) },
+                                onClick = { editedSex = if (option == "Not specified") "" else option; sexMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+                PrimaryAction(
+                    "Save changes",
+                    { onSaveProfile(editedName.trim(), ageValue, editedSex.ifBlank { null }, heightValue) },
+                    enabled = canSave
+                )
+            }
+
+            AuraCard("Order history", "Your latest bookings") {
+                val recentBookings = bookings.sortedByDescending { it.date + it.slot }.take(3)
+                if (recentBookings.isEmpty()) {
+                    Text("Your bookings will appear here once you place an order.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
+                } else {
+                    recentBookings.forEach { booking ->
+                        Column(Modifier.fillMaxWidth().clickable { openBooking(booking) }.padding(vertical = 5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(booking.id, modifier = Modifier.weight(1f), color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                StatusPill(booking.status)
+                            }
+                            Text("${booking.date} · ${booking.lines.joinToString { it.service.name }}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+                            Text("Total ${money(booking.total)} · Balance ${money(booking.balance)}", color = PrimaryText, fontSize = 11.sp)
+                        }
+                        if (booking != recentBookings.last()) Divider(color = BorderSubtle)
+                    }
+                    SecondaryAction("View all orders", openBookings)
+                }
+            }
+
+            AuraCard("Payment history", "Payments recorded against your bookings") {
+                val recentPayments = payments.sortedByDescending { it.createdAt }.take(5)
+                if (recentPayments.isEmpty()) {
+                    Text("Your verified advances, balances and refunds will appear here.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
+                } else {
+                    recentPayments.forEach { payment ->
+                        val related = bookings.firstOrNull { it.backendId == payment.bookingId }
+                        Column(Modifier.fillMaxWidth().clickable(enabled = related != null) { related?.let(openBooking) }.padding(vertical = 6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(related?.id ?: "Booking payment", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Text(money((payment.amountPaise / 100L).toInt()), color = AccentRose, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Text("${payment.paymentType} · ${payment.method} · ${payment.createdAt.take(10)}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+                            if (payment.reference.isNotBlank()) Text("Reference: ${payment.reference}", color = SecondaryText.copy(.55f), fontSize = 9.sp)
+                        }
+                        if (payment != recentPayments.last()) Divider(color = BorderSubtle)
+                    }
+                }
+            }
+            SecondaryAction("Sign out of membership", logout)
         } else {
-            AuraCard("Welcome to Swathi’s Drape Aura", "Create your free membership to enjoy a more personal experience.") {
-                Text("Save your details once and make future bookings easier.", color = SecondaryText.copy(.68f), fontSize = 12.sp)
-                PrimaryAction("Login to avail special benefits", { showMembershipDialog = true })
+            ScreenTitle("My Profile", "Account details and preferences.")
+            AuraCard("Welcome to Swathi’s Drape Aura", "Create your free membership to keep your bookings and payment history together.") {
+                Text("Sign in or register to access your account from another device.", color = SecondaryText.copy(.68f), fontSize = 12.sp)
+                PrimaryAction("Login to avail special benefits", onJoin)
             }
         }
+
         MenuRow("Saved addresses", "Manage home and studio locations", addresses)
         MenuRow("Help & FAQs", onClick = help)
         MenuRow("Cancellation & refund policy", onClick = policy)
         AuraCard("Business access", "For the Swathi’s Drape Aura team") {
-            if (isAdmin) SecondaryAction("Sign out from Admin", logoutAdmin)
-            else SecondaryAction("Login as Admin", login)
+            if (isAdmin) SecondaryAction("Sign out from Admin", logout)
+            else SecondaryAction("Login as Admin", loginAdmin)
         }
-        Text("Guest browsing is available without signing in. Admin access requires verified Supabase authentication.", color = AccentRose, fontSize = 10.sp)
-    }
-
-    if (showMembershipDialog) {
-        Dialog(onDismissRequest = { showMembershipDialog = false }) {
-            Surface(shape = RoundedCornerShape(28.dp), color = SurfaceCard, tonalElevation = 4.dp, shadowElevation = 10.dp) {
-                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Become a member", color = PrimaryText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                            Text("A little detail is all we need to get started.", color = SecondaryText.copy(.62f), fontSize = 11.sp)
-                        }
-                        IconButton(onClick = { showMembershipDialog = false }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = AccentRose)
-                        }
-                    }
-                    OutlinedTextField(
-                        value = memberName,
-                        onValueChange = { memberName = it.take(60) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Your name") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Champagne,
-                            focusedLabelColor = Champagne,
-                            unfocusedBorderColor = BorderSubtle,
-                            unfocusedLabelColor = SecondaryText,
-                            cursorColor = Champagne,
-                            focusedTextColor = PrimaryText,
-                            unfocusedTextColor = PrimaryText,
-                            focusedContainerColor = SurfaceRaised,
-                            unfocusedContainerColor = SurfaceRaised
-                        )
-                    )
-                    OutlinedTextField(
-                        value = memberPhone,
-                        onValueChange = { input -> memberPhone = input.filter { it.isDigit() }.take(10) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("10-digit mobile number") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Champagne,
-                            focusedLabelColor = Champagne,
-                            unfocusedBorderColor = BorderSubtle,
-                            unfocusedLabelColor = SecondaryText,
-                            cursorColor = Champagne,
-                            focusedTextColor = PrimaryText,
-                            unfocusedTextColor = PrimaryText,
-                            focusedContainerColor = SurfaceRaised,
-                            unfocusedContainerColor = SurfaceRaised
-                        )
-                    )
-                    Text(
-                        if (memberName.isNotBlank() && memberName.trim().length < 3) "Please enter at least 3 characters for your name."
-                        else if (memberPhone.isNotEmpty() && memberPhone.length < 10) "Enter all 10 digits of your mobile number."
-                        else "Your details will be used to personalise your booking experience.",
-                        color = SecondaryText.copy(.58f),
-                        fontSize = 10.sp
-                    )
-                    PrimaryAction(
-                        "Become a Member",
-                        { onJoin(memberName.trim(), memberPhone); showMembershipDialog = false },
-                        Modifier.fillMaxWidth(),
-                        enabled = canBecomeMember
-                    )
-                    SecondaryAction("I’ll pass this time", { showMembershipDialog = false }, Modifier.fillMaxWidth())
-                }
-            }
-        }
+        Text("Your personal information and customer records are managed by Supabase.", color = SecondaryText.copy(.55f), fontSize = 10.sp)
     }
 }
+
 @Composable private fun AddressesScreen(addresses: List<String>, current: String, onCurrent: (String) -> Unit, save: () -> Unit, continueToLocation: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Saved Addresses", "Choose or update a service location.")
