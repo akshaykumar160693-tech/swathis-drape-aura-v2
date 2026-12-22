@@ -438,8 +438,9 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                     description = service.description,
                     priceRupees = service.price,
                     active = service.active,
-                    sortOrder = if (service.backendId.isNullOrBlank()) services.size
-                        else services.indexOfFirst { it.backendId == service.backendId }.coerceAtLeast(0)
+                    sortOrder = if (service.backendId.isNullOrBlank()) {
+                        (services.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                    } else service.sortOrder
                 )
             )
         }
@@ -3066,7 +3067,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                     )
                 }
                 Text(
-                    "Deleting removes it from the customer catalogue. Existing bookings keep their saved service details.",
+                    "Hidden services disappear from customer selection. Existing bookings keep their saved service details.",
                     color = SecondaryText.copy(.58f), fontSize = 9.sp
                 )
             }
