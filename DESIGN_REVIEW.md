@@ -29,10 +29,10 @@ Review basis: the two approved owner-provided boards retained under `design-refe
 
 ## Still deliberately outside this design-preview build
 
-- Firebase Admin phone/password authentication and server-issued Admin claims are implemented in source; Firebase project configuration, Secret Manager password hash and deployment are pending. Booking, Firestore data persistence, Cloud Storage and the remaining business Cloud Functions are still not production-connected.
+- Supabase Auth, the fixed `media_admins` Admin allowlist, private phone-alias/password login, operational Postgres tables/RLS, trusted booking/payment RPCs, Supabase media Storage and Admin content/service management are connected. BI charts remain illustrative; WhatsApp notifications, receipt/payment screenshot uploads, guest-account recovery, final cancellation/refund policy configuration and end-to-end production review remain outstanding.
 - WhatsApp Business API messages and real payment collection / bank verification.
 - Live slot availability and transactional capacity holds.
 - Production BI aggregation over immutable finance/payment/expense events.
 - Production cancellation policy values, tax receipts, release signing and security review.
 
-The app is a local-data interactive design/workflow preview. Do not treat the demo authentication, UPI details, sample financial figures, local media selections or in-memory records as production functionality.
+This app is partially production-connected. The documented Supabase-backed workflows persist to the existing project. BI charts and selected local-only image pickers remain illustrative; do not treat sample BI figures as accounting data.
