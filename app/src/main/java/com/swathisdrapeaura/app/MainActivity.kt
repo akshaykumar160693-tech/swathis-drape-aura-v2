@@ -515,16 +515,18 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
             runCatching { SupabaseAdminAuth.clearAdminSessionForAppExit() }
         }
         val isAdmin = runCatching { SupabaseAdminAuth.isAdminSession() }.getOrDefault(false)
+        // Resolve/restore the customer identity before exposing the Home screen.
+        // Registration and booking also re-check the session at their action boundary.
+        if (!isAdmin) {
+            runCatching { SupabaseAdminAuth.ensureCustomerSession() }
+                .onFailure { notify(it.message ?: "Guest session is unavailable. Booking will need a secure session.") }
+        }
         if (isAdmin) {
             workspace = Workspace.ADMIN
             page = Page.ADMIN_DASHBOARD
         } else if (page == Page.SPLASH) {
             workspace = Workspace.CUSTOMER
             page = Page.HOME
-        }
-        if (!isAdmin) {
-            runCatching { SupabaseAdminAuth.ensureCustomerSession() }
-                .onFailure { notify(it.message ?: "Guest session is unavailable. Booking will need a secure session.") }
         }
         adminSessionResolved = true
         refreshBusinessData()
