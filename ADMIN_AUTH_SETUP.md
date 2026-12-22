@@ -21,7 +21,7 @@ The existing email/password Auth identity must be retained. Do not create a seco
 2. Enter the intended 10-digit mobile number, the email used by the current Admin account, and its existing email password.
 3. The Android app signs in using the existing email identity, checks its UUID against `public.media_admins`, and calls the protected `migrate-admin-phone` Edge Function with that user's short-lived access token.
 4. The Edge Function independently verifies the caller's JWT, requires the exact existing Admin UUID and exactly one matching `media_admins` row, and only attaches a phone if the Auth user's phone field is still empty. It sets `phone_confirm: true` through the server-side Auth Admin API. It does not accept an arbitrary user ID and cannot replace a phone that is already set.
-5. The existing email and password remain unchanged. The function sends no OTP/SMS. After setup, sign in through the normal mobile-number + password form.
+5. The existing email and password remain unchanged. The function sends no OTP/SMS. Because this deliberately bypasses an SMS ownership check, complete it only for a mobile number the Admin owner controls. After setup, sign in through the normal mobile-number + password form.
 6. Confirm the Auth UUID remains unchanged and that the same UUID is still in `media_admins`.
 
 The function is deployed with JWT verification enabled. Its service-role credential is used only inside the Supabase Edge Function and is never put in Android, Git, `local.properties`, or this chat. Disable or remove the migration function after the owner has completed and tested the one-time setup.
