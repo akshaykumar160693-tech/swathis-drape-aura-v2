@@ -2288,6 +2288,7 @@ private fun galleryAssetId(index: Int): String = listOf(
     var editedSex by remember(sex) { mutableStateOf(sex) }
     var editedHeight by remember(heightCm) { mutableStateOf(heightCm?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }.orEmpty()) }
     var sexMenuExpanded by remember { mutableStateOf(false) }
+    var showUpdateDetails by remember { mutableStateOf(false) }
     val ageValue = editedAge.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
     val heightValue = editedHeight.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
     val ageValid = editedAge.isBlank() || (ageValue != null && ageValue in 1..120)
@@ -2298,8 +2299,16 @@ private fun galleryAssetId(index: Int): String = listOf(
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         if (isMember) {
-            ScreenTitle("My Account", "Hi, ${phone.ifBlank { "Member" }}!")
-            AuraCard("Member details", "Your account information is stored securely in Supabase.") {
+            val displayName = name.trim().takeUnless { it.isBlank() || it == "Guest Customer" } ?: "Customer"
+            ScreenTitle("Hi, $displayName!", "Welcome back to Swathi’s Drape Aura.")
+            PrimaryAction(
+                if (showUpdateDetails) "Close Update Details" else "Update Details",
+                { showUpdateDetails = !showUpdateDetails },
+                enabled = !saving
+            )
+            SecondaryAction("Logout", logout, enabled = !saving)
+            if (showUpdateDetails) {
+                AuraCard("Update Details", "Your account information is stored securely in Supabase.") {
                 Text("Username / Mobile number", color = SecondaryText.copy(.65f), fontSize = 10.sp)
                 Text(phone.ifBlank { "Not available" }, color = PrimaryText, fontWeight = FontWeight.SemiBold)
                 FormField(editedName, { editedName = it.take(60) }, "Name (optional)")
@@ -2338,6 +2347,7 @@ private fun galleryAssetId(index: Int): String = listOf(
                     { onSaveProfile(editedName.trim(), ageValue, editedSex.ifBlank { null }, heightValue) },
                     enabled = canSave && !saving
                 )
+                }
             }
 
             AuraCard("Order history", "Your latest bookings") {
@@ -2385,7 +2395,6 @@ private fun galleryAssetId(index: Int): String = listOf(
                     }
                 }
             }
-            SecondaryAction("Sign out of membership", logout, enabled = !saving)
         } else {
             ScreenTitle("My Profile", "Account details and preferences.")
             AuraCard("Welcome to Swathi’s Drape Aura", "Create your free membership to keep your bookings and payment history together.") {
