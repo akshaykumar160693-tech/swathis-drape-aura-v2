@@ -2941,8 +2941,9 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 @Composable private fun ServiceAdminScreen(
     services: List<BoutiqueService>, newName: String, onName: (String) -> Unit,
     newPrice: String, onPrice: (String) -> Unit, add: () -> Unit,
-    toggle: (Int) -> Unit, setName: (Int, String) -> Unit, setPrice: (Int, Int) -> Unit,
-    isLoading: Boolean, loadError: String, refresh: () -> Unit
+    toggle: (Int) -> Unit,
+    saveChanges: (Int, String, Int) -> Unit,
+    isLoading: Boolean, isSaving: Boolean, loadError: String, refresh: () -> Unit
 ) {
     var pendingDelete by remember { mutableStateOf<BoutiqueService?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2950,7 +2951,11 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         AuraCard("Add service") {
             FormField(newName, onName, "Service name")
             FormField(newPrice, onPrice, "Price in ₹", numeric = true)
-            PrimaryAction("Add service", add)
+            PrimaryAction(
+                if (isSaving) "Saving service…" else "Add service",
+                add,
+                enabled = !isSaving && newName.isNotBlank() && (newPrice.toIntOrNull()?.let { it >= 0 } == true)
+            )
         }
         if (loadError.isNotBlank()) {
             AuraCard("Service catalogue unavailable") {
@@ -2981,16 +2986,20 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 }
                 FormField(editName, { editName = it }, "Service display name")
                 FormField(editPrice, { editPrice = it }, "Service price in ₹", numeric = true)
-                PrimaryAction("Save service changes", {
-                    if (editName.isNotBlank()) setName(service.id, editName)
-                    editPrice.toIntOrNull()?.takeIf { it >= 0 }?.let { setPrice(service.id, it) }
-                })
+                val parsedPrice = editPrice.toIntOrNull()
+                val validServiceChanges = editName.isNotBlank() && parsedPrice != null && parsedPrice >= 0
+                PrimaryAction(
+                    if (isSaving) "Saving service…" else "Save service changes",
+                    { parsedPrice?.let { saveChanges(service.id, editName.trim(), it) } },
+                    enabled = validServiceChanges && !isSaving
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(
                         onClick = {
                             if (service.active) pendingDelete = service else toggle(service.id)
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = !isSaving
                     ) {
                         Text(if (service.active) "Delete service" else "Restore service", fontSize = 10.sp)
                     }
@@ -3008,10 +3017,13 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                         Text("This service will be hidden from customers. Existing bookings and their prices will remain unchanged.")
                     },
                     confirmButton = {
-                        TextButton(onClick = {
-                            toggle(service.id)
-                            pendingDelete = null
-                        }) { Text("Delete service", color = AccentRose) }
+                        TextButton(
+                            onClick = {
+                                toggle(service.id)
+                                pendingDelete = null
+                            },
+                            enabled = !isSaving
+                        ) { Text("Delete service", color = AccentRose) }
                     },
                     dismissButton = {
                         TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
