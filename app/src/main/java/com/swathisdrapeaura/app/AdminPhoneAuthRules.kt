@@ -18,6 +18,12 @@ internal object AdminPhoneAuthRules {
     fun canSubmitLogin(mobileDigits: String, password: String): Boolean =
         toIndianE164(mobileDigits) != null && password.isNotBlank()
 
+    /** First-time migration requires the existing email credentials and target phone. */
+    fun canSubmitMigration(mobileDigits: String, email: String, password: String): Boolean =
+        toIndianE164(mobileDigits) != null &&
+            email.trim().contains("@") &&
+            password.isNotBlank()
+
     /** Admin access requires both a real Auth identity and an allowlist membership row. */
     fun isAllowlistedAdmin(userId: String?, membershipCount: Int): Boolean =
         !userId.isNullOrBlank() && membershipCount > 0
