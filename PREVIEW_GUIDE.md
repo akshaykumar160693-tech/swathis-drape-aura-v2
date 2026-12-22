@@ -6,7 +6,7 @@ All credentials and records are sample data. Do not make real payments or use th
 
 1. Launch **Swathi's Drape Aura**.
 2. Tap **Get started** → **Next** → **Continue as guest**.
-3. Customer browsing continues as guest. To enter Admin, open **My Account → Login as Admin** and use the existing Admin account’s registered 10-digit mobile number and password. The mobile number must already be confirmed on the same Supabase Auth user UUID listed in `media_admins`.
+3. Customer browsing continues as guest. To enter Admin, open **My Account → Login as Admin**. For the first login only, choose **First-time setup? Link existing Admin account**, then enter the existing Admin email/password and the owner's mobile number. After setup, use the 10-digit mobile number and the same password. No SMS/OTP or Phone Auth provider is required; the same Auth UUID in `media_admins` is retained.
 
 ## 2. Customer booking → advance → UTR
 
