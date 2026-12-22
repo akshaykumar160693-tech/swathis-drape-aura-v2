@@ -464,8 +464,10 @@ class SupabaseBusinessDataSource(
             put("height_cm", heightCm?.let { JsonPrimitive(it) } ?: JsonNull)
         })
 
-        val saved = client.postgrest.from("app_profiles").select().decodeList<JsonObject>()
-            .firstOrNull { it["user_id"]?.jsonPrimitive?.contentOrNull == userId }
+        val saved = client.postgrest.from("app_profiles")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<JsonObject>()
+            .firstOrNull()
             ?: error("Supabase did not confirm the profile update. Check your connection and try again.")
         val savedAge = saved["age_years"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
         val savedSex = saved["sex"]?.jsonPrimitive?.contentOrNull
