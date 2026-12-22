@@ -1259,8 +1259,12 @@ private fun galleryAssetId(index: Int): String = listOf(
     var mobile by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var currentEmail by remember { mutableStateOf("") }
+    var currentEmailPassword by remember { mutableStateOf("") }
+    var showMigration by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var success by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val phoneE164 = AdminPhoneAuthRules.toIndianE164(mobile)
 
@@ -1277,6 +1281,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         scope.launch {
             loading = true
             error = ""
+            success = ""
             runCatching { SupabaseAdminAuth.signInWithPassword(e164, password) }
                 .onSuccess {
                     password = ""
@@ -1286,6 +1291,31 @@ private fun galleryAssetId(index: Int): String = listOf(
                     runCatching { SupabaseAdminAuth.signOut() }
                     error = e.message
                         ?: "Unable to sign in. Check the registered Admin mobile number and password."
+                }
+            loading = false
+        }
+    }
+
+    fun migrateExistingAccount() {
+        if (!AdminPhoneAuthRules.canSubmitMigration(mobile, currentEmail, currentEmailPassword)) {
+            error = "Enter the target mobile number and your current Admin email and password."
+            return
+        }
+        scope.launch {
+            loading = true
+            error = ""
+            success = ""
+            runCatching {
+                SupabaseAdminAuth.migrateExistingAdminPhone(currentEmail, currentEmailPassword, mobile)
+            }
+                .onSuccess {
+                    currentEmailPassword = ""
+                    showMigration = false
+                    success = "Mobile login is now configured. Sign in above with this number and your existing password."
+                }
+                .onFailure { e ->
+                    error = e.message
+                        ?: "Unable to configure mobile login. Check the existing Admin email and password."
                 }
             loading = false
         }
@@ -1302,6 +1332,7 @@ private fun galleryAssetId(index: Int): String = listOf(
                 onValueChange = { value ->
                     mobile = value.filter { it in '0'..'9' }.take(10)
                     error = ""
+                    success = ""
                 },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("10-digit mobile number") },
@@ -1327,40 +1358,125 @@ private fun galleryAssetId(index: Int): String = listOf(
             )
         }
 
-        AuraCard("Admin password", "Use the password for the same registered Admin account.") {
-            OutlinedTextField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    error = ""
-                },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Admin password") },
-                singleLine = true,
-                visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                trailingIcon = {
-                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Text(if (passwordVisible) "Hide" else "Show", color = AccentRose)
-                    }
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Champagne,
-                    focusedLabelColor = Champagne,
-                    unfocusedBorderColor = BorderSubtle,
-                    unfocusedLabelColor = SecondaryText,
-                    cursorColor = Champagne,
-                    focusedTextColor = PrimaryText,
-                    unfocusedTextColor = PrimaryText,
-                    focusedContainerColor = SurfaceRaised,
-                    unfocusedContainerColor = SurfaceRaised
+        if (!showMigration) {
+            AuraCard("Admin password", "Use the password for the same registered Admin account.") {
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        error = ""
+                        success = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Admin password") },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Text(if (passwordVisible) "Hide" else "Show", color = AccentRose)
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Champagne,
+                        focusedLabelColor = Champagne,
+                        unfocusedBorderColor = BorderSubtle,
+                        unfocusedLabelColor = SecondaryText,
+                        cursorColor = Champagne,
+                        focusedTextColor = PrimaryText,
+                        unfocusedTextColor = PrimaryText,
+                        focusedContainerColor = SurfaceRaised,
+                        unfocusedContainerColor = SurfaceRaised
+                    )
                 )
-            )
-            PrimaryAction(
-                "Login as Admin",
-                { signInWithPassword() },
-                enabled = AdminPhoneAuthRules.canSubmitLogin(mobile, password) && !loading
-            )
+                PrimaryAction(
+                    "Login as Admin",
+                    { signInWithPassword() },
+                    enabled = AdminPhoneAuthRules.canSubmitLogin(mobile, password) && !loading
+                )
+            }
+            TextButton(
+                onClick = {
+                    showMigration = true
+                    error = ""
+                    success = ""
+                },
+                enabled = !loading,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("First-time setup? Link existing Admin account", color = AccentRose)
+            }
+        } else {
+            AuraCard(
+                "One-time mobile login setup",
+                "Sign in with the email and password you currently use for Admin. This attaches the mobile number above to the same account. Your existing password stays unchanged; no SMS or OTP is sent."
+            ) {
+                OutlinedTextField(
+                    value = currentEmail,
+                    onValueChange = {
+                        currentEmail = it
+                        error = ""
+                        success = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Current Admin email") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Champagne,
+                        focusedLabelColor = Champagne,
+                        unfocusedBorderColor = BorderSubtle,
+                        unfocusedLabelColor = SecondaryText,
+                        cursorColor = Champagne,
+                        focusedTextColor = PrimaryText,
+                        unfocusedTextColor = PrimaryText,
+                        focusedContainerColor = SurfaceRaised,
+                        unfocusedContainerColor = SurfaceRaised
+                    )
+                )
+                OutlinedTextField(
+                    value = currentEmailPassword,
+                    onValueChange = {
+                        currentEmailPassword = it
+                        error = ""
+                        success = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Current Admin email password") },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Champagne,
+                        focusedLabelColor = Champagne,
+                        unfocusedBorderColor = BorderSubtle,
+                        unfocusedLabelColor = SecondaryText,
+                        cursorColor = Champagne,
+                        focusedTextColor = PrimaryText,
+                        unfocusedTextColor = PrimaryText,
+                        focusedContainerColor = SurfaceRaised,
+                        unfocusedContainerColor = SurfaceRaised
+                    )
+                )
+                PrimaryAction(
+                    "Link mobile to existing Admin account",
+                    { migrateExistingAccount() },
+                    enabled = AdminPhoneAuthRules.canSubmitMigration(mobile, currentEmail, currentEmailPassword) && !loading
+                )
+            }
+            TextButton(
+                onClick = {
+                    showMigration = false
+                    currentEmailPassword = ""
+                    error = ""
+                    success = ""
+                },
+                enabled = !loading,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("Back to Admin login", color = AccentRose)
+            }
         }
 
         if (loading) {
@@ -1371,6 +1487,7 @@ private fun galleryAssetId(index: Int): String = listOf(
             }
         }
         if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp)
+        if (success.isNotBlank()) Text(success, color = Success, fontSize = 11.sp)
     }
 }
 @Composable private fun HomeScreen(customerName: String, index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: (Int) -> Unit, previous: (Int) -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
