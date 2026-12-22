@@ -9,33 +9,37 @@ The Admin login supports:
 - **Phone + password:** Supabase Auth verifies the password for that same phone identity.
 - **Admin allowlist:** after authentication, the app verifies the signed-in Auth user's UUID against `public.media_admins`. Admin access is not controlled by user-editable profile metadata.
 
-### Provision the existing Admin Auth user
+### First-time phone linking for the existing Admin Auth user
 
-**Keep the same Auth user UUID already present in `public.media_admins`.** Do not delete and recreate it.
+The existing Admin account may initially be an email/password Auth identity. The Android app includes a one-time **First-time Admin phone setup** flow for this migration:
 
-In Supabase Dashboard → Authentication → Users:
+1. In the app, open Profile → Admin Login and enter the Admin's 10-digit Indian mobile number.
+2. Expand **First-time Admin phone setup**.
+3. Enter the email address and current password already associated with the existing Admin Auth account.
+4. The app signs in with those existing credentials and checks that the resulting Auth UUID is already present in `public.media_admins`.
+5. Only after that allowlist check passes does the app request a phone change on that same Auth user. Supabase sends the phone-change verification OTP to the new mobile number.
+6. Enter the six-digit OTP before the five-minute app timer expires. Supabase verifies the phone change on the same Auth UUID; the account is not deleted or recreated.
+7. After setup, use either **Phone OTP** or **Phone + password** with the linked mobile number.
 
-1. Open the existing user whose UUID is already listed in `media_admins`.
-2. Add or confirm the Admin's E.164 phone number (`+91` plus the 10-digit mobile number) on that same user.
-3. Set a strong password for the same user.
-4. Complete phone verification through Supabase's trusted Auth Admin workflow.
-5. Recheck that this user's UUID remains present in `public.media_admins`.
+**Do not create a second Admin user, edit `auth.users` directly with SQL, or add the mobile number as a new user.** Preserve the existing UUID in `media_admins`. The app continues to deny Admin access unless the signed-in UUID is on this server-controlled allowlist.
 
-The phone number and password are verified by Supabase Auth. The Android app does not contain an Admin password or a server-side password hash.
+The first-time setup asks for the existing Admin email/password only to prove control of that already-authorised Auth account. It does not store the password in the app or send it to a separate backend. Supabase handles password verification and phone-change verification.
 
 ## Configure SMS OTP
 
 In Supabase Dashboard → Authentication → Providers → Phone:
 
 1. Enable Phone Auth.
-2. Configure a supported SMS provider (for example Twilio, Vonage, MessageBird or a supported local provider).
-3. Add the provider credentials in Supabase's protected dashboard settings.
-4. Set OTP expiry to **300 seconds** where the hosted project/provider configuration supports it.
-5. Review the send and verify rate limits.
+2. Enable **Phone confirmations** before running first-time phone linking; Supabase must require verification for phone changes.
+3. Keep public phone sign-ups disabled. Admin OTP requests use `createUser = false`; first-time setup signs into the existing account and changes its phone instead of creating a user.
+4. Configure a supported SMS provider (for example Twilio, Vonage, MessageBird or a provider with Indian SMS routes) and add credentials only in Supabase's protected dashboard settings.
+5. Set OTP expiry to **300 seconds** where the hosted project/provider configuration supports it.
+6. Review send and verify rate limits.
+7. Complete the provider's Indian sender ID, DLT registration and approved message-template requirements before live delivery testing.
 
 The app displays a five-minute countdown, but Supabase is authoritative for code expiry. The countdown alone does not invalidate a code on the server.
 
-For Indian SMS delivery, complete the provider's required sender ID, DLT registration and approved message-template configuration before testing live SMS. SMS provider fees are separate from the Android SDK.
+SMS provider fees are separate from the Android SDK.
 
 ## Guest checkout / anonymous customer sessions
 
