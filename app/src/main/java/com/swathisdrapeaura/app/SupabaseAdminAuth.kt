@@ -4,12 +4,15 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.user.UserSession
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import com.swathisdrapeaura.app.data.remote.SupabaseMediaSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -45,6 +48,7 @@ internal object SupabaseAdminAuth {
      * session. The function verifies the phone mapping and exact Admin UUID.
      */
     suspend fun signInWithPassword(phoneE164: String, password: String) {
+        awaitStableSessionStatus()
         require(AdminPhoneAuthRules.isValidIndianE164(phoneE164)) {
             "Enter a valid Indian mobile number."
         }
@@ -99,8 +103,12 @@ internal object SupabaseAdminAuth {
     ) {
         require(AdminPhoneAuthRules.isValidIndianE164(phoneE164)) { "Enter a valid 10-digit mobile number." }
         require(password.length >= 8) { "Use a password with at least 8 characters." }
+        // Wait for Android Auth to finish restoring its persisted session before
+        // attempting guest-to-member conversion. A cold launch or app resume can
+        // briefly expose currentSessionOrNull() as null while status is Initializing.
+        ensureCustomerSession()
         val guestSession = client.auth.currentSessionOrNull()
-            ?: error("Your guest session is unavailable. Please reopen the app and try again.")
+            ?: error("Your guest session could not be restored. Please check your connection and try again.")
         val guestUserId = guestSession.user?.id
             ?: error("Your guest session is unavailable. Please reopen the app and try again.")
         require(guestUserId != ADMIN_USER_ID) { "Admin accounts cannot be converted to customer membership." }
@@ -125,6 +133,7 @@ internal object SupabaseAdminAuth {
     }
 
     suspend fun signInCustomerMember(phoneE164: String, password: String) {
+        awaitStableSessionStatus()
         require(AdminPhoneAuthRules.isValidIndianE164(phoneE164)) { "Enter a valid 10-digit mobile number." }
         require(password.isNotBlank()) { "Enter your password." }
         val (status, response) = postJson(
@@ -175,6 +184,7 @@ internal object SupabaseAdminAuth {
     }
 
     suspend fun isAdminSession(): Boolean = runCatching {
+        awaitStableSessionStatus()
         requireAdminMembership()
     }.isSuccess
 
@@ -223,9 +233,28 @@ internal object SupabaseAdminAuth {
         }
     }
 
+    /**
+     * Wait until the Auth plugin has restored its persisted session (or confirmed
+     * that there is none) before reading or replacing it. On Android the SDK can
+     * emit Initializing again when the app returns from the background.
+     */
+    private suspend fun awaitStableSessionStatus(): SessionStatus = withTimeout(30_000L) {
+        client.auth.sessionStatus.first { status ->
+            status !is SessionStatus.Initializing && status !is SessionStatus.RefreshFailure
+        }
+    }
+
     suspend fun ensureCustomerSession() {
-        if (client.auth.currentSessionOrNull() == null) {
+        val status = awaitStableSessionStatus()
+        if (status is SessionStatus.NotAuthenticated) {
             client.auth.signInAnonymously()
+            val signedInStatus = awaitStableSessionStatus()
+            check(signedInStatus is SessionStatus.Authenticated) {
+                "Unable to create a secure guest session. Please check your connection and try again."
+            }
+        }
+        check(!client.auth.currentSessionOrNull()?.user?.id.isNullOrBlank()) {
+            "Your customer session is still initializing. Please try again."
         }
     }
 
@@ -244,6 +273,7 @@ internal object SupabaseAdminAuth {
      * guest bookings remain associated with the same device identity.
      */
     suspend fun clearAdminSessionForAppExit() {
+        awaitStableSessionStatus()
         val currentUserId = client.auth.currentSessionOrNull()?.user?.id
         if (AppSessionRules.shouldClearOnAppExit(currentUserId)) {
             client.auth.signOut()
@@ -251,6 +281,7 @@ internal object SupabaseAdminAuth {
     }
 
     suspend fun signOut() {
+        awaitStableSessionStatus()
         client.auth.signOut()
     }
 }
