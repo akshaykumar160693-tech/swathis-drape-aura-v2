@@ -80,8 +80,10 @@ The app does not collect funds or verify UPI transactions automatically. Custome
 ## Build and device test
 
 ~~~bash
-./gradlew --no-daemon :app:assembleDebug
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 ~~~
+
+The Admin phone-auth rule tests cover Indian E.164 formatting, invalid mobile numbers, six-digit OTP validation, OTP-window expiry, Admin allowlist requirements and the `otp_disabled` recovery guidance.
 
 Test on a real Android device after completing the setup above:
 
