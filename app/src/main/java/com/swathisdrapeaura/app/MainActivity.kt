@@ -958,14 +958,14 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                         error = memberAuthError,
                         onErrorCleared = { memberAuthError = "" },
                         back = { page = Page.MEMBER_CHOICE },
-                        onSubmit = { mobile, password, ageYears, sex, heightCm ->
+                        onSubmit = { mobile, password, fullName, ageYears, sex, heightCm ->
                             val e164 = AdminPhoneAuthRules.toIndianE164(mobile)
                             if (e164 == null) memberAuthError = "Enter a valid 10-digit Indian mobile number."
                             else authScope.launch {
                                 memberAuthBusy = true
                                 memberAuthError = ""
                                 runCatching {
-                                    SupabaseAdminAuth.registerCustomerMember(e164, password, ageYears, sex, heightCm)
+                                    SupabaseAdminAuth.registerCustomerMember(e164, password, fullName, ageYears, sex, heightCm)
                                     workspace = Workspace.CUSTOMER
                                     isCustomerMember = true
                                     refreshBusinessData()
@@ -1007,7 +1007,7 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                         payments = payments.toList(),
                         onJoin = { memberAuthError = ""; page = Page.MEMBER_CHOICE },
                         saving = profileSaveInProgress,
-                        onSaveProfile = { updatedName, age, updatedSex, height ->
+                        onSaveProfile = { updatedName, age, updatedSex, height, onSaved ->
                             if (!profileSaveInProgress) {
                                 profileSaveInProgress = true
                                 authScope.launch {
@@ -1017,6 +1017,7 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                                         customerAgeYears = age
                                         customerSex = updatedSex.orEmpty()
                                         customerHeightCm = height
+                                        onSaved()
                                         notify("Your profile details were updated in Supabase.")
                                     } catch (error: Throwable) {
                                         if (error is kotlinx.coroutines.CancellationException) throw error
@@ -2170,8 +2171,9 @@ private fun galleryAssetId(index: Int): String = listOf(
     error: String,
     onErrorCleared: () -> Unit,
     back: () -> Unit,
-    onSubmit: (String, String, Int?, String?, Double?) -> Unit
+    onSubmit: (String, String, String, Int?, String?, Double?) -> Unit
 ) {
+    var fullName by remember { mutableStateOf("") }
     var mobile by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -2183,7 +2185,9 @@ private fun galleryAssetId(index: Int): String = listOf(
     val heightValue = height.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
     val ageValid = age.isBlank() || (ageValue != null && ageValue in 1..120)
     val heightValid = height.isBlank() || (heightValue != null && heightValue in 50.0..250.0)
-    val canSubmit = mobile.length == 10 && password.length >= 8 && ageValid && heightValid && !loading
+    val normalizedName = fullName.trim()
+    val nameValid = normalizedName.length in 3..60
+    val canSubmit = nameValid && mobile.length == 10 && password.length >= 8 && ageValid && heightValid && !loading
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Champagne, focusedLabelColor = Champagne,
         unfocusedBorderColor = BorderSubtle, unfocusedLabelColor = SecondaryText,
@@ -2195,8 +2199,12 @@ private fun galleryAssetId(index: Int): String = listOf(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ScreenTitle("Register as Member", "Create your account. Age, sex and height are optional.")
+        ScreenTitle("Register as Member", "Name and login credentials are required. Age, sex and height are optional.")
         AuraCard("Create your membership") {
+            FormField(fullName, { fullName = it.take(60); onErrorCleared() }, "Name (required)")
+            if (fullName.isNotBlank() && !nameValid) {
+                Text("Enter a name with at least 3 characters.", color = AccentRose, fontSize = 10.sp)
+            }
             OutlinedTextField(
                 value = mobile,
                 onValueChange = { mobile = it.filter(Char::isDigit).take(10); onErrorCleared() },
@@ -2254,7 +2262,7 @@ private fun galleryAssetId(index: Int): String = listOf(
             if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
             PrimaryAction(
                 if (loading) "Creating account…" else "Create Membership",
-                { onSubmit(mobile, password, ageValue, sex.ifBlank { null }, heightValue) },
+                { onSubmit(mobile, password, normalizedName, ageValue, sex.ifBlank { null }, heightValue) },
                 enabled = canSubmit
             )
         }
@@ -2274,7 +2282,7 @@ private fun galleryAssetId(index: Int): String = listOf(
     payments: List<RemotePayment>,
     saving: Boolean,
     onJoin: () -> Unit,
-    onSaveProfile: (String, Int?, String?, Double?) -> Unit,
+    onSaveProfile: (String, Int?, String?, Double?, () -> Unit) -> Unit,
     openBookings: () -> Unit,
     openBooking: (PreviewBooking) -> Unit,
     addresses: () -> Unit,
@@ -2289,13 +2297,15 @@ private fun galleryAssetId(index: Int): String = listOf(
     var editedHeight by remember(heightCm) { mutableStateOf(heightCm?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }.orEmpty()) }
     var sexMenuExpanded by remember { mutableStateOf(false) }
     var showUpdateDetails by remember { mutableStateOf(false) }
+    val accountScrollState = rememberScrollState()
+    val accountScope = rememberCoroutineScope()
     val ageValue = editedAge.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
     val heightValue = editedHeight.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
     val ageValid = editedAge.isBlank() || (ageValue != null && ageValue in 1..120)
     val heightValid = editedHeight.isBlank() || (heightValue != null && heightValue in 50.0..250.0)
-    val canSave = ageValid && heightValid
+    val canSave = editedName.trim().length in 3..60 && ageValid && heightValid
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(accountScrollState).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         if (isMember) {
@@ -2311,7 +2321,8 @@ private fun galleryAssetId(index: Int): String = listOf(
                 AuraCard("Update Details", "Your account information is stored securely in Supabase.") {
                 Text("Username / Mobile number", color = SecondaryText.copy(.65f), fontSize = 10.sp)
                 Text(phone.ifBlank { "Not available" }, color = PrimaryText, fontWeight = FontWeight.SemiBold)
-                FormField(editedName, { editedName = it.take(60) }, "Name (optional)")
+                FormField(editedName, { editedName = it.take(60) }, "Name")
+                if (editedName.trim().length < 3) Text("Enter a name with at least 3 characters.", color = AccentRose, fontSize = 10.sp)
                 FormField(editedAge, { editedAge = it.filter(Char::isDigit).take(3) }, "Age (optional)", numeric = true)
                 if (!ageValid) Text("Enter an age from 1 to 120, or leave this blank.", color = AccentRose, fontSize = 10.sp)
                 FormField(editedHeight, { editedHeight = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) }, "Height in cm (optional)", numeric = true)
@@ -2344,55 +2355,65 @@ private fun galleryAssetId(index: Int): String = listOf(
                 }
                 PrimaryAction(
                     if (saving) "Saving changes…" else "Save changes",
-                    { onSaveProfile(editedName.trim(), ageValue, editedSex.ifBlank { null }, heightValue) },
+                    {
+                        onSaveProfile(editedName.trim(), ageValue, editedSex.ifBlank { null }, heightValue) {
+                            showUpdateDetails = false
+                            accountScope.launch { accountScrollState.animateScrollTo(0) }
+                        }
+                    },
                     enabled = canSave && !saving
                 )
                 }
             }
 
-            AuraCard("Order history", "Your latest bookings") {
-                val recentBookings = bookings.take(3)
-                if (recentBookings.isEmpty()) {
-                    Text("Your bookings will appear here once you place an order.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
-                } else {
-                    recentBookings.forEach { booking ->
-                        Column(Modifier.fillMaxWidth().clickable { openBooking(booking) }.padding(vertical = 5.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(booking.id, modifier = Modifier.weight(1f), color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                StatusPill(booking.status)
+            if (bookings.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Your Account Activity", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                AuraCard("Order history", "Your latest bookings") {
+                    val recentBookings = bookings.take(3)
+                    if (recentBookings.isEmpty()) {
+                        Text("Your bookings will appear here once you place an order.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
+                    } else {
+                        recentBookings.forEach { booking ->
+                            Column(Modifier.fillMaxWidth().clickable { openBooking(booking) }.padding(vertical = 5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(booking.id, modifier = Modifier.weight(1f), color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    StatusPill(booking.status)
+                                }
+                                Text("${booking.date} · ${booking.lines.joinToString { it.service.name }}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+                                Text(
+                                    "Total ${money(booking.total)} · Advance paid ${money(booking.advanceCollected)} · Balance paid ${money(booking.balanceCollected)} · Due ${money(booking.balance)}",
+                                    color = PrimaryText,
+                                    fontSize = 10.sp
+                                )
+                                if (booking.refund > 0) Text("Refund recorded: ${money(booking.refund)}", color = Success, fontSize = 10.sp)
+                                if (booking.utr.isNotBlank()) Text("Payment reference: ${booking.utr}", color = SecondaryText.copy(.62f), fontSize = 9.sp)
                             }
-                            Text("${booking.date} · ${booking.lines.joinToString { it.service.name }}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
-                            Text(
-                                "Total ${money(booking.total)} · Advance paid ${money(booking.advanceCollected)} · Balance paid ${money(booking.balanceCollected)} · Due ${money(booking.balance)}",
-                                color = PrimaryText,
-                                fontSize = 10.sp
-                            )
-                            if (booking.refund > 0) Text("Refund recorded: ${money(booking.refund)}", color = Success, fontSize = 10.sp)
-                            if (booking.utr.isNotBlank()) Text("Payment reference: ${booking.utr}", color = SecondaryText.copy(.62f), fontSize = 9.sp)
+                            if (booking != recentBookings.last()) Divider(color = BorderSubtle)
                         }
-                        if (booking != recentBookings.last()) Divider(color = BorderSubtle)
+                        SecondaryAction("View all orders", openBookings)
                     }
-                    SecondaryAction("View all orders", openBookings)
                 }
-            }
-
-            AuraCard("Payment history", "Payments recorded against your bookings") {
-                val recentPayments = payments.sortedByDescending { it.createdAt }
-                if (recentPayments.isEmpty()) {
-                    Text("Your verified advances, balances and refunds will appear here.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
-                } else {
-                    recentPayments.forEach { payment ->
-                        val related = bookings.firstOrNull { it.backendId == payment.bookingId }
-                        Column(Modifier.fillMaxWidth().clickable(enabled = related != null) { related?.let(openBooking) }.padding(vertical = 6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(related?.id ?: "Booking payment", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                Text(money((payment.amountPaise / 100L).toInt()), color = AccentRose, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+    
+                AuraCard("Payment history", "Payments recorded against your bookings") {
+                    val recentPayments = payments.sortedByDescending { it.createdAt }
+                    if (recentPayments.isEmpty()) {
+                        Text("Your verified advances, balances and refunds will appear here.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
+                    } else {
+                        recentPayments.forEach { payment ->
+                            val related = bookings.firstOrNull { it.backendId == payment.bookingId }
+                            Column(Modifier.fillMaxWidth().clickable(enabled = related != null) { related?.let(openBooking) }.padding(vertical = 6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(related?.id ?: "Booking payment", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                    Text(money((payment.amountPaise / 100L).toInt()), color = AccentRose, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                Text("${payment.paymentType} · ${payment.method} · ${payment.createdAt.take(10)}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+                                if (payment.reference.isNotBlank()) Text("Reference: ${payment.reference}", color = SecondaryText.copy(.55f), fontSize = 9.sp)
                             }
-                            Text("${payment.paymentType} · ${payment.method} · ${payment.createdAt.take(10)}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
-                            if (payment.reference.isNotBlank()) Text("Reference: ${payment.reference}", color = SecondaryText.copy(.55f), fontSize = 9.sp)
+                            if (payment != recentPayments.last()) Divider(color = BorderSubtle)
                         }
-                        if (payment != recentPayments.last()) Divider(color = BorderSubtle)
                     }
+                }
                 }
             }
         } else {
