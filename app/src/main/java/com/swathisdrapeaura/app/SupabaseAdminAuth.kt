@@ -18,10 +18,10 @@ import java.net.URL
 /**
  * Shared Supabase identity for the app.
  *
- * Admins enter a mobile-number alias and their existing password. A protected
- * Edge Function resolves that alias to the single existing Admin email identity,
- * authenticates through Supabase Email/Password Auth, and returns a normal
- * Supabase session. Phone Auth and SMS delivery are not used.
+ * Admins enter their configured mobile-number alias and existing password.
+ * The login Edge Function resolves the alias to the existing Admin email
+ * identity, authenticates through Supabase Email/Password Auth, and returns
+ * a normal Supabase session. Phone Auth and SMS delivery are not used.
  */
 internal object SupabaseAdminAuth {
     private const val ADMIN_USER_ID = AppSessionRules.ADMIN_USER_ID
@@ -106,50 +106,6 @@ internal object SupabaseAdminAuth {
                 AdminPhoneAuthRules.isAllowlistedAdmin(userId, memberships.size)
         ) {
             "This Supabase account is not authorised for Admin access."
-        }
-    }
-
-    /**
-     * One-time setup for the existing email/password Admin identity.
-     * The email credentials are used only to prove control of the existing
-     * Auth user. The server stores the phone alias on media_admins; it does
-     * not modify auth.users.phone, enable Phone Auth, or send SMS/OTP.
-     */
-    suspend fun migrateExistingAdminPhone(emailAddress: String, emailPassword: String, mobileDigits: String) {
-        val phoneE164 = AdminPhoneAuthRules.toIndianE164(mobileDigits)
-            ?: throw IllegalArgumentException("Enter a valid 10-digit Indian mobile number.")
-        val normalizedEmail = emailAddress.trim()
-        require(normalizedEmail.contains("@")) { "Enter the email used by the existing Admin account." }
-        require(emailPassword.isNotBlank()) { "Enter the existing Admin email password." }
-
-        val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
-        val (loginStatus, loginResponse) = postJson(
-            endpoint = "$baseUrl/auth/v1/token?grant_type=password",
-            bearerToken = null,
-            body = JSONObject()
-                .put("email", normalizedEmail)
-                .put("password", emailPassword)
-        )
-        if (loginStatus !in 200..299) {
-            throw IllegalArgumentException("The existing Admin email/password could not be verified.")
-        }
-
-        val accessToken = loginResponse.optString("access_token")
-        val userId = loginResponse.optJSONObject("user")?.optString("id").orEmpty()
-        check(accessToken.isNotBlank() && userId == ADMIN_USER_ID) {
-            "Use the email credentials for the existing Admin account."
-        }
-
-        val (migrationStatus, migrationResponse) = postJson(
-            endpoint = "$baseUrl/functions/v1/migrate-admin-phone",
-            bearerToken = accessToken,
-            body = JSONObject().put("phone", phoneE164)
-        )
-        if (migrationStatus !in 200..299 || !migrationResponse.optBoolean("success")) {
-            val message = migrationResponse.optString("error")
-                .takeIf { it.isNotBlank() }
-                ?: "Unable to configure mobile login. Please try again."
-            throw IllegalStateException(message)
         }
     }
 
