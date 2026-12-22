@@ -558,11 +558,11 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
         }
     }
     BackHandler {
-        val isRootPage = page in setOf(
-            Page.HOME, Page.SERVICES, Page.BOOKINGS, Page.WISHLIST, Page.PROFILE,
+        val isCustomerHome = page == Page.HOME && workspace == Workspace.CUSTOMER
+        val isAdminRoot = workspace == Workspace.ADMIN && page in setOf(
             Page.ADMIN_DASHBOARD, Page.ADMIN_BOOKINGS, Page.CALENDAR, Page.BI, Page.ADMIN_MORE
         )
-        if (isRootPage) {
+        if (isCustomerHome || isAdminRoot) {
             showExitDialog = true
         } else {
             goBack()
@@ -710,7 +710,7 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                 },
                 text = {
                     Text(
-                        "Your Admin sign-in will be cleared when you exit. Next time you open the app, you’ll start again from the home screen.",
+                        "You’ll return to the landing page the next time you open the app. Your Admin sign-in will need to be entered again; guest booking access on this device is preserved.",
                         color = SecondaryText.copy(alpha = 0.78f),
                         lineHeight = 22.sp
                     )
