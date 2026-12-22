@@ -2994,15 +2994,14 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                     enabled = validServiceChanges && !isSaving
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(
+                    SecondaryAction(
+                        if (service.active) "Delete service" else "Restore service",
                         onClick = {
                             if (service.active) pendingDelete = service else toggle(service.id)
                         },
                         modifier = Modifier.weight(1f),
                         enabled = !isSaving
-                    ) {
-                        Text(if (service.active) "Delete service" else "Restore service", fontSize = 10.sp)
-                    }
+                    )
                 }
                 Text(
                     "Deleting removes it from the customer catalogue. Existing bookings keep their saved service details.",
