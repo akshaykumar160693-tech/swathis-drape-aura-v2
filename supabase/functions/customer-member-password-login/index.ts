@@ -54,10 +54,10 @@ async function resetAttempts(projectUrl: string, serviceKey: string, subjectHash
 async function getProfile(projectUrl: string, serviceKey: string, query: Record<string, string>) {
   const url = new URL("/rest/v1/app_profiles", projectUrl);
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-  url.searchParams.set("select", "user_id,phone,full_name");
+  url.searchParams.set("select", "user_id,phone,full_name,member_since");
   const response = await fetch(url, { headers: serviceHeaders(serviceKey) });
   if (!response.ok) throw new Error("Customer profile lookup failed.");
-  return await response.json() as Array<{ user_id: string; phone: string | null; full_name: string }>;
+  return await response.json() as Array<{ user_id: string; phone: string | null; full_name: string; member_since: string | null }>;
 }
 async function authenticatePassword(projectUrl: string, publishableKey: string, email: string, password: string) {
   const response = await fetch(`${projectUrl}/auth/v1/token?grant_type=password`, {
@@ -101,7 +101,9 @@ Deno.serve(async (request: Request) => {
 
   try {
     const profiles = await getProfile(projectUrl, serviceKey, { phone: `eq.${phone}` });
-    if (profiles.length !== 1) return json(401, { error: "Invalid mobile number or password." });
+    if (profiles.length !== 1 || !profiles[0].member_since) {
+      return json(401, { error: "Invalid mobile number or password." });
+    }
     const authUser = await userById(projectUrl, serviceKey, profiles[0].user_id);
     if (authUser.user_metadata?.account_type !== "customer_member" || !authUser.email) {
       return json(401, { error: "Invalid mobile number or password." });
