@@ -22,6 +22,7 @@ class SupabaseBusinessDataSource(
     suspend fun loadServices(): List<RemoteService> =
         client.postgrest.from("service_catalog").select().decodeList<JsonObject>()
             .map { it.toRemoteService() }
+            .sortedWith(compareBy<RemoteService> { it.sortOrder }.thenBy { it.id })
 
     suspend fun loadSnapshot(preloadedServices: List<RemoteService>? = null): BusinessSnapshot {
         val services = preloadedServices ?: loadServices()
@@ -389,6 +390,28 @@ class SupabaseBusinessDataSource(
         return id
     }
 
+    suspend fun reorderServices(orderedServiceIds: List<String>) {
+        require(orderedServiceIds.distinct().size == orderedServiceIds.size) {
+            "The service order contains duplicate IDs. Refresh and try again."
+        }
+        require(orderedServiceIds.all { it.isNotBlank() }) {
+            "The service list contains an invalid ID. Refresh and try again."
+        }
+        val updatedRows = client.postgrest.rpc(
+            "admin_reorder_service_catalog",
+            buildJsonObject {
+                put("p_ordered_service_ids", JsonArray(orderedServiceIds.map { JsonPrimitive(it) }))
+            }
+        ).decodeAs<Int>()
+        check(updatedRows == orderedServiceIds.size) {
+            "Supabase did not update every service priority. Refresh the catalogue and try again."
+        }
+        val savedOrder = loadServices().map { it.id }
+        check(savedOrder == orderedServiceIds) {
+            "Supabase did not return the requested service order. Refresh and try again."
+        }
+    }
+
     suspend fun saveOffer(offer: RemoteOffer): String {
         val id = offer.id.ifBlank { UUID.randomUUID().toString() }
         val payload = buildJsonObject {
@@ -409,6 +432,21 @@ class SupabaseBusinessDataSource(
             set("minimum_sarees", offer.minimumSarees)
             set("active", offer.active)
         }) { filter { eq("id", id) } }
+
+        val saved = client.postgrest.from("offers").select {
+            filter { eq("id", id) }
+        }.decodeList<JsonObject>().firstOrNull()
+            ?: error("Supabase did not confirm this offer. Refresh the offers list and try again.")
+        check(
+            saved.text("name") == offer.name &&
+                saved.text("description") == offer.description &&
+                saved.text("discount_type") == offer.discountType &&
+                saved.number("discount_value").toInt() == offer.discountValue &&
+                saved.number("minimum_sarees").toInt() == offer.minimumSarees &&
+                saved.boolean("active") == offer.active
+        ) {
+            "Supabase did not persist all offer changes. Refresh the offers list and try again."
+        }
         return id
     }
 
