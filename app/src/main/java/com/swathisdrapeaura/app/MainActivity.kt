@@ -1575,7 +1575,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             filtered.forEach { service -> ServiceTile(service, { open(service) }, { save(service.id) }, service.id in saved) }
-            if (filtered.isEmpty()) EmptyScreen("No saved services in this category.")
+            if (filtered.isEmpty()) EmptyScreen(if (title == "Saved services") "No saved services in this category." else "No services found in this category.")
         }
     }
 }
