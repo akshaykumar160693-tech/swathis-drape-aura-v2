@@ -1288,7 +1288,6 @@ private fun galleryAssetId(index: Int): String = listOf(
                     onAdmin()
                 }
                 .onFailure { e ->
-                    runCatching { SupabaseAdminAuth.signOut() }
                     error = e.message
                         ?: "Unable to sign in. Check the registered Admin mobile number and password."
                 }
@@ -1409,7 +1408,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         } else {
             AuraCard(
                 "One-time mobile login setup",
-                "Sign in with the email and password you currently use for Admin. This attaches the mobile number above to the same account. Your existing password stays unchanged; no SMS or OTP is sent. Continue only if you control this number: it is marked confirmed based on your existing Admin email sign-in, not an SMS ownership check."
+                "Sign in with the email and password you currently use for Admin. This stores the mobile number above as a private login alias for the same account. Your existing password and Auth identity stay unchanged. No SMS or OTP is sent. Continue only if you control this number."
             ) {
                 OutlinedTextField(
                     value = currentEmail,
