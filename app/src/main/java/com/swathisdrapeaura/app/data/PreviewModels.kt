@@ -3,7 +3,8 @@ package com.swathisdrapeaura.app
 // Shared preview models and seed data. Kept separate from UI code for maintainability.
 internal data class BoutiqueService(
     val id: Int, val name: String, val category: String, val price: Int,
-    val description: String, val active: Boolean = true, val backendId: String? = null
+    val description: String, val active: Boolean = true, val backendId: String? = null,
+    val sortOrder: Int = 0
 )
 internal data class CartLine(val id: Int, val saree: String, val service: BoutiqueService)
 internal data class PreviewBooking(
