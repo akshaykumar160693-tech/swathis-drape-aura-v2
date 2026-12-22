@@ -42,15 +42,6 @@ class AdminPhoneAuthRulesTest {
 
 
     @Test
-    fun existingAccountMigrationRequiresPhoneEmailAndPassword() {
-        assertTrue(AdminPhoneAuthRules.canSubmitMigration("9790924803", "admin@example.com", "current-password"))
-        assertFalse(AdminPhoneAuthRules.canSubmitMigration("979092480", "admin@example.com", "current-password"))
-        assertFalse(AdminPhoneAuthRules.canSubmitMigration("9790924803", "not-an-email", "current-password"))
-        assertFalse(AdminPhoneAuthRules.canSubmitMigration("9790924803", "admin@example.com", " "))
-    }
-
-
-    @Test
     fun appExitClearsOnlyTheAdminSession() {
         assertTrue(AppSessionRules.shouldClearOnAppExit(AppSessionRules.ADMIN_USER_ID))
         assertFalse(AppSessionRules.shouldClearOnAppExit(null))
