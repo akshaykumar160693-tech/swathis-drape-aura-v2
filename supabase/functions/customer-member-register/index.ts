@@ -151,6 +151,7 @@ Deno.serve(async (request: Request) => {
       age_years: age,
       sex,
       height_cm: height,
+      member_since: new Date().toISOString(),
     };
     const profileResponse = await fetch(`${projectUrl}/rest/v1/app_profiles?on_conflict=user_id`, {
       method: "POST",
