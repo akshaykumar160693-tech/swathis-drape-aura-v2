@@ -32,12 +32,12 @@ internal data class ContentFaq(val question: String, val answer: String)
 internal data class ContentTestimonial(val author: String, val quote: String)
 
 internal val starterServices = listOf(
-    BoutiqueService(1, "Bridal Draping", "Draping", 1200, "Traditional and contemporary bridal draping with secure pleats and refined finishing."),
-    BoutiqueService(2, "Madisar Draping", "Draping", 1400, "Authentic Madisar styling with careful, comfortable pleating."),
-    BoutiqueService(3, "Bridesmaid Draping", "Draping", 600, "Coordinated saree draping for bridesmaids, family and special guests."),
-    BoutiqueService(4, "Pre-pleated Saree Draping", "Draping", 500, "A neat and polished drape for pre-pleated sarees."),
-    BoutiqueService(5, "Pressed Pleats", "Pre-pleating", 500, "Crisp pressed pleats, prepared for easy wearing."),
-    BoutiqueService(6, "Fluffy Pleats", "Pre-pleating", 800, "Soft, voluminous pleats with a graceful finish.")
+    BoutiqueService(1, "Bridal Draping", "Draping", 1200, "Traditional and contemporary bridal draping with secure pleats and refined finishing.", backendId = "10000000-0000-4000-8000-000000000001"),
+    BoutiqueService(2, "Madisar Draping", "Draping", 1400, "Authentic Madisar styling with careful, comfortable pleating.", backendId = "10000000-0000-4000-8000-000000000002"),
+    BoutiqueService(3, "Bridesmaid Draping", "Draping", 600, "Coordinated saree draping for bridesmaids, family and special guests.", backendId = "10000000-0000-4000-8000-000000000003"),
+    BoutiqueService(4, "Pre-pleated Saree Draping", "Draping", 500, "A neat and polished drape for pre-pleated sarees.", backendId = "10000000-0000-4000-8000-000000000004"),
+    BoutiqueService(5, "Pressed Pleats", "Pre-pleating", 500, "Crisp pressed pleats, prepared for easy wearing.", backendId = "10000000-0000-4000-8000-000000000005"),
+    BoutiqueService(6, "Fluffy Pleats", "Pre-pleating", 800, "Soft, voluminous pleats with a graceful finish.", backendId = "10000000-0000-4000-8000-000000000006")
 )
 
 internal fun demoBookings(): List<PreviewBooking> {
