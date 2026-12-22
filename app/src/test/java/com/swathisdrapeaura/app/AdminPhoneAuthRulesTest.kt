@@ -40,6 +40,15 @@ class AdminPhoneAuthRulesTest {
         assertFalse(AdminPhoneAuthRules.canSubmitLogin("979092480", "secure-password"))
     }
 
+
+    @Test
+    fun existingAccountMigrationRequiresPhoneEmailAndPassword() {
+        assertTrue(AdminPhoneAuthRules.canSubmitMigration("9790924803", "admin@example.com", "current-password"))
+        assertFalse(AdminPhoneAuthRules.canSubmitMigration("979092480", "admin@example.com", "current-password"))
+        assertFalse(AdminPhoneAuthRules.canSubmitMigration("9790924803", "not-an-email", "current-password"))
+        assertFalse(AdminPhoneAuthRules.canSubmitMigration("9790924803", "admin@example.com", " "))
+    }
+
     @Test
     fun adminAccessRequiresAnAuthenticatedAllowlistedIdentity() {
         assertTrue(AdminPhoneAuthRules.isAllowlistedAdmin("auth-user-id", 1))
