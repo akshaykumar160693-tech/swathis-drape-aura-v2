@@ -2118,7 +2118,7 @@ private fun galleryAssetId(index: Int): String = listOf(
             }
 
             AuraCard("Order history", "Your latest bookings") {
-                val recentBookings = bookings.sortedByDescending { it.date + it.slot }.take(3)
+                val recentBookings = bookings.take(3)
                 if (recentBookings.isEmpty()) {
                     Text("Your bookings will appear here once you place an order.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
                 } else {
@@ -2144,7 +2144,7 @@ private fun galleryAssetId(index: Int): String = listOf(
             }
 
             AuraCard("Payment history", "Payments recorded against your bookings") {
-                val recentPayments = payments.sortedByDescending { it.createdAt }.take(5)
+                val recentPayments = payments.sortedByDescending { it.createdAt }
                 if (recentPayments.isEmpty()) {
                     Text("Your verified advances, balances and refunds will appear here.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
                 } else {
