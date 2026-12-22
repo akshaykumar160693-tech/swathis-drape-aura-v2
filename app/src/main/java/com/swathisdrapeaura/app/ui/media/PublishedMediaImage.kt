@@ -3,6 +3,7 @@ package com.swathisdrapeaura.app.ui.media
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -27,7 +28,8 @@ fun PublishedMediaImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
-    val assets by produceState<List<MediaAsset>>(initialValue = emptyList(), collection, assetId) {
+    val cacheRevision by PublishedMediaRepository.cacheRevision.collectAsState()
+    val assets by produceState<List<MediaAsset>>(initialValue = emptyList(), collection, assetId, cacheRevision) {
         while (true) {
             value = runCatching { PublishedMediaRepository.loadAssets() }.getOrDefault(emptyList())
             delay(60_000L)
@@ -50,7 +52,8 @@ fun PublishedMediaImage(
 /** Loads the ordered public assets for carousel and gallery consumers. */
 @Composable
 fun rememberPublishedMediaAssets(collection: MediaCollection): List<MediaAsset> {
-    val assets by produceState<List<MediaAsset>>(initialValue = emptyList(), collection) {
+    val cacheRevision by PublishedMediaRepository.cacheRevision.collectAsState()
+    val assets by produceState<List<MediaAsset>>(initialValue = emptyList(), collection, cacheRevision) {
         while (true) {
             value = runCatching { PublishedMediaRepository.loadAssets() }.getOrDefault(emptyList())
             delay(60_000L)
