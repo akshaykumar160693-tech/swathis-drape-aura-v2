@@ -269,12 +269,19 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
             }
             slotCapacity = snapshot.slotCapacity
             travelCharge = snapshot.travelChargeRupees
-            if (snapshot.customerName.isNotBlank()) customerName = snapshot.customerName
-            if (snapshot.customerPhone.isNotBlank()) phone = snapshot.customerPhone
+            isCustomerMember = snapshot.customerIsMember
+            if (isCustomerMember) {
+                // Do not leak a previous guest's locally held display name into a
+                // different member account when the server profile name is still blank.
+                customerName = snapshot.customerName
+                phone = snapshot.customerPhone
+            } else {
+                if (snapshot.customerName.isNotBlank()) customerName = snapshot.customerName
+                if (snapshot.customerPhone.isNotBlank()) phone = snapshot.customerPhone
+            }
             customerAgeYears = snapshot.customerAgeYears
             customerSex = snapshot.customerSex
             customerHeightCm = snapshot.customerHeightCm
-            isCustomerMember = snapshot.customerIsMember
             addresses.clear()
             addresses.addAll(snapshot.customerAddresses)
             if (address.isBlank() && addresses.isNotEmpty()) address = addresses.first()
@@ -960,7 +967,7 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                             }
                         }
                     )
-                    Page.HOME -> HomeScreen(if (isCustomerMember) phone else customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.HOME -> HomeScreen(if (isCustomerMember) phone.ifBlank { customerName } else customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
                     Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet(), loading = serviceLoading, loadError = serviceLoadError, retry = { authScope.launch { refreshBusinessData() } })
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
                     Page.STYLE_DISCOVERY -> StyleDiscoveryScreen(services.filter { it.active }, { selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
