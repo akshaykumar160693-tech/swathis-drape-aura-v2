@@ -3,6 +3,8 @@ package com.swathisdrapeaura.app.data.remote
 import com.swathisdrapeaura.app.domain.model.MediaAsset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +24,7 @@ internal object PublishedMediaRepository {
     @Volatile private var cachedAssets: List<MediaAsset> = emptyList()
     @Volatile private var cachedAtMillis: Long = 0L
     private val mutableCacheRevision = MutableStateFlow(0L)
+    private val refreshMutex = Mutex()
     val cacheRevision: StateFlow<Long> = mutableCacheRevision.asStateFlow()
 
     /** Invalidates the public manifest and notifies active image composables to reload it. */
@@ -37,15 +40,23 @@ internal object PublishedMediaRepository {
             return@withContext cachedAssets
         }
 
-        try {
-            SupabaseMediaRepository.loadPublishedAssets().also { assets ->
-                cachedAssets = assets
-                cachedAtMillis = now
+        // Many image tiles observe the same revision and can request refresh together.
+        // Serialize the fetch so a single manifest request repopulates the shared cache.
+        refreshMutex.withLock {
+            val currentTime = System.currentTimeMillis()
+            if (cachedAtMillis > 0L && currentTime - cachedAtMillis < CACHE_TTL_MS) {
+                return@withLock cachedAssets
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            if (cachedAssets.isNotEmpty()) cachedAssets else throw failure
+            try {
+                SupabaseMediaRepository.loadPublishedAssets().also { assets ->
+                    cachedAssets = assets
+                    cachedAtMillis = System.currentTimeMillis()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (cachedAssets.isNotEmpty()) cachedAssets else throw failure
+            }
         }
     }
 }
