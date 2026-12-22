@@ -1909,7 +1909,7 @@ private fun galleryAssetId(index: Int): String = listOf(
                 value = mobile,
                 onValueChange = { mobile = it.filter(Char::isDigit).take(10); onErrorCleared() },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Mobile number") },
+                label = { Text("Username (mobile number)") },
                 leadingIcon = { Text("+91", color = SecondaryText, modifier = Modifier.padding(start = 8.dp)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -1979,7 +1979,7 @@ private fun galleryAssetId(index: Int): String = listOf(
                 value = mobile,
                 onValueChange = { mobile = it.filter(Char::isDigit).take(10); onErrorCleared() },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Mobile number") },
+                label = { Text("Username (mobile number)") },
                 leadingIcon = { Text("+91", color = SecondaryText, modifier = Modifier.padding(start = 8.dp)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -2129,7 +2129,13 @@ private fun galleryAssetId(index: Int): String = listOf(
                                 StatusPill(booking.status)
                             }
                             Text("${booking.date} · ${booking.lines.joinToString { it.service.name }}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
-                            Text("Total ${money(booking.total)} · Balance ${money(booking.balance)}", color = PrimaryText, fontSize = 11.sp)
+                            Text(
+                                "Total ${money(booking.total)} · Advance paid ${money(booking.advanceCollected)} · Balance paid ${money(booking.balanceCollected)} · Due ${money(booking.balance)}",
+                                color = PrimaryText,
+                                fontSize = 10.sp
+                            )
+                            if (booking.refund > 0) Text("Refund recorded: ${money(booking.refund)}", color = Success, fontSize = 10.sp)
+                            if (booking.utr.isNotBlank()) Text("Payment reference: ${booking.utr}", color = SecondaryText.copy(.62f), fontSize = 9.sp)
                         }
                         if (booking != recentBookings.last()) Divider(color = BorderSubtle)
                     }
