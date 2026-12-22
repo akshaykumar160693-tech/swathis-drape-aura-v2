@@ -2,30 +2,34 @@
 
 The existing Supabase project is the single backend for media and Swathi's Drape Aura business data. The Android app uses Supabase Auth, Postgres/RLS, trusted Postgres RPCs and Edge Functions. No Firebase SDK or Firebase backend is required by this app.
 
-## Admin authentication: mobile number + password, no SMS
+## Admin authentication: registered mobile + SMS OTP or password
 
-The Admin uses the **existing Supabase Auth user and password**. The mobile number is a private login alias, not a Supabase Phone Auth identity.
+Admin authentication uses the existing Supabase Auth user and the same fixed public.media_admins allowlist identity. The app supports two sign-in methods for that one account:
 
-- Supabase **Email/Password Auth stays enabled** for the existing Admin account.
-- Supabase **Phone Auth stays disabled**. Do not enable it or configure any SMS provider for this flow.
-- The configured mobile alias is stored in `public.media_admins.login_phone_e164`. The column has a unique constraint and is not selectable by the Android `authenticated` role; only trusted server code can read it.
-- The app does not create a second Auth user, change the existing password, edit `auth.users` directly, trust user metadata, or contain a service-role/secret key.
-- After login, the app imports a normal Supabase Auth session for the existing user and checks that the resulting Auth UUID matches the server-controlled `media_admins` allowlist.
-- The one-time mobile alias setup has already been completed for the existing Admin account. The app therefore exposes **only normal mobile-number/password sign-in**.
+- SMS OTP: Supabase Phone Auth sends a six-digit code to the phone number already attached to the existing Admin Auth user. The app starts a five-minute entry countdown and verifies the code through Supabase Auth.
+- Password: the app calls the admin-phone-password-login Edge Function, which resolves the private mobile alias to that same existing Admin Auth user and verifies the submitted password through Supabase Email/Password Auth.
 
-### Normal Admin sign-in
+Both methods import a normal Supabase Auth session, retrieve the authenticated user, and verify the exact Admin UUID against public.media_admins before showing any Admin screen. An authenticated but non-allowlisted account is signed out. No second Admin identity is created and the app never stores a password, service-role key or Supabase secret.
 
-The app sends the mobile number and password to the `admin-phone-password-login` Edge Function. This endpoint:
+### Required one-time Supabase configuration
 
-1. Resolves the number against the unique private alias for the one existing Admin UUID.
-2. Applies database-backed per-IP throttling (eight attempts per 15-minute window).
-3. Uses the matching Auth user's confirmed email to verify the submitted password through Supabase's normal Email/Password token endpoint.
-4. Confirms the returned Auth session belongs to the same fixed Admin UUID and returns only the access/refresh token pair and expiry data.
-5. The Android app imports that session into the Supabase Kotlin Auth client and checks `media_admins` before opening Admin screens.
+1. Keep the existing Admin Auth user and its public.media_admins row. Do not create a second Admin account.
+2. Keep Email/Password Auth enabled for the password fallback.
+3. Enable Phone Auth in Supabase Dashboard → Authentication → Sign In / Providers.
+4. Add and verify the owner's mobile number on the same existing Admin Auth user whose UUID is already allowlisted. The verified Auth phone and the private media_admins.login_phone_e164 alias must refer to that same identity.
+5. Configure a supported SMS provider. For Indian delivery, complete the provider's required DLT sender ID, entity and template registration before expecting SMS delivery.
+6. Set the Supabase Auth SMS OTP expiry to 300 seconds (five minutes), and retain the app-side five-minute timer. Supabase provider rate limits still apply.
+7. Keep the admin-phone-password-login Edge Function active with JWT verification disabled. It is called before a session exists and performs its own credential verification and fixed-identity checks.
 
-The login function is intentionally callable before a JWT exists, but it does not accept a user ID or arbitrary email. It only supports the one fixed Admin identity and configured alias. Wrong credentials return a generic error. Keep the `admin-phone-password-login` Edge Function active with JWT verification disabled because it performs its own credential verification and is called before a session exists. Never expose its service-role key or change its implementation/security settings without reviewing the flow.
+The app requests SMS OTP with account creation disabled. It does not accept a newly created or arbitrary Auth user as Admin. After OTP verification it checks the returned Auth UUID against the server-controlled Admin allowlist. The password fallback continues to use the private mobile alias and the existing confirmed email/password identity. Keep the alias unique and private; authenticated clients may read only media_admins.user_id.
 
-The obsolete `migrate-admin-phone` setup endpoint has been retired. Do not re-enable or recreate it; the app no longer contains migration UI or client code. The mobile alias in `media_admins` must remain intact for normal login.
+### Sign-in and authorization checks
+
+- Enter the registered 10-digit Indian mobile number.
+- Choose Send SMS OTP and enter the six-digit code before the five-minute timer expires, or choose Use password instead and enter the existing Admin password.
+- Both routes must land on the same allowlisted Auth UUID.
+- An unrelated mobile number or authenticated non-admin user must not gain access; non-allowlisted sessions are signed out.
+- Admin sign-out must not sign out the customer's anonymous/member identity.
 
 ## Guest checkout / anonymous customer sessions
 
