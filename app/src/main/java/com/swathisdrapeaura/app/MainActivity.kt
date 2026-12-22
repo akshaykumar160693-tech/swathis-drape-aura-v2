@@ -2034,8 +2034,11 @@ private fun galleryAssetId(index: Int): String = listOf(
     val selectedArtwork = publishedGalleryAssets.firstOrNull { it.id == selectedArtworkId }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Work Gallery", "A showcase of draping, pleating and styling inspiration.")
-        publishedGalleryAssets.forEachIndexed { index, asset ->
-            val label = galleryTitles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: asset.title
+        publishedGalleryAssets.forEach { asset ->
+            // Keep Admin-managed gallery captions attached to their matching artwork IDs,
+            // even when an earlier artwork is hidden or the image priority is reordered.
+            val titleIndex = (0 until 6).firstOrNull { galleryAssetId(it) == asset.id } ?: -1
+            val label = galleryTitles.getOrNull(titleIndex)?.takeIf { it.isNotBlank() } ?: asset.title
             Card(
                 Modifier.fillMaxWidth().height(190.dp).clickable { selectedArtworkId = asset.id },
                 shape = RoundedCornerShape(16.dp)
