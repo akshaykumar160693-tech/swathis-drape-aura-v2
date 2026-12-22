@@ -445,6 +445,28 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
         }
     }
 
+    fun moveServiceRecord(serviceId: Int, direction: Int) {
+        if (businessMutationInProgress) {
+            notify("Another change is still being saved. Please wait.")
+            return
+        }
+        val currentOrder = services.toList()
+        val from = currentOrder.indexOfFirst { it.id == serviceId }
+        val to = from + direction
+        if (from < 0 || to !in currentOrder.indices) return
+        val reordered = currentOrder.toMutableList().apply {
+            add(to, removeAt(from))
+        }
+        val orderedBackendIds = reordered.mapNotNull { it.backendId }
+        if (orderedBackendIds.size != reordered.size || orderedBackendIds.distinct().size != orderedBackendIds.size) {
+            notify("The service list is not fully linked to Supabase. Refresh the catalogue and try again.")
+            return
+        }
+        persistBusinessChange("Service display order updated.") {
+            businessDataSource.reorderServices(orderedBackendIds)
+        }
+    }
+
     fun saveOfferRecord(offer: PreviewOffer, message: String = "Offer updated.") {
         persistBusinessChange(message) {
             businessDataSource.saveOffer(
@@ -1168,9 +1190,10 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                         },
                         toggle = { id ->
                             services.firstOrNull { it.id == id }?.let {
-                                saveServiceRecord(it.copy(active = !it.active), if (it.active) "Service removed from the customer catalogue." else "Service restored.")
+                                saveServiceRecord(it.copy(active = !it.active), if (it.active) "Service hidden from the customer catalogue." else "Service published to the customer catalogue.")
                             }
                         },
+                        move = { id, direction -> moveServiceRecord(id, direction) },
                         saveChanges = { id, name, price ->
                             services.firstOrNull { it.id == id }?.let {
                                 saveServiceRecord(it.copy(name = name.trim(), price = price), "Service details saved.")
@@ -2972,6 +2995,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     services: List<BoutiqueService>, newName: String, onName: (String) -> Unit,
     newPrice: String, onPrice: (String) -> Unit, add: () -> Unit,
     toggle: (Int) -> Unit,
+    move: (Int, Int) -> Unit,
     saveChanges: (Int, String, Int) -> Unit,
     isLoading: Boolean, isSaving: Boolean, loadError: String, refresh: () -> Unit
 ) {
@@ -3006,13 +3030,21 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 PrimaryAction("Refresh catalogue", refresh)
             }
         }
-        services.forEach { service ->
+        services.forEachIndexed { index, service ->
             var editName by remember(service.id, service.name) { mutableStateOf(service.name) }
             var editPrice by remember(service.id, service.price) { mutableStateOf(service.price.toString()) }
             AuraCard(service.name, service.category) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(money(service.price), color = PrimaryText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    StatusPill(if (service.active) "Active" else "Removed")
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(money(service.price), color = PrimaryText, fontWeight = FontWeight.Bold)
+                        StatusPill(if (service.active) "Published" else "Hidden")
+                    }
+                    IconButton(onClick = { move(service.id, -1) }, enabled = !isSaving && index > 0) {
+                        Icon(Icons.Default.ArrowUpward, "Move service up", tint = if (index > 0) AccentRose else SecondaryText.copy(.3f))
+                    }
+                    IconButton(onClick = { move(service.id, 1) }, enabled = !isSaving && index < services.lastIndex) {
+                        Icon(Icons.Default.ArrowDownward, "Move service down", tint = if (index < services.lastIndex) AccentRose else SecondaryText.copy(.3f))
+                    }
                 }
                 FormField(editName, { editName = it }, "Service display name")
                 FormField(editPrice, { editPrice = it }, "Service price in ₹", numeric = true)
@@ -3025,7 +3057,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     SecondaryAction(
-                        if (service.active) "Delete service" else "Restore service",
+                        if (service.active) "Hide from customers" else "Publish to customers",
                         onClick = {
                             if (service.active) pendingDelete = service else toggle(service.id)
                         },
@@ -3052,7 +3084,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                                 pendingDelete = null
                             },
                             enabled = !isSaving
-                        ) { Text("Delete service", color = AccentRose) }
+                        ) { Text("Hide service", color = AccentRose) }
                     },
                     dismissButton = {
                         TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
