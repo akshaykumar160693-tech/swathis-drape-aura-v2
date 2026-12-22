@@ -77,6 +77,24 @@ class AdminPhoneAuthRulesTest {
     }
 
     @Test
+    fun membershipRegistrationRequiresANameOfAtLeastThreeCharacters() {
+        assertEquals("Swathi Sri", CustomerMemberRegistrationRules.requireValidName("  Swathi Sri  "))
+        assertEquals("Amy", CustomerMemberRegistrationRules.requireValidName("Amy"))
+    }
+
+    @Test
+    fun membershipRegistrationRejectsBlankOrShortNames() {
+        listOf("", " ", "A", "AB").forEach { name ->
+            try {
+                CustomerMemberRegistrationRules.requireValidName(name)
+                throw AssertionError("Name '$name' should be rejected.")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        }
+    }
+
+    @Test
     fun membershipRegistrationRequiresTheExistingGuestIdentity() {
         assertEquals(
             "guest-user-id",
