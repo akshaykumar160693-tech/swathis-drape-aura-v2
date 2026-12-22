@@ -54,10 +54,10 @@ async function resetAttempts(projectUrl: string, serviceKey: string, subjectHash
 async function getProfile(projectUrl: string, serviceKey: string, query: Record<string, string>) {
   const url = new URL("/rest/v1/app_profiles", projectUrl);
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-  url.searchParams.set("select", "user_id,phone,full_name");
+  url.searchParams.set("select", "user_id,phone,full_name,member_since");
   const response = await fetch(url, { headers: serviceHeaders(serviceKey) });
   if (!response.ok) throw new Error("Customer profile lookup failed.");
-  return await response.json() as Array<{ user_id: string; phone: string | null; full_name: string }>;
+  return await response.json() as Array<{ user_id: string; phone: string | null; full_name: string; member_since: string | null }>;
 }
 async function authenticatePassword(projectUrl: string, publishableKey: string, email: string, password: string) {
   const response = await fetch(`${projectUrl}/auth/v1/token?grant_type=password`, {
@@ -122,8 +122,12 @@ Deno.serve(async (request: Request) => {
 
   try {
     const existing = await getProfile(projectUrl, serviceKey, { phone: `eq.${phone}` });
-    if (existing.some(row => row.user_id !== currentUser.id)) {
+    const otherMember = existing.find(row => row.user_id !== currentUser.id && row.member_since);
+    if (otherMember) {
       return json(409, { error: "This mobile number is already registered. Choose Already a Member to sign in." });
+    }
+    if (existing.some(row => row.user_id !== currentUser.id)) {
+      return json(409, { error: "This number is linked to an earlier guest record. Please contact support to verify it before recovering those bookings." });
     }
 
     // Link a login identity to the current anonymous Auth user: keep the same UUID
