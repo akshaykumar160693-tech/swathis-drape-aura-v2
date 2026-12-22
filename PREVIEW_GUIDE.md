@@ -5,8 +5,8 @@ All credentials and records are sample data. Do not make real payments or use th
 ## 1. Open the app
 
 1. Launch **Swathi's Drape Aura**.
-2. Tap **Get started** → **Next** → **Send OTP (demo)**, or choose **Continue as guest**.
-3. Customer browsing continues as guest. To enter Admin, open **My Account → Login as Admin** and use Firebase OTP or password authentication.
+2. Tap **Get started** → **Next** → **Continue as guest**.
+3. Customer browsing continues as guest. To enter Admin, open **My Account → Login as Admin** and use the existing Admin account’s registered 10-digit mobile number and password. The mobile number must already be confirmed on the same Supabase Auth user UUID listed in `media_admins`.
 
 ## 2. Customer booking → advance → UTR
 
