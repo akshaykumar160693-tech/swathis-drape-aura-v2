@@ -120,8 +120,9 @@ internal object SupabaseAdminAuth {
             throw failure
         }
         val guestSession = client.auth.currentSessionOrNull()
+            ?: error("A secure guest session could not be created. Please try again.")
         val guestUserId = CustomerMemberRegistrationRules.requireGuestUserId(
-            guestSession?.user?.id,
+            guestSession.user?.id,
             ADMIN_USER_ID
         )
 
