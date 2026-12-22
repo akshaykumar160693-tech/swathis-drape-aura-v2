@@ -7,6 +7,7 @@ The existing `swathis-drape-aura-media` project is the single Supabase backend f
 - `media_assets`: published banner/gallery/service media manifest records.
 - `media_admins`: trusted Admin allowlist; the Android Admin workspace requires the current Auth user UUID to exist here.
 - `migrate-media-assets`: existing media migration Edge Function.
+- `migrate-admin-phone`: protected one-time migration for the existing allowlisted Admin identity. Requires that user's valid existing email/password session, checks the exact Auth UUID and `media_admins` row, and sets phone + `phone_confirm: true` only when the Auth phone is empty. It never creates a new Auth user and cannot overwrite an existing phone. Disable/remove it after successful migration.
 - Existing Storage paths, media RLS and Admin membership are preserved.
 
 ## Operational tables
@@ -46,7 +47,7 @@ Direct customer booking inserts/updates are denied; the approved customer bookin
 
 ## Auth setup and limitations
 
-Admin access requires the same Supabase Auth UUID already in `media_admins`, with the Admin phone confirmed and a password set on that account. Enable the Phone provider. No SMS provider or OTP expiry setting is needed for phone/password sign-in. If the existing account needs a phone attached, use a trusted server-side Auth Admin operation to update that same UUID and set `phone_confirm: true`; never expose a service-role key in the APK.
+Admin access requires the same Supabase Auth UUID already in `media_admins`, with the Admin phone confirmed and a password set on that account. Enable the Phone provider. No SMS provider or OTP expiry setting is needed for phone/password sign-in. The migration function is one-use for this Admin identity: it refuses to overwrite any non-empty phone field. Its service-role key remains server-only; never expose a service-role key in the APK.
 
 Guest booking uses Supabase Anonymous Sign-Ins. Enable anonymous sign-ins in Auth Providers and add CAPTCHA/rate limiting before public launch. Anonymous users use the `authenticated` Postgres role; RLS ownership checks restrict their records. Anonymous identities cannot be recovered across sign-out, app-data clearing/reinstall or another device until an account-linking/recovery flow is built.
 
