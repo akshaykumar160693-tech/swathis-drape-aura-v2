@@ -45,7 +45,7 @@ Brand tokens: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F
 ## Technical baseline
 - Kotlin, Jetpack Compose and Material 3, using the existing page-state navigation and repository/data-source layers.
 - Supabase Auth, Postgres with RLS and trusted RPCs, Supabase Storage and Edge Functions. The current Android app contains no Firebase SDK or Firebase backend, Room, DataStore, WorkManager, or Navigation Compose.
-- Server-authoritative pricing, role checks, idempotent payment records, transactional slot capacity, immutable audit events and Firestore security rules.
+- Server-authoritative pricing, Supabase UUID allowlist role checks, transactional slot-capacity RPCs, audited business workflows and Postgres RLS.
 - One signed release APK after automated tests, emulator/security review and owner configuration.
 
 ## Current deliverable status — design/flow preview
