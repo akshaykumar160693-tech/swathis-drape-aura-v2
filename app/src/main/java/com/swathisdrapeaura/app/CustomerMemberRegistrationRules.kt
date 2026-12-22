@@ -1,39 +1,17 @@
 package com.swathisdrapeaura.app
 
 /**
- * Selects how membership registration establishes a durable Auth identity.
- *
- * A valid anonymous guest session is upgraded in place, preserving its UUID
- * and therefore its RLS-owned bookings/payments. When no session exists (for
- * example, anonymous sign-ins are disabled), registration creates a new member.
+ * Guards the guest-to-member upgrade path. Keeping the same Auth UUID is what
+ * preserves RLS-owned bookings and payment history during membership creation.
  */
 internal object CustomerMemberRegistrationRules {
-    enum class IdentityMode {
-        CREATE_NEW_MEMBER,
-        UPGRADE_GUEST
-    }
-
-    fun mode(currentUserId: String?, adminUserId: String): IdentityMode {
+    fun requireGuestUserId(currentUserId: String?, adminUserId: String): String {
+        require(!currentUserId.isNullOrBlank()) {
+            "A secure guest session is required before membership can be created."
+        }
         require(currentUserId != adminUserId) {
             "Admin accounts cannot be converted to customer membership."
         }
-        return if (currentUserId.isNullOrBlank()) {
-            IdentityMode.CREATE_NEW_MEMBER
-        } else {
-            IdentityMode.UPGRADE_GUEST
-        }
-    }
-
-    fun expectedUserId(
-        mode: IdentityMode,
-        guestUserId: String?,
-        createdUserId: String?
-    ): String = when (mode) {
-        IdentityMode.CREATE_NEW_MEMBER -> createdUserId
-            ?.takeIf { it.isNotBlank() }
-            ?: error("The membership service did not return the new customer ID.")
-        IdentityMode.UPGRADE_GUEST -> guestUserId
-            ?.takeIf { it.isNotBlank() }
-            ?: error("The original guest identity could not be verified.")
+        return currentUserId
     }
 }
