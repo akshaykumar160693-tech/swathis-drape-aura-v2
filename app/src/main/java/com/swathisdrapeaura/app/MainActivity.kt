@@ -167,6 +167,9 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
     val businessDataSource = remember { SupabaseBusinessDataSource() }
     var businessDataLoading by remember { mutableStateOf(false) }
     var businessDataLoaded by remember { mutableStateOf(false) }
+    var businessMutationInProgress by remember { mutableStateOf(false) }
+    var profileSaveInProgress by remember { mutableStateOf(false) }
+    var signOutInProgress by remember { mutableStateOf(false) }
     var serviceLoadError by remember { mutableStateOf("") }
     var serviceLoading by remember { mutableStateOf(false) }
     var isSubmittingBooking by remember { mutableStateOf(false) }
@@ -375,17 +378,24 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
     }
 
     fun persistBusinessChange(message: String, onSaved: (() -> Unit)? = null, action: suspend () -> Unit) {
+        if (businessMutationInProgress) {
+            notify("Another change is still being saved. Please wait.")
+            return
+        }
+        businessMutationInProgress = true
         authScope.launch {
-            runCatching { action() }
-                .onSuccess {
-                    refreshBusinessData()
-                    notify(message)
-                    onSaved?.invoke()
-                }
-                .onFailure { error ->
-                    refreshBusinessData()
-                    notify(error.message ?: "Unable to save changes to Supabase.")
-                }
+            try {
+                action()
+                refreshBusinessData()
+                notify(message)
+                onSaved?.invoke()
+            } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                refreshBusinessData()
+                notify(error.message ?: "Unable to save changes to Supabase.")
+            } finally {
+                businessMutationInProgress = false
+            }
         }
     }
 
@@ -996,19 +1006,24 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                         bookings = bookings.toList(),
                         payments = payments.toList(),
                         onJoin = { memberAuthError = ""; page = Page.MEMBER_CHOICE },
+                        saving = profileSaveInProgress,
                         onSaveProfile = { updatedName, age, updatedSex, height ->
-                            authScope.launch {
-                                runCatching {
-                                    businessDataSource.saveCustomerProfile(updatedName, phone, age, updatedSex, height)
-                                    refreshBusinessData()
-                                }.onSuccess {
-                                    customerName = updatedName
-                                    customerAgeYears = age
-                                    customerSex = updatedSex.orEmpty()
-                                    customerHeightCm = height
-                                    notify("Your profile details were updated in Supabase.")
-                                }.onFailure {
-                                    notify(it.message ?: "Unable to update your profile.")
+                            if (!profileSaveInProgress) {
+                                profileSaveInProgress = true
+                                authScope.launch {
+                                    try {
+                                        businessDataSource.saveCustomerProfile(updatedName, phone, age, updatedSex, height)
+                                        customerName = updatedName
+                                        customerAgeYears = age
+                                        customerSex = updatedSex.orEmpty()
+                                        customerHeightCm = height
+                                        notify("Your profile details were updated in Supabase.")
+                                    } catch (error: Throwable) {
+                                        if (error is kotlinx.coroutines.CancellationException) throw error
+                                        notify(error.message ?: "Unable to update your profile.")
+                                    } finally {
+                                        profileSaveInProgress = false
+                                    }
                                 }
                             }
                         },
@@ -1019,20 +1034,36 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                         policy = { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY },
                         loginAdmin = { page = Page.LOGIN },
                         logout = {
-                            authScope.launch {
-                                runCatching {
-                                    SupabaseAdminAuth.signOut()
-                                    SupabaseAdminAuth.ensureCustomerSession()
-                                }.onFailure { notify(it.message ?: "Unable to sign out.") }
+                            if (!signOutInProgress) {
+                                signOutInProgress = true
+                                // Clear private, account-scoped data and navigate immediately.
+                                // Network sign-out and guest-session restoration happen afterwards.
                                 isCustomerMember = false
                                 customerAgeYears = null
                                 customerSex = ""
                                 customerHeightCm = null
                                 customerName = "Guest Customer"
                                 phone = ""
-                                refreshBusinessData()
+                                addresses.clear()
+                                bookings.clear()
+                                payments.clear()
+                                cart.clear()
                                 workspace = Workspace.CUSTOMER
                                 page = Page.HOME
+                                notify("Signing out…")
+                                authScope.launch {
+                                    try {
+                                        SupabaseAdminAuth.signOut()
+                                        SupabaseAdminAuth.ensureCustomerSession()
+                                        refreshBusinessData()
+                                        notify("You have been signed out.")
+                                    } catch (error: Throwable) {
+                                        if (error is kotlinx.coroutines.CancellationException) throw error
+                                        notify("Signed out of this screen, but guest access could not be restored. Check your connection and reopen the app.")
+                                    } finally {
+                                        signOutInProgress = false
+                                    }
+                                }
                             }
                         }
                     )
@@ -1110,8 +1141,12 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                     Page.CUSTOMERS -> CustomersScreen(bookings, { selectedCustomer = it; page = Page.CUSTOMER_DETAIL })
                     Page.CUSTOMER_DETAIL -> CustomerDetailScreen(selectedCustomer, bookings.filter { it.customer == selectedCustomer }, { b -> openBooking(b, Page.ADMIN_BOOKING_DETAIL) })
                     Page.SERVICE_ADMIN -> ServiceAdminScreen(
-                        services, newServiceName, { newServiceName = it }, newServicePrice, { newServicePrice = it },
-                        {
+                        services = services,
+                        newName = newServiceName,
+                        onName = { newServiceName = it },
+                        newPrice = newServicePrice,
+                        onPrice = { newServicePrice = it },
+                        add = {
                             val price = newServicePrice.toIntOrNull()
                             if (newServiceName.isNotBlank() && price != null && price >= 0) {
                                 saveServiceRecord(
@@ -1130,18 +1165,18 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
                                 )
                             } else notify("Enter a service name and valid non-negative price")
                         },
-                        { id ->
-                            services.firstOrNull { it.id == id }?.let { saveServiceRecord(it.copy(active = !it.active), "Service availability updated.") }
+                        toggle = { id ->
+                            services.firstOrNull { it.id == id }?.let {
+                                saveServiceRecord(it.copy(active = !it.active), if (it.active) "Service removed from the customer catalogue." else "Service restored.")
+                            }
                         },
-                        { id, name ->
-                            services.firstOrNull { it.id == id }?.takeIf { name.isNotBlank() }
-                                ?.let { saveServiceRecord(it.copy(name = name.trim()), "Service name updated.") }
-                        },
-                        { id, price ->
-                            services.firstOrNull { it.id == id }?.takeIf { price >= 0 }
-                                ?.let { saveServiceRecord(it.copy(price = price), "Service price updated.") }
+                        saveChanges = { id, name, price ->
+                            services.firstOrNull { it.id == id }?.let {
+                                saveServiceRecord(it.copy(name = name.trim(), price = price), "Service details saved.")
+                            }
                         },
                         isLoading = businessDataLoading,
+                        isSaving = businessMutationInProgress,
                         loadError = serviceLoadError,
                         refresh = { authScope.launch { refreshBusinessData() } }
                     )
@@ -1269,14 +1304,54 @@ private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
 @Composable private fun PrimaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .975f else 1f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy), label = "primaryButtonPress")
-    Button(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, enabled = enabled, interactionSource = interaction, shape = RoundedCornerShape(16.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, focusedElevation = 3.dp, hoveredElevation = 3.dp), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = OnChampagne), contentPadding = PaddingValues(vertical = 13.dp)) { Text(text, fontWeight = FontWeight.SemiBold) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) .965f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "primaryButtonPress"
+    )
+    val containerColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (pressed && enabled) Champagne.copy(alpha = .82f) else Champagne,
+        animationSpec = tween(100),
+        label = "primaryButtonPressColor"
+    )
+    Button(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
+        enabled = enabled,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(16.dp),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, focusedElevation = 3.dp, hoveredElevation = 3.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = OnChampagne),
+        contentPadding = PaddingValues(vertical = 13.dp)
+    ) {
+        Text(text, fontWeight = FontWeight.SemiBold)
+    }
 }
-@Composable private fun SecondaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+@Composable private fun SecondaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .975f else 1f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy), label = "secondaryButtonPress")
-    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, interactionSource = interaction, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AccentRose), contentPadding = PaddingValues(vertical = 12.dp)) { Text(text, color = AccentRose) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) .965f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "secondaryButtonPress"
+    )
+    val pressedSurface by androidx.compose.animation.animateColorAsState(
+        targetValue = if (pressed && enabled) AccentRose.copy(alpha = .12f) else Color.Transparent,
+        animationSpec = tween(100),
+        label = "secondaryButtonPressColor"
+    )
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
+        enabled = enabled,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AccentRose),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = pressedSurface, contentColor = AccentRose),
+        contentPadding = PaddingValues(vertical = 12.dp)
+    ) {
+        Text(text, color = AccentRose)
+    }
 }
 @Composable private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier, trend: String? = null) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
@@ -2197,6 +2272,7 @@ private fun galleryAssetId(index: Int): String = listOf(
     heightCm: Double?,
     bookings: List<PreviewBooking>,
     payments: List<RemotePayment>,
+    saving: Boolean,
     onJoin: () -> Unit,
     onSaveProfile: (String, Int?, String?, Double?) -> Unit,
     openBookings: () -> Unit,
@@ -2258,9 +2334,9 @@ private fun galleryAssetId(index: Int): String = listOf(
                     }
                 }
                 PrimaryAction(
-                    "Save changes",
+                    if (saving) "Saving changes…" else "Save changes",
                     { onSaveProfile(editedName.trim(), ageValue, editedSex.ifBlank { null }, heightValue) },
-                    enabled = canSave
+                    enabled = canSave && !saving
                 )
             }
 
