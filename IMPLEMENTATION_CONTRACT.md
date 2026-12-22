@@ -33,7 +33,7 @@ Brand tokens: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F
 - WhatsApp is the only outbound customer notification channel.
 
 ### Owner Admin
-- Protected owner login using Supabase phone + password; no public Admin registration or OTP/SMS login. The authenticated UUID must match the server-controlled `media_admins` allowlist.
+- Protected owner login using mobile-number alias + password against the existing Supabase Email/Password Auth identity; no public Admin registration, Phone Auth provider, OTP or SMS. The authenticated UUID must match the server-controlled `media_admins` allowlist.
 - Dashboard; booking search/filter/detail; approve/reject; availability revalidation; payment/UTR verification; staff assignment/reassignment.
 - Service/pricing CRUD; slot capacity, blocked dates, staff schedules/leave; travel charge/discount configuration.
 - Homepage carousel/banner/featured content, offers/coupons, gallery, testimonials, FAQs.
@@ -58,7 +58,7 @@ Brand tokens: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F
 - [x] Pinned Gradle wrapper and GitHub Actions debug-APK workflow are included.
 - [ ] Exact pixel-level comparison against each approved screen on target devices.
 - [ ] Supply the real boutique photo library and Playfair Display / Manrope font assets.
-- [x] Supabase Admin phone + password authentication and the `media_admins` UUID allowlist are implemented. The existing Admin Auth identity must have its verified mobile number attached/confirmed by a trusted server-side migration before the first password login.
+- [x] Supabase Admin mobile-alias + password authentication and the `media_admins` UUID allowlist are implemented. One-time setup attaches the alias to the existing account after email/password authentication; no phone provider or SMS is involved.
 - [ ] WhatsApp Business provider and approved templates.
 - [ ] Production server-side slot capacity, payment reconciliation, cancellation/refund and audit persistence.
 - [ ] Complete CRUD for all content, expenses, staff schedules/leave, campaigns and exports.
