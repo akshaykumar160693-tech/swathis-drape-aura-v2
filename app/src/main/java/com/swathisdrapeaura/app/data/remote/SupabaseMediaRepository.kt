@@ -85,7 +85,10 @@ object SupabaseMediaRepository {
                 body = record.toString(),
                 extraHeaders = mapOf("Prefer" to "return=representation")
             )
-            parseAssets(response).firstOrNull() ?: error("Image uploaded, but its media record was not returned.")
+            val saved = parseAssets(response).firstOrNull()
+                ?: error("Image uploaded, but its media record was not returned.")
+            PublishedMediaRepository.invalidateCache()
+            saved
         } catch (error: Throwable) {
             runCatching {
                 request(
@@ -108,9 +111,19 @@ object SupabaseMediaRepository {
                 body = JSONObject().put("published", published).toString(),
                 extraHeaders = mapOf("Prefer" to "return=representation")
             )
-            check(JSONArray(response).length() == 1) {
+            val rows = JSONArray(response)
+            check(rows.length() == 1) {
                 "The image was not updated. Verify Admin access and refresh the media list."
             }
+            val saved = rows.getJSONObject(0)
+            check(
+                saved.optString("id") == asset.id &&
+                    saved.optString("collection") == asset.collection.key &&
+                    saved.optBoolean("published", !published) == published
+            ) {
+                "Supabase did not confirm the requested visibility change. Refresh the collection and try again."
+            }
+            PublishedMediaRepository.invalidateCache()
         }
 
     suspend fun updateSortOrder(session: SupabaseMediaSession, asset: MediaAsset, sortOrder: Int) =
@@ -150,6 +163,7 @@ object SupabaseMediaRepository {
         check(updatedRows == orderedAssetIds.size) {
             "The media order changed on the server. Refresh the collection and try again."
         }
+        PublishedMediaRepository.invalidateCache()
     }
 
     suspend fun deleteAsset(session: SupabaseMediaSession, asset: MediaAsset) = withContext(Dispatchers.IO) {
@@ -181,6 +195,7 @@ object SupabaseMediaRepository {
                 )
             }
         }
+        PublishedMediaRepository.invalidateCache()
     }
 
     private fun parseAssets(raw: String): List<MediaAsset> =
