@@ -82,75 +82,156 @@ function checkMethod(request: Request) {
   return null;
 }
 
+async function createAuthUser(
+  projectUrl: string,
+  serviceKey: string,
+  email: string,
+  password: string,
+  phone: string,
+) {
+  const response = await fetch(`${projectUrl}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: serviceHeaders(serviceKey),
+    body: JSON.stringify({
+      email,
+      email_confirm: true,
+      password,
+      user_metadata: { account_type: "customer_member", login_phone: phone },
+    }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.error("Customer Auth user creation failed.", response.status);
+    throw new Error(response.status === 422
+      ? "This mobile number is already registered. Choose Already a Member to sign in."
+      : "Unable to create the membership account. Please try again.");
+  }
+  const userId = payload?.id ?? payload?.user?.id;
+  if (typeof userId !== "string" || !userId) {
+    throw new Error("The membership service did not return a customer ID.");
+  }
+  return userId;
+}
+
+async function updateGuestAuthUser(
+  projectUrl: string,
+  serviceKey: string,
+  userId: string,
+  email: string,
+  password: string,
+  currentUser: Record<string, unknown>,
+  phone: string,
+) {
+  const response = await fetch(`${projectUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    method: "PUT",
+    headers: serviceHeaders(serviceKey),
+    body: JSON.stringify({
+      email,
+      email_confirm: true,
+      password,
+      user_metadata: {
+        ...(currentUser.user_metadata as Record<string, unknown> ?? {}),
+        account_type: "customer_member",
+        login_phone: phone,
+      },
+    }),
+  });
+  if (!response.ok) {
+    console.error("Member identity could not be linked.", response.status);
+    throw new Error("Unable to create the membership account. Please try again.");
+  }
+}
+
+async function deleteAuthUser(projectUrl: string, serviceKey: string, userId: string) {
+  const response = await fetch(`${projectUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+    headers: serviceHeaders(serviceKey),
+  });
+  if (!response.ok) console.error("Unlinked customer Auth user cleanup failed.", response.status);
+}
+
 Deno.serve(async (request: Request) => {
   const methodResponse = checkMethod(request);
   if (methodResponse) return methodResponse;
+
   const { projectUrl, serviceKey, publishableKey } = baseConfig(request);
-  if (!projectUrl || !serviceKey || !publishableKey) return json(500, { error: "Membership service is temporarily unavailable." });
-
-  const bearer = request.headers.get("authorization") ?? "";
-  const token = bearer.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
-  if (!token) return json(401, { error: "Your guest session has expired. Please reopen the app and try again." });
-
-  const currentUserResponse = await fetch(`${projectUrl}/auth/v1/user`, {
-    headers: { apikey: publishableKey, Authorization: `Bearer ${token}` },
-  });
-  if (!currentUserResponse.ok) return json(401, { error: "Your guest session has expired. Please try again." });
-  const currentUser = await currentUserResponse.json();
-  if (!currentUser?.id || currentUser.is_anonymous !== true) {
-    return json(409, { error: "This session is already registered. Please sign in with your member account." });
+  if (!projectUrl || !serviceKey || !publishableKey) {
+    return json(500, { error: "Membership service is temporarily unavailable." });
   }
 
   let body: { phone?: unknown; password?: unknown; ageYears?: unknown; sex?: unknown; heightCm?: unknown };
   try { body = await request.json(); } catch { return json(400, { error: "Invalid registration details." }); }
+
   const phone = normalizePhone(body.phone);
   const password = typeof body.password === "string" ? body.password : "";
   const age = body.ageYears === "" || body.ageYears == null ? null : Number(body.ageYears);
   const height = body.heightCm === "" || body.heightCm == null ? null : Number(body.heightCm);
   const sex = typeof body.sex === "string" && body.sex.trim() ? body.sex.trim() : null;
+
   if (!phone || password.length < 8 || password.length > 72) {
     return json(400, { error: "Enter a valid mobile number and a password of at least 8 characters." });
   }
-  if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) return json(400, { error: "Age must be between 1 and 120, or left blank." });
-  if (height !== null && (!Number.isFinite(height) || height < 50 || height > 250)) return json(400, { error: "Height must be between 50 and 250 cm, or left blank." });
-  if (sex !== null && !["Male", "Female", "Other", "Prefer not to say"].includes(sex)) return json(400, { error: "Select a valid option for sex." });
+  if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) {
+    return json(400, { error: "Age must be between 1 and 120, or left blank." });
+  }
+  if (height !== null && (!Number.isFinite(height) || height < 50 || height > 250)) {
+    return json(400, { error: "Height must be between 50 and 250 cm, or left blank." });
+  }
+  if (sex !== null && !["Male", "Female", "Other", "Prefer not to say"].includes(sex)) {
+    return json(400, { error: "Select a valid option for sex." });
+  }
+
+  // The Auth gateway's JWT check is disabled for this one endpoint because a
+  // first-time customer may have no session when anonymous sign-ins are off.
+  // Any supplied bearer token is still validated against GoTrue below.
+  const bearer = request.headers.get("authorization") ?? "";
+  const token = bearer.match(/^Bearer\\s+(.+)$/i)?.[1] ?? "";
+  let currentUser: Record<string, unknown> | null = null;
+  if (token) {
+    const currentUserResponse = await fetch(`${projectUrl}/auth/v1/user`, {
+      headers: { apikey: publishableKey, Authorization: `Bearer ${token}` },
+    });
+    if (!currentUserResponse.ok) {
+      return json(401, { error: "Your guest session could not be verified. Please restart registration." });
+    }
+    currentUser = await currentUserResponse.json();
+    if (!currentUser?.id || currentUser.is_anonymous !== true) {
+      return json(409, { error: "This session is already registered. Please sign in with your member account." });
+    }
+  }
 
   let attempt;
   try { attempt = await consumeAttempt(projectUrl, serviceKey, phone, request); }
   catch { return json(503, { error: "Membership service is temporarily unavailable." }); }
-  if (!attempt.allowed) return json(429, { error: "Too many attempts. Please try again later." }, { "Retry-After": String(attempt.retryAfter) });
+  if (!attempt.allowed) {
+    return json(429, { error: "Too many attempts. Please try again later." }, { "Retry-After": String(attempt.retryAfter) });
+  }
 
+  let newAuthUserId: string | null = null;
+  let profileSaved = false;
   try {
     const existing = await getProfile(projectUrl, serviceKey, { phone: `eq.${phone}` });
-    const otherMember = existing.find(row => row.user_id !== currentUser.id && row.member_since);
-    if (otherMember) {
+    if (existing.some(row => row.member_since)) {
       return json(409, { error: "This mobile number is already registered. Choose Already a Member to sign in." });
     }
-    if (existing.some(row => row.user_id !== currentUser.id)) {
-      return json(409, { error: "This number is linked to an earlier guest record. Please contact support to verify it before recovering those bookings." });
+    if (existing.some(row => row.user_id !== (typeof currentUser?.id === "string" ? currentUser.id : null))) {
+      return json(409, {
+        error: "This mobile number is associated with an earlier guest profile. We cannot safely attach its bookings without verifying ownership. Please contact support.",
+      });
     }
 
-    // Link a login identity to the current anonymous Auth user: keep the same UUID
-    // so every existing guest booking and payment remains owned by this account.
     const email = `m_${await sha256(phone)}@${EMAIL_DOMAIN}`;
-    const updateResponse = await fetch(`${projectUrl}/auth/v1/admin/users/${encodeURIComponent(currentUser.id)}`, {
-      method: "PUT",
-      headers: serviceHeaders(serviceKey),
-      body: JSON.stringify({
-        email,
-        email_confirm: true,
-        password,
-        user_metadata: { ...(currentUser.user_metadata ?? {}), account_type: "customer_member", login_phone: phone },
-      }),
-    });
-    if (!updateResponse.ok) {
-      const detail = await updateResponse.text();
-      console.error("Member identity could not be linked.", updateResponse.status, detail.slice(0, 300));
-      return json(500, { error: "Unable to create the membership account. Please try again." });
+    let userId: string;
+    if (currentUser) {
+      userId = currentUser.id as string;
+      await updateGuestAuthUser(projectUrl, serviceKey, userId, email, password, currentUser, phone);
+    } else {
+      userId = await createAuthUser(projectUrl, serviceKey, email, password, phone);
+      newAuthUserId = userId;
     }
 
     const profilePayload = {
-      user_id: currentUser.id,
+      user_id: userId,
       phone,
       age_years: age,
       sex,
@@ -163,31 +244,33 @@ Deno.serve(async (request: Request) => {
       body: JSON.stringify(profilePayload),
     });
     if (!profileResponse.ok) {
-      console.error("Member profile save failed.", profileResponse.status, (await profileResponse.text()).slice(0, 300));
-      return json(500, { error: "Your account was created, but your profile could not be saved. Please sign in and complete your profile." });
+      const detail = await profileResponse.text();
+      console.error("Member profile save failed.", profileResponse.status, detail.slice(0, 300));
+      if (newAuthUserId) await deleteAuthUser(projectUrl, serviceKey, newAuthUserId);
+      return json(profileResponse.status === 409 ? 409 : 500, {
+        error: profileResponse.status === 409
+          ? "This mobile number is already linked to another account."
+          : "Your account could not be saved. Please try again.",
+      });
     }
+    profileSaved = true;
 
     const session = await authenticatePassword(projectUrl, publishableKey, email, password);
-    if (!session?.access_token || !session?.refresh_token || session.user?.id !== currentUser.id) {
-      return json(500, { error: "Your account was created. Please sign in using your mobile number and password." });
+    if (!session?.access_token || !session?.refresh_token || session.user?.id !== userId) {
+      return json(500, { error: "Your membership was created, but automatic sign-in failed. Please use Already a Member to sign in." });
     }
 
-    // Verify Auth has actually converted the anonymous identity into a permanent one.
-    // The new password-grant token is fresh, so it must no longer carry is_anonymous=true.
     const verifiedUserResponse = await fetch(`${projectUrl}/auth/v1/user`, {
-      headers: {
-        apikey: publishableKey,
-        Authorization: `Bearer ${session.access_token}`,
-      },
+      headers: { apikey: publishableKey, Authorization: `Bearer ${session.access_token}` },
     });
     if (!verifiedUserResponse.ok) {
       console.error("Unable to verify the newly registered member identity.");
-      return json(500, { error: "Unable to verify your membership. Please contact support before retrying." });
+      return json(500, { error: "Your membership was created, but the session could not be verified. Please sign in." });
     }
     const verifiedUser = await verifiedUserResponse.json();
-    if (verifiedUser.id !== currentUser.id || verifiedUser.is_anonymous !== false) {
+    if (verifiedUser.id !== userId || verifiedUser.is_anonymous !== false) {
       console.error("Customer registration did not produce a permanent Auth identity.");
-      return json(500, { error: "Your membership could not be made permanent. Please contact support before retrying." });
+      return json(500, { error: "Your membership was created, but the session could not be verified. Please sign in." });
     }
 
     await resetAttempts(projectUrl, serviceKey, attempt.subjectHash, attempt.ipHash);
@@ -196,10 +279,15 @@ Deno.serve(async (request: Request) => {
       refresh_token: session.refresh_token,
       expires_in: session.expires_in,
       token_type: session.token_type ?? "bearer",
-      user_id: currentUser.id,
+      user_id: userId,
     });
   } catch (error) {
+    if (newAuthUserId && !profileSaved) {
+      await deleteAuthUser(projectUrl, serviceKey, newAuthUserId);
+    }
     console.error("Customer member registration failed.", error);
-    return json(500, { error: "Unable to complete registration right now." });
+    return json(500, {
+      error: error instanceof Error ? error.message : "Unable to complete registration right now.",
+    });
   }
 });
