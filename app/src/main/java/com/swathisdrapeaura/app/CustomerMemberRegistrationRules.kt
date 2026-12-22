@@ -5,6 +5,14 @@ package com.swathisdrapeaura.app
  * preserves RLS-owned bookings and payment history during membership creation.
  */
 internal object CustomerMemberRegistrationRules {
+    fun requireValidName(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length in 3..60) {
+            "Name must contain at least 3 characters and no more than 60."
+        }
+        return normalized
+    }
+
     fun requireGuestUserId(currentUserId: String?, adminUserId: String): String {
         val userId = currentUserId?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException(
