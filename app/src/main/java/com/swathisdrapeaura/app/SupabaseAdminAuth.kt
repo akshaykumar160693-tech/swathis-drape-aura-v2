@@ -68,6 +68,63 @@ internal object SupabaseAdminAuth {
             throw IllegalArgumentException(message)
         }
 
+        importAdminSession(response)
+    }
+
+    /**
+     * Requests a one-time SMS code for the existing, allowlisted Admin identity.
+     * Account creation is explicitly disabled so an arbitrary mobile number
+     * cannot create a new Admin Auth identity.
+     */
+    suspend fun requestPhoneOtp(phoneE164: String) {
+        awaitStableSessionStatus()
+        require(AdminPhoneAuthRules.isValidIndianE164(phoneE164)) {
+            "Enter a valid 10-digit Indian Admin mobile number."
+        }
+        val (status, response) = postJson(
+            endpoint = "${BuildConfig.SUPABASE_URL.trimEnd('/')}/auth/v1/otp",
+            bearerToken = null,
+            body = JSONObject()
+                .put("phone", phoneE164)
+                .put("create_user", false)
+        )
+        if (status !in 200..299) {
+            throw IllegalArgumentException(
+                response.optString("msg").takeIf { it.isNotBlank() }
+                    ?: response.optString("error_description").takeIf { it.isNotBlank() }
+                    ?: "Unable to send the SMS code. Check the Admin phone and Supabase SMS configuration."
+            )
+        }
+    }
+
+    /** Verifies the SMS code, imports the returned session, and enforces Admin allowlisting. */
+    suspend fun verifyPhoneOtp(phoneE164: String, code: String) {
+        awaitStableSessionStatus()
+        require(AdminPhoneAuthRules.isValidIndianE164(phoneE164)) {
+            "Enter a valid 10-digit Indian Admin mobile number."
+        }
+        require(AdminPhoneAuthRules.isValidOtp(code)) {
+            "Enter the six-digit SMS verification code."
+        }
+        val (status, response) = postJson(
+            endpoint = "${BuildConfig.SUPABASE_URL.trimEnd('/')}/auth/v1/verify",
+            bearerToken = null,
+            body = JSONObject()
+                .put("phone", phoneE164)
+                .put("token", code.trim())
+                .put("type", "sms")
+        )
+        if (status !in 200..299) {
+            throw IllegalArgumentException(
+                response.optString("msg").takeIf { it.isNotBlank() }
+                    ?: response.optString("error_description").takeIf { it.isNotBlank() }
+                    ?: "The SMS code is invalid or has expired. Request a new code and try again."
+            )
+        }
+        importAdminSession(response)
+    }
+
+    private suspend fun importAdminSession(response: JSONObject) {
         val accessToken = response.optString("access_token")
         val refreshToken = response.optString("refresh_token")
         val expiresIn = response.optLong("expires_in", 0L)
