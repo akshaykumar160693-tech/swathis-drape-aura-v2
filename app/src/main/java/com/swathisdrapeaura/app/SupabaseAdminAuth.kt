@@ -154,12 +154,14 @@ internal object SupabaseAdminAuth {
     suspend fun registerCustomerMember(
         phoneE164: String,
         password: String,
+        fullName: String,
         ageYears: Int?,
         sex: String?,
         heightCm: Double?
     ) {
         require(AdminPhoneAuthRules.isValidIndianE164(phoneE164)) { "Enter a valid 10-digit mobile number." }
         require(password.length >= 8) { "Use a password with at least 8 characters." }
+        val normalizedName = CustomerMemberRegistrationRules.requireValidName(fullName)
         // Upgrade the current anonymous Auth identity instead of creating a
         // second account. This preserves the same UUID used by existing bookings
         // and payment rows, which remain visible through the customer's RLS policies.
@@ -189,6 +191,7 @@ internal object SupabaseAdminAuth {
             body = JSONObject()
                 .put("phone", phoneE164)
                 .put("password", password)
+                .put("fullName", normalizedName)
                 .put("ageYears", ageYears)
                 .put("sex", sex)
                 .put("heightCm", heightCm)
