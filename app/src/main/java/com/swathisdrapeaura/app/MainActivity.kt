@@ -1273,9 +1273,6 @@ private fun galleryAssetId(index: Int): String = listOf(
     var mobile by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var currentEmail by remember { mutableStateOf("") }
-    var currentEmailPassword by remember { mutableStateOf("") }
-    var showMigration by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var success by remember { mutableStateOf("") }
@@ -1320,31 +1317,6 @@ private fun galleryAssetId(index: Int): String = listOf(
         }
     }
 
-    fun migrateExistingAccount() {
-        if (!AdminPhoneAuthRules.canSubmitMigration(mobile, currentEmail, currentEmailPassword)) {
-            error = "Enter the target mobile number and your current Admin email and password."
-            return
-        }
-        scope.launch {
-            loading = true
-            error = ""
-            success = ""
-            runCatching {
-                SupabaseAdminAuth.migrateExistingAdminPhone(currentEmail, currentEmailPassword, mobile)
-            }
-                .onSuccess {
-                    currentEmailPassword = ""
-                    showMigration = false
-                    success = "Mobile login is now configured. Sign in above with this number and your existing password."
-                }
-                .onFailure { e ->
-                    error = e.message
-                        ?: "Unable to configure mobile login. Check the existing Admin email and password."
-                }
-            loading = false
-        }
-    }
-
     Column(
         Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -1367,150 +1339,49 @@ private fun galleryAssetId(index: Int): String = listOf(
                 }
             }
             Text(
-                if (showMigration) "Link your Admin account" else "Welcome back",
+                "Welcome back",
                 color = PrimaryText,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold,
                 fontSize = 28.sp
             )
             Text(
-                if (showMigration) "Set up mobile sign-in for your existing Admin account."
-                else "Sign in securely to manage Swathi’s Drape Aura.",
+                "Sign in securely to manage Swathi’s Drape Aura.",
                 color = SecondaryText.copy(.72f),
                 fontSize = 12.sp,
                 lineHeight = 18.sp
             )
         }
 
-        if (!showMigration) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = SurfaceCard),
-                shape = RoundedCornerShape(24.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+            shape = RoundedCornerShape(24.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    Box(
+                        Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(AccentPanel),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(AccentPanel),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = Champagne, modifier = Modifier.size(23.dp))
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Admin credentials", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                            Text("Use the details linked to your existing account.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
-                        }
+                        Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = Champagne, modifier = Modifier.size(23.dp))
                     }
-
-                    Text("MOBILE NUMBER", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                    OutlinedTextField(
-                        value = mobile,
-                        onValueChange = { value ->
-                            mobile = value.filter { it in '0'..'9' }.take(10)
-                            error = ""
-                            success = ""
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("10-digit mobile number") },
-                        leadingIcon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = SecondaryText.copy(.75f)) },
-                        prefix = { Text("+91", color = SecondaryText, fontWeight = FontWeight.Medium) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        shape = RoundedCornerShape(15.dp),
-                        colors = fieldColors
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (phoneE164 != null) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Success, modifier = Modifier.size(13.dp))
-                            Text("Mobile number format is valid.", color = Success, fontSize = 10.sp)
-                        } else {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = SecondaryText.copy(.6f), modifier = Modifier.size(13.dp))
-                            Text("Enter your registered 10-digit Indian mobile number.", color = SecondaryText.copy(.68f), fontSize = 10.sp)
-                        }
-                    }
-
-                    Spacer(Modifier.height(2.dp))
-                    Text("PASSWORD", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = {
-                            password = it
-                            error = ""
-                            success = ""
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Admin password") },
-                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = SecondaryText.copy(.75f)) },
-                        singleLine = true,
-                        visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                        trailingIcon = {
-                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 12.sp)
-                            }
-                        },
-                        shape = RoundedCornerShape(15.dp),
-                        colors = fieldColors
-                    )
-
-                    PrimaryAction(
-                        "Login as Admin",
-                        { signInWithPassword() },
-                        enabled = AdminPhoneAuthRules.canSubmitLogin(mobile, password) && !loading
-                    )
-
-                    if (loading) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(color = Champagne, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Authenticating securely…", color = SecondaryText, fontSize = 11.sp)
-                        }
-                    }
-                    if (error.isNotBlank()) {
-                        Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
-                    }
-                    if (success.isNotBlank()) {
-                        Text(success, color = Success, fontSize = 11.sp, lineHeight = 16.sp)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Champagne.copy(.8f), modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Secure sign-in · Your password is never displayed", color = SecondaryText.copy(.58f), fontSize = 9.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Admin credentials", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                        Text("Use your registered Admin account details.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
                     }
                 }
-            }
-            TextButton(
-                onClick = {
-                    showMigration = true
-                    error = ""
-                    success = ""
-                },
-                enabled = !loading,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text("First-time setup? Link existing Admin account", color = AccentRose, fontSize = 12.sp)
-            }
-        } else {
-            AuraCard(
-                "One-time mobile login setup",
-                "Sign in with the email and password you currently use for Admin. This stores the mobile number above as a private login alias for the same account. Your existing password and Auth identity stay unchanged. No SMS or OTP is sent. Continue only if you control this number."
-            ) {
+
+                Text("MOBILE NUMBER", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 OutlinedTextField(
                     value = mobile,
                     onValueChange = { value ->
@@ -1520,65 +1391,78 @@ private fun galleryAssetId(index: Int): String = listOf(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("10-digit mobile number") },
+                    leadingIcon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = SecondaryText.copy(.75f)) },
+                    prefix = { Text("+91", color = SecondaryText, fontWeight = FontWeight.Medium) },
+                    singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(15.dp),
                     colors = fieldColors
                 )
-                OutlinedTextField(
-                    value = currentEmail,
-                    onValueChange = {
-                        currentEmail = it
-                        error = ""
-                        success = ""
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Current Admin email") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = fieldColors
-                )
-                OutlinedTextField(
-                    value = currentEmailPassword,
-                    onValueChange = {
-                        currentEmailPassword = it
-                        error = ""
-                        success = ""
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Current Admin email password") },
-                    singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = fieldColors
-                )
-                PrimaryAction(
-                    "Link mobile to existing Admin account",
-                    { migrateExistingAccount() },
-                    enabled = AdminPhoneAuthRules.canSubmitMigration(mobile, currentEmail, currentEmailPassword) && !loading
-                )
-                if (loading) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(color = Champagne, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Configuring secure mobile sign-in…", color = SecondaryText, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (phoneE164 != null) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Success, modifier = Modifier.size(13.dp))
+                        Text("Mobile number format is valid.", color = Success, fontSize = 10.sp)
+                    } else {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = SecondaryText.copy(.6f), modifier = Modifier.size(13.dp))
+                        Text("Enter your registered 10-digit Indian mobile number.", color = SecondaryText.copy(.68f), fontSize = 10.sp)
                     }
                 }
-                if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
-                if (success.isNotBlank()) Text(success, color = Success, fontSize = 11.sp, lineHeight = 16.sp)
-            }
-            TextButton(
-                onClick = {
-                    showMigration = false
-                    currentEmailPassword = ""
-                    error = ""
-                    success = ""
-                },
-                enabled = !loading,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text("Back to Admin login", color = AccentRose)
+
+                Spacer(Modifier.height(2.dp))
+                Text("PASSWORD", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        error = ""
+                        success = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Admin password") },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = SecondaryText.copy(.75f)) },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 12.sp)
+                        }
+                    },
+                    shape = RoundedCornerShape(15.dp),
+                    colors = fieldColors
+                )
+
+                PrimaryAction(
+                    "Login as Admin",
+                    { signInWithPassword() },
+                    enabled = AdminPhoneAuthRules.canSubmitLogin(mobile, password) && !loading
+                )
+
+                if (loading) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(color = Champagne, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Authenticating securely…", color = SecondaryText, fontSize = 11.sp)
+                    }
+                }
+                if (error.isNotBlank()) {
+                    Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+                if (success.isNotBlank()) {
+                    Text(success, color = Success, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Champagne.copy(.8f), modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Secure sign-in · Your password is never displayed", color = SecondaryText.copy(.58f), fontSize = 9.sp)
+                }
             }
         }
     }
