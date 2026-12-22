@@ -4,24 +4,14 @@ The existing Supabase project is the single backend for media and Swathi's Drape
 
 ## Admin authentication: mobile number + password, no SMS
 
-The Admin uses the **same existing Supabase Auth user and password**. The mobile number is a private login alias, not a Supabase Phone Auth identity.
+The Admin uses the **existing Supabase Auth user and password**. The mobile number is a private login alias, not a Supabase Phone Auth identity.
 
 - Supabase **Email/Password Auth stays enabled** for the existing Admin account.
-- Supabase **Phone Auth stays disabled**. Do not enable it or configure Twilio, MSG91, Vonage, WhatsApp OTP or any other SMS provider for this flow.
-- The mobile alias is stored in `public.media_admins.login_phone_e164`. The column has a unique constraint and is not selectable by the Android `authenticated` role; only the trusted Edge Functions can read/write it.
-- The app never creates a second Auth user, changes the existing password, edits `auth.users` directly, trusts user metadata, or contains a service-role/secret key.
+- Supabase **Phone Auth stays disabled**. Do not enable it or configure any SMS provider for this flow.
+- The configured mobile alias is stored in `public.media_admins.login_phone_e164`. The column has a unique constraint and is not selectable by the Android `authenticated` role; only trusted server code can read it.
+- The app does not create a second Auth user, change the existing password, edit `auth.users` directly, trust user metadata, or contain a service-role/secret key.
 - After login, the app imports a normal Supabase Auth session for the existing user and checks that the resulting Auth UUID matches the server-controlled `media_admins` allowlist.
-
-### One-time setup for the existing Admin account
-
-1. On the Admin Login screen, choose **First-time setup? Link existing Admin account**.
-2. Enter the owner-controlled 10-digit mobile number, the email used by the current Admin account, and its existing email password.
-3. The app signs in through the existing Email/Password Auth provider. It does not change the app's current guest/customer session.
-4. The protected `migrate-admin-phone` Edge Function verifies the confirmed email session, requires the exact existing Admin Auth UUID and exactly one allowlist row, and stores the phone as a private alias on that same `media_admins` row.
-5. The Auth UUID and password remain unchanged. No phone Auth field is changed and no OTP/SMS is sent.
-6. Return to the normal Admin Login screen and sign in with the mobile number and the same existing password.
-
-This one-time setup does **not** prove phone ownership through an SMS challenge. It relies on the existing confirmed email/password login and the Admin owner's explicit confirmation that they control the mobile number. Complete it only with a number the owner controls. A phone number by itself is not sufficient to sign in; the existing password is still required.
+- The one-time mobile alias setup has already been completed for the existing Admin account. The app therefore exposes **only normal mobile-number/password sign-in**.
 
 ### Normal Admin sign-in
 
@@ -33,9 +23,9 @@ The app sends the mobile number and password to the `admin-phone-password-login`
 4. Confirms the returned Auth session belongs to the same fixed Admin UUID and returns only the access/refresh token pair and expiry data.
 5. The Android app imports that session into the Supabase Kotlin Auth client and checks `media_admins` before opening Admin screens.
 
-The login function is intentionally callable before a JWT exists, but it does not accept a user ID or arbitrary email. It only supports the one fixed Admin identity and the configured alias. Wrong credentials return a generic error. Do not expose the service-role key or change either Edge Function's security settings without reviewing this flow.
+The login function is intentionally callable before a JWT exists, but it does not accept a user ID or arbitrary email. It only supports the one fixed Admin identity and configured alias. Wrong credentials return a generic error. Keep the `admin-phone-password-login` Edge Function active with JWT verification disabled because it performs its own credential verification and is called before a session exists. Never expose its service-role key or change its implementation/security settings without reviewing the flow.
 
-After successful migration and a real device login test, the one-time `migrate-admin-phone` function can be removed. The `admin-phone-password-login` function must remain because it performs mobile-alias password sign-in.
+The obsolete `migrate-admin-phone` setup endpoint has been retired. Do not re-enable or recreate it; the app no longer contains migration UI or client code. The mobile alias in `media_admins` must remain intact for normal login.
 
 ## Guest checkout / anonymous customer sessions
 
@@ -67,7 +57,7 @@ The app does not collect funds or verify UPI transactions automatically. Custome
 - Keep Admin membership writes restricted to trusted dashboard/server workflows.
 - Never use `user_metadata` as an Admin authorization source.
 - Enable Supabase leaked-password protection before production.
-- Keep the two Admin Edge Functions' service-role use server-side only.
+- Keep all service-role use server-side only.
 - Direct customer inserts/updates on booking rows are denied; customer booking creation uses the server-validated `create_booking_request` RPC.
 - The booking RPC reads authoritative service prices, applies configured home-service travel charges, validates selected active offers and serializes time-slot capacity checks.
 
@@ -77,16 +67,14 @@ The app does not collect funds or verify UPI transactions automatically. Custome
 ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 ~~~
 
-The Admin login rule tests cover Indian E.164 formatting, invalid mobile numbers, login-button eligibility, existing-account migration eligibility and allowlist requirements.
+The Admin login rule tests cover Indian E.164 formatting, invalid mobile numbers, login-button eligibility, Admin session allowlisting and session exit behaviour.
 
-Test on a real Android device after completing setup:
+Test on a real Android device:
 
-1. Continue as a guest and verify browsing, services and images still load.
-2. Open Admin Login and complete the one-time mobile-alias setup with the existing Admin email/password.
-3. Return to Admin Login and sign in using the mobile number and the same password.
-4. Confirm the Admin dashboard, bookings and Media Management open under the existing account.
-5. Sign out, then verify an unrelated mobile number cannot access Admin.
-6. Verify customer browsing and guest checkout still work after Admin sign-out.
+1. Open Admin Login and sign in with the configured mobile number and existing Admin password.
+2. Confirm the Admin dashboard, bookings and Media Management open under the existing account.
+3. Sign out, then verify an unrelated mobile number cannot access Admin.
+4. Verify customer browsing and guest checkout still work after Admin sign-out.
 
 ## Remaining production boundaries
 
