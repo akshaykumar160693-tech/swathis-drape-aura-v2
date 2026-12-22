@@ -350,10 +350,12 @@ class SupabaseBusinessDataSource(
     }
 
     suspend fun saveService(service: RemoteService): String {
+        require(service.name.isNotBlank()) { "Enter a service name." }
+        require(service.priceRupees >= 0) { "Service price cannot be negative." }
         val id = service.id.ifBlank { UUID.randomUUID().toString() }
         val payload = buildJsonObject {
             put("id", id)
-            put("name", service.name)
+            put("name", service.name.trim())
             put("category", service.category)
             put("description", service.description)
             put("price_paise", service.priceRupees * 100L)
@@ -362,13 +364,28 @@ class SupabaseBusinessDataSource(
         }
         if (service.id.isBlank()) client.postgrest.from("service_catalog").insert(payload)
         else client.postgrest.from("service_catalog").update({
-            set("name", service.name)
+            set("name", service.name.trim())
             set("category", service.category)
             set("description", service.description)
             set("price_paise", service.priceRupees * 100L)
             set("active", service.active)
             set("sort_order", service.sortOrder)
         }) { filter { eq("id", id) } }
+
+        // PostgREST can return a successful empty response when an update matches
+        // no rows under RLS. Read back the exact row before telling the Admin it saved.
+        val saved = loadServices().firstOrNull { it.id == id }
+            ?: error("Supabase did not confirm this service. Refresh the catalogue and try again.")
+        check(
+            saved.name == service.name.trim() &&
+                saved.category == service.category &&
+                saved.description == service.description &&
+                saved.priceRupees == service.priceRupees &&
+                saved.active == service.active &&
+                saved.sortOrder == service.sortOrder
+        ) {
+            "Supabase did not persist all service changes. Refresh the catalogue and try again."
+        }
         return id
     }
 
@@ -425,14 +442,44 @@ class SupabaseBusinessDataSource(
     ) {
         val userId = client.auth.currentSessionOrNull()?.user?.id
             ?: error("Customer session is not ready. Please try again.")
+        val normalizedName = name.trim()
+        val normalizedPhone = phone.trim()
+        val normalizedSex = sex?.takeIf { it.isNotBlank() }
+        require(normalizedName.length <= 60) { "Name must be 60 characters or fewer." }
+        require(normalizedPhone.isNotBlank()) { "Your member mobile number is missing. Sign in again and retry." }
+        require(ageYears == null || ageYears in 1..120) { "Enter an age from 1 to 120, or leave it blank." }
+        require(normalizedSex == null || normalizedSex in setOf("Male", "Female", "Other", "Prefer not to say")) {
+            "Choose a valid sex option or leave it blank."
+        }
+        require(heightCm == null || heightCm in 50.0..250.0) {
+            "Enter a height between 50 and 250 cm, or leave it blank."
+        }
+
         client.postgrest.from("app_profiles").upsert(buildJsonObject {
             put("user_id", userId)
-            put("full_name", name.trim())
-            put("phone", phone.trim())
+            put("full_name", normalizedName)
+            put("phone", normalizedPhone)
             put("age_years", ageYears?.let { JsonPrimitive(it) } ?: JsonNull)
-            put("sex", sex?.takeIf { it.isNotBlank() }?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("sex", normalizedSex?.let { JsonPrimitive(it) } ?: JsonNull)
             put("height_cm", heightCm?.let { JsonPrimitive(it) } ?: JsonNull)
         })
+
+        val saved = client.postgrest.from("app_profiles").select().decodeList<JsonObject>()
+            .firstOrNull { it["user_id"]?.jsonPrimitive?.contentOrNull == userId }
+            ?: error("Supabase did not confirm the profile update. Check your connection and try again.")
+        val savedAge = saved["age_years"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+        val savedSex = saved["sex"]?.jsonPrimitive?.contentOrNull
+        val savedHeight = saved["height_cm"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
+        check(
+            saved["full_name"]?.jsonPrimitive?.contentOrNull == normalizedName &&
+                saved["phone"]?.jsonPrimitive?.contentOrNull == normalizedPhone &&
+                savedAge == ageYears &&
+                savedSex == normalizedSex &&
+                ((savedHeight == null && heightCm == null) ||
+                    (savedHeight != null && heightCm != null && kotlin.math.abs(savedHeight - heightCm) < 0.01))
+        ) {
+            "Supabase did not persist the profile fields. Refresh your account and try again."
+        }
     }
 
     suspend fun saveCustomerAddress(address: String, recipientName: String, phone: String) {
