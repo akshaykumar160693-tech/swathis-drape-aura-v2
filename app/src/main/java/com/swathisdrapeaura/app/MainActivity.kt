@@ -1299,13 +1299,18 @@ private fun galleryAssetId(index: Int): String = listOf(
     }
 
     fun resetPhoneFlows() {
+        val cancelPendingPhoneChange = linkOtpRequested
         otpRequested = false
         otp = ""
         linkOtpRequested = false
         linkOtp = ""
         linkSecondsRemaining = 0
+        setupPassword = ""
         error = ""
         info = ""
+        if (cancelPendingPhoneChange) {
+            scope.launch { runCatching { SupabaseAdminAuth.signOut() } }
+        }
     }
 
     fun requestOtp() {
@@ -1407,10 +1412,12 @@ private fun galleryAssetId(index: Int): String = listOf(
                     phoneE164 = e164
                 )
             }.onSuccess {
+                setupPassword = ""
                 linkOtpRequested = true
                 linkOtp = ""
                 info = "Verification code sent. Enter it below to finish linking this mobile number to the existing Admin account."
             }.onFailure { e ->
+                setupPassword = ""
                 runCatching { SupabaseAdminAuth.signOut() }
                 error = e.message ?: "Unable to link this mobile number. Check the existing Admin credentials and Supabase phone settings."
             }
@@ -1434,8 +1441,10 @@ private fun galleryAssetId(index: Int): String = listOf(
                     onAdmin()
                 }
                 .onFailure { e ->
-                    runCatching { SupabaseAdminAuth.signOut() }
-                    error = e.message ?: "Phone verification failed. Request a fresh code and try again."
+                    // Preserve the authenticated session so a mistyped OTP can be retried
+                    // until the local entry window ends. Admin authorization is still
+                    // checked after Supabase confirms the phone change.
+                    error = e.message ?: "Phone verification failed. Check the code and try again."
                 }
             loading = false
         }
