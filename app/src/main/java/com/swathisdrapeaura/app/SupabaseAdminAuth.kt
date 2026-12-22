@@ -103,19 +103,17 @@ internal object SupabaseAdminAuth {
     ) {
         require(AdminPhoneAuthRules.isValidIndianE164(phoneE164)) { "Enter a valid 10-digit mobile number." }
         require(password.length >= 8) { "Use a password with at least 8 characters." }
-        // Wait for Android Auth to finish restoring its persisted session before
-        // attempting guest-to-member conversion. A cold launch or app resume can
-        // briefly expose currentSessionOrNull() as null while status is Initializing.
-        ensureCustomerSession()
+        // Registration must not depend on Supabase Anonymous Sign-Ins being enabled.
+        // If a valid guest session exists, the server upgrades that same Auth UUID.
+        // Otherwise, the server creates a new permanent Auth user and app_profiles row.
+        awaitStableSessionStatus()
         val guestSession = client.auth.currentSessionOrNull()
-            ?: error("Your guest session could not be restored. Please check your connection and try again.")
-        val guestUserId = guestSession.user?.id
-            ?: error("Your guest session is unavailable. Please reopen the app and try again.")
-        require(guestUserId != ADMIN_USER_ID) { "Admin accounts cannot be converted to customer membership." }
+        val guestUserId = guestSession?.user?.id
+        val identityMode = CustomerMemberRegistrationRules.mode(guestUserId, ADMIN_USER_ID)
 
         val (status, response) = postJson(
             endpoint = "${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/customer-member-register",
-            bearerToken = guestSession.accessToken,
+            bearerToken = guestSession?.accessToken,
             body = JSONObject()
                 .put("phone", phoneE164)
                 .put("password", password)
@@ -129,7 +127,12 @@ internal object SupabaseAdminAuth {
                     ?: "Unable to register your membership."
             )
         }
-        importCustomerSession(response, guestUserId)
+        val expectedUserId = CustomerMemberRegistrationRules.expectedUserId(
+            identityMode,
+            guestUserId,
+            response.optString("user_id").takeIf { it.isNotBlank() }
+        )
+        importCustomerSession(response, expectedUserId)
     }
 
     suspend fun signInCustomerMember(phoneE164: String, password: String) {
