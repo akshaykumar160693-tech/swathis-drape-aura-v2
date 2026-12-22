@@ -7,7 +7,8 @@ The existing `swathis-drape-aura-media` project is the single Supabase backend f
 - `media_assets`: published banner/gallery/service media manifest records.
 - `media_admins`: trusted Admin allowlist; the Android Admin workspace requires the current Auth user UUID to exist here.
 - `migrate-media-assets`: existing media migration Edge Function.
-- `migrate-admin-phone`: protected one-time migration for the existing allowlisted Admin identity. Requires that user's valid existing email/password session, checks the exact Auth UUID and `media_admins` row, and sets phone + `phone_confirm: true` only when the Auth phone is empty. It never creates a new Auth user and cannot overwrite an existing phone. Disable/remove it after successful migration.
+- `migrate-admin-phone`: protected one-time migration for the existing allowlisted Admin identity. Requires that user's valid confirmed email/password session, checks the exact Auth UUID and `media_admins` row, then stores a unique `login_phone_e164` alias on that existing row. It does not modify `auth.users.phone` or create another Auth user. Remove it after successful migration.
+- `admin-phone-password-login`: public credential endpoint used by the Android Admin login before a session exists. It resolves the alias only for the fixed existing Admin UUID, applies database-backed per-IP throttling, verifies the password through Supabase Email/Password Auth and returns a normal session for that same UUID.
 - Existing Storage paths, media RLS and Admin membership are preserved.
 
 ## Operational tables
@@ -38,7 +39,7 @@ Direct customer booking inserts/updates are denied; the approved customer bookin
 
 ## Android integration
 
-- `SupabaseAdminAuth` owns the shared Supabase client, Admin phone/password sign-in, anonymous guest session and Admin allowlist check.
+- `SupabaseAdminAuth` owns the shared Supabase client, Admin mobile-alias/password sign-in, one-time existing-account setup, anonymous guest session and Admin allowlist check. The mobile alias is never selected by the Android client.
 - `SupabaseBusinessDataSource` supplies live service/offer/booking/staff/expense/payment/content/settings reads and RPC/CRUD operations.
 - Existing Compose UI models are populated by `SupabaseUiMappers`; screen layouts are retained.
 - Core customer booking, profile/address, UTR, Admin review, payment verification/settlement, team assignment and service lifecycle, cancellation/reschedule/refund/feedback, expenses, services, offers, text content and business settings are wired to Supabase.
@@ -47,11 +48,11 @@ Direct customer booking inserts/updates are denied; the approved customer bookin
 
 ## Auth setup and limitations
 
-Admin access requires the same Supabase Auth UUID already in `media_admins`, with the Admin phone confirmed and a password set on that account. For first-time setup, use the in-app email migration screen; it authenticates the existing email/password identity and calls the protected `migrate-admin-phone` Edge Function. The function verifies the caller JWT, exact Admin UUID and allowlist row, then attaches a phone only if the Auth phone field is empty. It does not change the password or send SMS/OTP. Enable the Phone provider after migration. The service-role key remains server-only; never expose it in the APK.
+Admin access requires the same Supabase Auth UUID already in `media_admins`. Phone Auth remains disabled. The in-app one-time setup authenticates the existing confirmed email/password identity and calls the protected `migrate-admin-phone` Edge Function, which stores the mobile as a unique private alias in `media_admins.login_phone_e164`; it never modifies `auth.users.phone`. Subsequent mobile/password login uses `admin-phone-password-login`, which resolves only the fixed Admin alias, applies an eight-attempt/15-minute per-IP throttle, verifies the password using Supabase Email/Password Auth and returns a normal session for the same UUID. The Android client selects only `media_admins.user_id`; only trusted Edge Functions can read or update the alias. No SMS provider or phone Auth provider is required. Service-role credentials remain server-only.
 
 Guest booking uses Supabase Anonymous Sign-Ins. Enable anonymous sign-ins in Auth Providers and add CAPTCHA/rate limiting before public launch. Anonymous users use the `authenticated` Postgres role; RLS ownership checks restrict their records. Anonymous identities cannot be recovered across sign-out, app-data clearing/reinstall or another device until an account-linking/recovery flow is built.
 
-For phone-number/password login, enable MFA as an additional protection against recycled phone numbers. Enable leaked-password protection. Admin SMS delivery is not part of this login flow.
+Keep the existing Admin email/password protected by a strong unique password and enable leaked-password protection. The mobile number is only a login alias: a recycled phone number alone cannot authenticate without the existing password. No SMS/OTP recovery flow is configured.
 
 ## Migrations
 
