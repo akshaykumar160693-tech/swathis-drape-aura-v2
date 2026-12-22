@@ -161,6 +161,7 @@ private fun AuraDemoApp() {
     val businessDataSource = remember { SupabaseBusinessDataSource() }
     var businessDataLoading by remember { mutableStateOf(false) }
     var businessDataLoaded by remember { mutableStateOf(false) }
+    var serviceLoadError by remember { mutableStateOf("") }
     var isSubmittingBooking by remember { mutableStateOf(false) }
     val cart = remember { mutableStateListOf<CartLine>() }
     val wishlist = remember { mutableStateListOf<Int>() }
@@ -210,13 +211,30 @@ private fun AuraDemoApp() {
     suspend fun refreshBusinessData() {
         businessDataLoading = true
         try {
-            val snapshot = businessDataSource.loadSnapshot()
+            // Load the catalogue first so unrelated Admin data cannot hide "Our Services".
+            val serviceLoad = runCatching { businessDataSource.loadServices() }
+            val preloadedServices = serviceLoad.getOrNull()
+            if (preloadedServices != null) {
+                val independentlyMapped = preloadedServices.mapIndexed { index, service -> service.toPreviewService(index) }
+                services.clear()
+                services.addAll(independentlyMapped)
+                serviceLoadError = ""
+                if (selectedService.backendId !in independentlyMapped.filter { it.active }.map { it.backendId }) {
+                    independentlyMapped.firstOrNull { it.active }?.let { selectedService = it }
+                }
+            } else {
+                serviceLoadError = serviceLoad.exceptionOrNull()?.message
+                    ?: "Unable to load services from Supabase."
+            }
+
+            val snapshot = businessDataSource.loadSnapshot(preloadedServices)
             val mappedServices = snapshot.services.mapIndexed { index, service -> service.toPreviewService(index) }
             val serviceMap = mappedServices.mapNotNull { service -> service.backendId?.let { it to service } }.toMap()
             services.clear()
             services.addAll(mappedServices)
-            if (mappedServices.isNotEmpty() && selectedService.backendId !in mappedServices.map { it.backendId }) {
-                selectedService = mappedServices.first()
+            serviceLoadError = ""
+            if (selectedService.backendId !in mappedServices.filter { it.active }.map { it.backendId }) {
+                mappedServices.firstOrNull { it.active }?.let { selectedService = it }
             }
             offers.clear()
             offers.addAll(snapshot.offers.map { it.toPreviewOffer() })
@@ -373,7 +391,8 @@ private fun AuraDemoApp() {
                     description = service.description,
                     priceRupees = service.price,
                     active = service.active,
-                    sortOrder = services.indexOfFirst { it.backendId == service.backendId }.coerceAtLeast(0)
+                    sortOrder = if (service.backendId.isNullOrBlank()) services.size
+                        else services.indexOfFirst { it.backendId == service.backendId }.coerceAtLeast(0)
                 )
             )
         }
@@ -967,7 +986,10 @@ private fun AuraDemoApp() {
                         { id, price ->
                             services.firstOrNull { it.id == id }?.takeIf { price >= 0 }
                                 ?.let { saveServiceRecord(it.copy(price = price), "Service price updated.") }
-                        }
+                        },
+                        isLoading = businessDataLoading,
+                        loadError = serviceLoadError,
+                        refresh = { authScope.launch { refreshBusinessData() } }
                     )
                     Page.OFFERS_ADMIN -> OffersAdminScreen(
                         offers, newOfferName, { newOfferName = it }, newOfferDetail, { newOfferDetail = it },
@@ -2293,16 +2315,44 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 @Composable private fun ServiceAdminScreen(
     services: List<BoutiqueService>, newName: String, onName: (String) -> Unit,
     newPrice: String, onPrice: (String) -> Unit, add: () -> Unit,
-    toggle: (Int) -> Unit, setName: (Int, String) -> Unit, setPrice: (Int, Int) -> Unit
+    toggle: (Int) -> Unit, setName: (Int, String) -> Unit, setPrice: (Int, Int) -> Unit,
+    isLoading: Boolean, loadError: String, refresh: () -> Unit
 ) {
+    var pendingDelete by remember { mutableStateOf<BoutiqueService?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Services & Pricing", "Manage the customer catalogue, display names and service prices.")
-        AuraCard("Add service") { FormField(newName, onName, "Service name"); FormField(newPrice, onPrice, "Price in ₹", numeric = true); PrimaryAction("Add service", add) }
+        AuraCard("Add service") {
+            FormField(newName, onName, "Service name")
+            FormField(newPrice, onPrice, "Price in ₹", numeric = true)
+            PrimaryAction("Add service", add)
+        }
+        if (loadError.isNotBlank()) {
+            AuraCard("Service catalogue unavailable") {
+                Text(loadError, color = SecondaryText, fontSize = 11.sp)
+                PrimaryAction("Retry loading services", refresh)
+            }
+        }
+        if (isLoading && services.isEmpty()) {
+            AuraCard("Loading services") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = AccentRose)
+                    Text("Connecting to the live service catalogue…", color = SecondaryText, fontSize = 11.sp)
+                }
+            }
+        } else if (services.isEmpty() && loadError.isBlank()) {
+            AuraCard("No services added yet") {
+                Text("Add the first service above. It will appear in the customer-facing Our Services section after saving.", color = SecondaryText, fontSize = 11.sp)
+                PrimaryAction("Refresh catalogue", refresh)
+            }
+        }
         services.forEach { service ->
             var editName by remember(service.id, service.name) { mutableStateOf(service.name) }
             var editPrice by remember(service.id, service.price) { mutableStateOf(service.price.toString()) }
             AuraCard(service.name, service.category) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text(money(service.price), color = PrimaryText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(if (service.active) "Active" else "Inactive") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(money(service.price), color = PrimaryText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    StatusPill(if (service.active) "Active" else "Removed")
+                }
                 FormField(editName, { editName = it }, "Service display name")
                 FormField(editPrice, { editPrice = it }, "Service price in ₹", numeric = true)
                 PrimaryAction("Save service changes", {
@@ -2310,9 +2360,37 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                     editPrice.toIntOrNull()?.takeIf { it >= 0 }?.let { setPrice(service.id, it) }
                 })
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(onClick = { toggle(service.id) }, modifier = Modifier.weight(1f)) { Text(if (service.active) "Disable service" else "Enable service", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = {
+                            if (service.active) pendingDelete = service else toggle(service.id)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (service.active) "Delete service" else "Restore service", fontSize = 10.sp)
+                    }
                 }
-                Text("Disabling removes this service from the customer catalogue without deleting existing booking snapshots.", color = SecondaryText.copy(.58f), fontSize = 9.sp)
+                Text(
+                    "Deleting removes it from the customer catalogue. Existing bookings keep their saved service details.",
+                    color = SecondaryText.copy(.58f), fontSize = 9.sp
+                )
+            }
+            if (pendingDelete?.id == service.id) {
+                AlertDialog(
+                    onDismissRequest = { pendingDelete = null },
+                    title = { Text("Delete ${service.name}?") },
+                    text = {
+                        Text("This service will be hidden from customers. Existing bookings and their prices will remain unchanged.")
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            toggle(service.id)
+                            pendingDelete = null
+                        }) { Text("Delete service", color = AccentRose) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                    }
+                )
             }
         }
     }
