@@ -10,7 +10,7 @@ This checklist audits the native Compose preview currently in this project. It d
 
 | Approved page / flow | Current preview implementation | Remaining limitation |
 |---|---|---|
-| Splash, onboarding, authentication | Guest customer entry; Admin login from My Account with Firebase phone OTP or password and server-issued Admin claims | Firebase project config, password Secret Manager value and deployment are required before live authentication testing |
+| Splash, onboarding, authentication | Guest customer entry; Admin login from My Account using a private mobile alias + the existing password and a protected Supabase Edge Function; the same Auth UUID is retained | First-time alias setup requires the existing confirmed Admin email/password and the owner to attest control of the mobile number; no Phone Auth provider or SMS service is used |
 | Home | Greeting, five-slide carousel (5-second auto-advance), editable slide headings, image-led shortcuts, service tiles, offers, testimonials | Hero imagery is low-resolution crop from supplied board; content is local |
 | Service catalogue and detail | Search, category filters, wishlist, price and description, sample photography, add to booking | Original high-resolution portfolio photos not supplied |
 | Style discovery and work gallery | Style routes and image-led gallery cards | Gallery image crops are temporary samples |
@@ -68,4 +68,4 @@ Still not certified:
 
 ## Production and integration boundaries
 
-Booking, payment, service, content and BI data remain local in-memory demo state. Admin OTP/password authentication and custom-claim functions are implemented but require Firebase project configuration, the Admin password hash in Secret Manager and deployment. Firestore repositories, Storage, WhatsApp provider, UPI payment collection, transactional availability and persistent BI event history remain disconnected. Do not deploy starter business rules/Functions without security review.
+Core profiles/addresses, service catalogue, offers, booking requests and line items, UTR claims, payment ledger, expenses, content/settings, team assignment and audit operations are connected to the existing Supabase project. Trusted Postgres RPCs validate authoritative prices and booking/payment transitions; Supabase Storage is the only runtime media source. Remaining boundaries include anonymous guest recovery/account linking, receipt and payment-screenshot uploads, WhatsApp delivery, final owner cancellation/refund policy configuration, production BI aggregation and full device/end-to-end security review. No Firebase SDK, Firebase Functions, Phone Auth provider or SMS service is part of the current implementation.
