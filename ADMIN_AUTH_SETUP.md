@@ -71,14 +71,16 @@ The app does not collect funds or verify UPI transactions automatically. Custome
 ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 ~~~
 
-The Admin login rule tests cover Indian E.164 formatting, invalid mobile numbers, login-button eligibility, Admin session allowlisting and session exit behaviour.
+The Admin login rule tests cover Indian E.164 formatting, invalid mobile numbers, password-button eligibility, six-digit SMS OTP validation, OTP request/verification eligibility, Admin session allowlisting and session exit behaviour.
 
 Test on a real Android device:
 
-1. Open Admin Login and sign in with the configured mobile number and existing Admin password.
-2. Confirm the Admin dashboard, bookings and Media Management open under the existing account.
-3. Sign out, then verify an unrelated mobile number cannot access Admin.
-4. Verify customer browsing and guest checkout still work after Admin sign-out.
+1. Open Admin Login and verify the registered 10-digit mobile number is required before either sign-in method is enabled.
+2. Test SMS OTP delivery, the six-digit input validation, the five-minute countdown, expiry, resend and successful verification.
+3. Sign out and test the password fallback with the existing Admin password.
+4. Confirm both successful methods reach the same Admin dashboard and that bookings, team management and Media Management remain available.
+5. Verify an unrelated/non-allowlisted Auth user is rejected and signed out.
+6. Verify customer browsing, member sign-in and guest checkout remain functional after Admin sign-out.
 
 ## Remaining production boundaries
 
