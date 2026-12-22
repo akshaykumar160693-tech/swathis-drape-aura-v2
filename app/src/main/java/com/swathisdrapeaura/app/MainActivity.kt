@@ -1257,112 +1257,17 @@ private fun galleryAssetId(index: Int): String = listOf(
 }
 @Composable private fun LoginScreen(onAdmin: () -> Unit) {
     var mobile by remember { mutableStateOf("") }
-    var otp by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var otpRequested by remember { mutableStateOf(false) }
-    var secondsRemaining by remember { mutableIntStateOf(0) }
-
-    // First-time setup links the phone to the same allowlisted email/password Auth user.
-    var showPhoneSetup by remember { mutableStateOf(false) }
-    var adminEmail by remember { mutableStateOf("") }
-    var setupPassword by remember { mutableStateOf("") }
-    var setupPasswordVisible by remember { mutableStateOf(false) }
-    var linkOtp by remember { mutableStateOf("") }
-    var linkOtpRequested by remember { mutableStateOf(false) }
-    var linkSecondsRemaining by remember { mutableIntStateOf(0) }
-
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var info by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val phoneE164 = AdminPhoneAuthRules.toIndianE164(mobile)
-
-    LaunchedEffect(otpRequested) {
-        if (otpRequested) {
-            secondsRemaining = 300
-            while (secondsRemaining > 0) {
-                delay(1_000)
-                secondsRemaining -= 1
-            }
-        }
-    }
-
-    LaunchedEffect(linkOtpRequested) {
-        if (linkOtpRequested) {
-            linkSecondsRemaining = 300
-            while (linkSecondsRemaining > 0) {
-                delay(1_000)
-                linkSecondsRemaining -= 1
-            }
-        }
-    }
-
-    fun resetPhoneFlows() {
-        val cancelPendingPhoneChange = linkOtpRequested
-        otpRequested = false
-        otp = ""
-        linkOtpRequested = false
-        linkOtp = ""
-        linkSecondsRemaining = 0
-        setupPassword = ""
-        error = ""
-        info = ""
-        if (cancelPendingPhoneChange) {
-            scope.launch { runCatching { SupabaseAdminAuth.signOut() } }
-        }
-    }
-
-    fun requestOtp() {
-        val e164 = phoneE164
-        if (e164 == null) {
-            error = "Enter a valid 10-digit Indian mobile number."
-            return
-        }
-        scope.launch {
-            loading = true
-            error = ""
-            info = ""
-            runCatching { SupabaseAdminAuth.sendOtp(e164) }
-                .onSuccess {
-                    otpRequested = true
-                    otp = ""
-                    info = "OTP sent. Enter the six-digit code received on your mobile."
-                }
-                .onFailure { e ->
-                    error = AdminPhoneAuthRules.otpDisabledHelp(e.message.orEmpty())
-                }
-            loading = false
-        }
-    }
-
-    fun verifyOtp() {
-        val e164 = phoneE164
-        if (e164 == null || !AdminPhoneAuthRules.canVerifyOtp(otp, secondsRemaining)) {
-            error = "Enter the six-digit OTP before the five-minute entry window ends."
-            return
-        }
-        scope.launch {
-            loading = true
-            error = ""
-            runCatching { SupabaseAdminAuth.verifyOtp(e164, otp) }
-                .onSuccess {
-                    password = ""
-                    setupPassword = ""
-                    onAdmin()
-                }
-                .onFailure { e ->
-                    runCatching { SupabaseAdminAuth.signOut() }
-                    error = e.message ?: "The OTP is invalid, expired, or this account is not authorised for Admin access."
-                }
-            loading = false
-        }
-    }
 
     fun signInWithPassword() {
         val e164 = phoneE164
         if (e164 == null) {
-            error = "Enter the registered 10-digit Indian Admin mobile number."
+            error = "Enter a valid 10-digit Indian Admin mobile number."
             return
         }
         if (password.isBlank()) {
@@ -1372,79 +1277,15 @@ private fun galleryAssetId(index: Int): String = listOf(
         scope.launch {
             loading = true
             error = ""
-            info = ""
             runCatching { SupabaseAdminAuth.signInWithPassword(e164, password) }
                 .onSuccess {
                     password = ""
-                    setupPassword = ""
                     onAdmin()
                 }
                 .onFailure { e ->
                     runCatching { SupabaseAdminAuth.signOut() }
-                    error = e.message ?: "Invalid Admin mobile number or password."
-                }
-            loading = false
-        }
-    }
-
-    fun linkExistingAdminPhone() {
-        val e164 = phoneE164
-        if (e164 == null) {
-            error = "Enter the valid 10-digit mobile number you want to link."
-            return
-        }
-        if (adminEmail.isBlank() || !adminEmail.contains("@")) {
-            error = "Enter the email address already registered to the Admin account."
-            return
-        }
-        if (setupPassword.isBlank()) {
-            error = "Enter the existing Admin account password."
-            return
-        }
-        scope.launch {
-            loading = true
-            error = ""
-            info = ""
-            runCatching {
-                SupabaseAdminAuth.beginExistingAdminPhoneLink(
-                    emailAddress = adminEmail.trim(),
-                    password = setupPassword,
-                    phoneE164 = e164
-                )
-            }.onSuccess {
-                setupPassword = ""
-                linkOtpRequested = true
-                linkOtp = ""
-                info = "Verification code sent. Enter it below to finish linking this mobile number to the existing Admin account."
-            }.onFailure { e ->
-                setupPassword = ""
-                runCatching { SupabaseAdminAuth.signOut() }
-                error = e.message ?: "Unable to link this mobile number. Check the existing Admin credentials and Supabase phone settings."
-            }
-            loading = false
-        }
-    }
-
-    fun verifyLinkedPhone() {
-        val e164 = phoneE164
-        if (e164 == null || !AdminPhoneAuthRules.canVerifyOtp(linkOtp, linkSecondsRemaining)) {
-            error = "Enter the six-digit phone verification code before the five-minute window ends."
-            return
-        }
-        scope.launch {
-            loading = true
-            error = ""
-            runCatching { SupabaseAdminAuth.verifyExistingAdminPhoneLink(e164, linkOtp) }
-                .onSuccess {
-                    setupPassword = ""
-                    password = ""
-                    onAdmin()
-                }
-                .onFailure { e ->
-                    // Preserve the authenticated session so a mistyped OTP can be retried
-                    // until the local entry window ends. Admin authorization is still
-                    // checked after Supabase confirms the phone change.
-                    error = e.message ?: "Phone verification failed. Check the code and try again."
+                    error = e.message
+                        ?: "Unable to sign in. Check the registered Admin mobile number and password."
                 }
             loading = false
         }
@@ -1455,12 +1296,12 @@ private fun galleryAssetId(index: Int): String = listOf(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ScreenTitle("Admin Login", "Sign in securely to manage Swathi’s Drape Aura.")
-        AuraCard("Admin mobile number", "Use the registered owner mobile number.") {
+        AuraCard("Admin mobile number", "Use the 10-digit mobile number linked to the existing Admin account.") {
             OutlinedTextField(
                 value = mobile,
                 onValueChange = { value ->
                     mobile = value.filter { it in '0'..'9' }.take(10)
-                    resetPhoneFlows()
+                    error = ""
                 },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("10-digit mobile number") },
@@ -1484,35 +1325,15 @@ private fun galleryAssetId(index: Int): String = listOf(
                 color = if (phoneE164 != null) Success else SecondaryText.copy(.7f),
                 fontSize = 10.sp
             )
-            if (!otpRequested) {
-                PrimaryAction("Send OTP", { requestOtp() }, enabled = phoneE164 != null && !loading)
-            }
-            if (otpRequested) {
-                FormField(otp, { otp = it.filter { c -> c in '0'..'9' }.take(6) }, "Enter 6-digit OTP", numeric = true)
-                val minutes = secondsRemaining / 60
-                val seconds = secondsRemaining % 60
-                Text(
-                    if (secondsRemaining > 0) "OTP entry window: %02d:%02d".format(minutes, seconds) else "Five-minute entry window ended. Request a new OTP.",
-                    color = if (secondsRemaining > 0) SecondaryText else AccentRose,
-                    fontSize = 11.sp
-                )
-                PrimaryAction(
-                    "Verify OTP & Login",
-                    { verifyOtp() },
-                    enabled = AdminPhoneAuthRules.canVerifyOtp(otp, secondsRemaining) && !loading
-                )
-                TextButton(onClick = { requestOtp() }, enabled = secondsRemaining == 0 && !loading) {
-                    Text("Resend OTP", color = AccentRose)
-                }
-            }
         }
 
-        Text("OR", color = SecondaryText.copy(.65f), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 11.sp)
-
-        AuraCard("Login using password", "Use the same registered Admin mobile number and your password.") {
+        AuraCard("Admin password", "Use the password for the same registered Admin account.") {
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it
+                    error = ""
+                },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Admin password") },
                 singleLine = true,
@@ -1536,114 +1357,10 @@ private fun galleryAssetId(index: Int): String = listOf(
                 )
             )
             PrimaryAction(
-                "Login with Password",
+                "Login as Admin",
                 { signInWithPassword() },
-                enabled = phoneE164 != null && password.isNotBlank() && !loading
+                enabled = AdminPhoneAuthRules.canSubmitLogin(mobile, password) && !loading
             )
-        }
-
-        AuraCard("First-time Admin phone setup", "Use this only once to link your mobile number to the existing, approved Admin account. This does not create a new account.") {
-            TextButton(
-                onClick = {
-                    showPhoneSetup = !showPhoneSetup
-                    error = ""
-                    info = ""
-                },
-                enabled = !loading
-            ) {
-                Text(
-                    if (showPhoneSetup) "Hide first-time setup" else "Set up this existing Admin account",
-                    color = Champagne
-                )
-            }
-            if (showPhoneSetup) {
-                Text(
-                    "Enter the email address and password already used by the owner account. Supabase checks that account against the Admin allowlist before sending a phone-change verification code.",
-                    color = SecondaryText,
-                    fontSize = 11.sp
-                )
-                OutlinedTextField(
-                    value = adminEmail,
-                    onValueChange = { adminEmail = it.trim() },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Existing Admin email") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Champagne,
-                        focusedLabelColor = Champagne,
-                        unfocusedBorderColor = BorderSubtle,
-                        unfocusedLabelColor = SecondaryText,
-                        cursorColor = Champagne,
-                        focusedTextColor = PrimaryText,
-                        unfocusedTextColor = PrimaryText,
-                        focusedContainerColor = SurfaceRaised,
-                        unfocusedContainerColor = SurfaceRaised
-                    )
-                )
-                OutlinedTextField(
-                    value = setupPassword,
-                    onValueChange = { setupPassword = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Existing Admin password") },
-                    singleLine = true,
-                    visualTransformation = if (setupPasswordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = { setupPasswordVisible = !setupPasswordVisible }) {
-                            Text(if (setupPasswordVisible) "Hide" else "Show", color = AccentRose)
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Champagne,
-                        focusedLabelColor = Champagne,
-                        unfocusedBorderColor = BorderSubtle,
-                        unfocusedLabelColor = SecondaryText,
-                        cursorColor = Champagne,
-                        focusedTextColor = PrimaryText,
-                        unfocusedTextColor = PrimaryText,
-                        focusedContainerColor = SurfaceRaised,
-                        unfocusedContainerColor = SurfaceRaised
-                    )
-                )
-                if (!linkOtpRequested) {
-                    PrimaryAction(
-                        "Verify existing Admin & send phone OTP",
-                        { linkExistingAdminPhone() },
-                        enabled = phoneE164 != null && adminEmail.contains("@") && setupPassword.isNotBlank() && !loading
-                    )
-                } else {
-                    FormField(
-                        linkOtp,
-                        { linkOtp = it.filter { c -> c in '0'..'9' }.take(6) },
-                        "Enter phone verification OTP",
-                        numeric = true
-                    )
-                    val minutes = linkSecondsRemaining / 60
-                    val seconds = linkSecondsRemaining % 60
-                    Text(
-                        if (linkSecondsRemaining > 0) "Phone verification window: %02d:%02d".format(minutes, seconds)
-                        else "Five-minute verification window ended. Restart phone setup to request a fresh code.",
-                        color = if (linkSecondsRemaining > 0) SecondaryText else AccentRose,
-                        fontSize = 11.sp
-                    )
-                    PrimaryAction(
-                        "Verify mobile & complete setup",
-                        { verifyLinkedPhone() },
-                        enabled = AdminPhoneAuthRules.canVerifyOtp(linkOtp, linkSecondsRemaining) && !loading
-                    )
-                    TextButton(
-                        onClick = {
-                            linkOtpRequested = false
-                            linkOtp = ""
-                            info = ""
-                            error = ""
-                        },
-                        enabled = linkSecondsRemaining == 0 && !loading
-                    ) { Text("Restart phone setup", color = AccentRose) }
-                }
-            }
         }
 
         if (loading) {
@@ -1653,7 +1370,6 @@ private fun galleryAssetId(index: Int): String = listOf(
                 Text("Authenticating securely…", color = SecondaryText, fontSize = 11.sp)
             }
         }
-        if (info.isNotBlank()) Text(info, color = Success, fontSize = 11.sp)
         if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp)
     }
 }
