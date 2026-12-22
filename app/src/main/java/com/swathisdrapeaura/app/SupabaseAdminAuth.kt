@@ -21,10 +21,10 @@ import java.net.URL
 /**
  * Shared Supabase identity for the app.
  *
- * Admins enter their configured mobile-number alias and existing password.
- * The login Edge Function resolves the alias to the existing Admin email
- * identity, authenticates through Supabase Email/Password Auth, and returns
- * a normal Supabase session. Phone Auth and SMS delivery are not used.
+ * Admins can authenticate through either the registered phone's Supabase SMS
+ * OTP flow or the existing mobile-alias/password Edge Function. Both paths
+ * import a normal Supabase session and enforce the same Admin UUID allowlist.
+ * Customer membership registration and sign-in remain separate flows.
  */
 internal object SupabaseAdminAuth {
     private const val ADMIN_USER_ID = AppSessionRules.ADMIN_USER_ID
