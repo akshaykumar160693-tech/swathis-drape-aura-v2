@@ -63,7 +63,7 @@ Deno.serve(async (request: Request) => {
     return json(401, { error: "Invalid mobile number or password." });
   }
 
-  const trustedIp = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const trustedIp = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? "unknown";
   const ipHash = await sha256(trustedIp);
   const rateLimitResponse = await fetch(`${projectUrl}/rest/v1/rpc/consume_admin_login_rate_limit`, {
     method: "POST",
@@ -96,11 +96,10 @@ Deno.serve(async (request: Request) => {
 
   // Phone Auth stays disabled. Verify the password against the existing email identity
   // and return that same user's ordinary Supabase session.
-  const authHeaders: Record<string, string> = {
+  const authHeaders = {
     apikey: publishableKey,
     "Content-Type": "application/json",
   };
-  if (trustedIp !== "unknown") authHeaders["X-Forwarded-For"] = trustedIp;
 
   const tokenResponse = await fetch(`${projectUrl}/auth/v1/token?grant_type=password`, {
     method: "POST",
