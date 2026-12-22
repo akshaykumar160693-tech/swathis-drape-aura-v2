@@ -381,8 +381,12 @@ private fun AuraDemoApp() {
         }
     }
 
-    fun saveServiceRecord(service: BoutiqueService, message: String = "Service updated.") {
-        persistBusinessChange(message) {
+    fun saveServiceRecord(
+        service: BoutiqueService,
+        message: String = "Service updated.",
+        onSaved: (() -> Unit)? = null
+    ) {
+        persistBusinessChange(message, onSaved = onSaved) {
             businessDataSource.saveService(
                 RemoteService(
                     id = service.backendId.orEmpty(),
@@ -966,14 +970,20 @@ private fun AuraDemoApp() {
                         {
                             val price = newServicePrice.toIntOrNull()
                             if (newServiceName.isNotBlank() && price != null && price >= 0) {
-                                saveServiceRecord(BoutiqueService(
-                                    id = (services.maxOfOrNull { it.id } ?: 0) + 1,
-                                    name = newServiceName.trim(),
-                                    category = "Custom",
-                                    price = price,
-                                    description = "Admin-configured service"
-                                ), "Service added.")
-                                newServiceName = ""; newServicePrice = ""
+                                saveServiceRecord(
+                                    BoutiqueService(
+                                        id = (services.maxOfOrNull { it.id } ?: 0) + 1,
+                                        name = newServiceName.trim(),
+                                        category = "Custom",
+                                        price = price,
+                                        description = "Admin-configured service"
+                                    ),
+                                    "Service added.",
+                                    onSaved = {
+                                        newServiceName = ""
+                                        newServicePrice = ""
+                                    }
+                                )
                             } else notify("Enter a service name and valid non-negative price")
                         },
                         { id ->
