@@ -5,6 +5,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.auth.auth
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -158,6 +159,10 @@ class SupabaseBusinessDataSource(
             supportPhone = supportPhone,
             customerName = profileRows.firstOrNull()?.text("full_name").orEmpty(),
             customerPhone = profileRows.firstOrNull()?.text("phone").orEmpty(),
+            customerAgeYears = profileRows.firstOrNull()?.get("age_years")?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
+            customerSex = profileRows.firstOrNull()?.text("sex").orEmpty(),
+            customerHeightCm = profileRows.firstOrNull()?.get("height_cm")?.jsonPrimitive?.contentOrNull?.toDoubleOrNull(),
+            customerIsMember = !profileRows.firstOrNull()?.text("member_since").isNullOrBlank(),
             customerAddresses = addressRows.sortedByDescending { it.boolean("is_default") }.map { it.text("address_line") }.filter { it.isNotBlank() },
             payments = paymentRows.map { it.toRemotePayment() }.sortedByDescending { it.createdAt },
             contentItems = contentRows.map { it.toRemoteContent() }.sortedWith(compareBy<RemoteContent> { it.section }.thenBy { it.sortOrder }),
@@ -411,13 +416,22 @@ class SupabaseBusinessDataSource(
         return id
     }
 
-    suspend fun saveCustomerProfile(name: String, phone: String) {
+    suspend fun saveCustomerProfile(
+        name: String,
+        phone: String,
+        ageYears: Int?,
+        sex: String?,
+        heightCm: Double?
+    ) {
         val userId = client.auth.currentSessionOrNull()?.user?.id
             ?: error("Customer session is not ready. Please try again.")
         client.postgrest.from("app_profiles").upsert(buildJsonObject {
             put("user_id", userId)
             put("full_name", name.trim())
             put("phone", phone.trim())
+            put("age_years", ageYears?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("sex", sex?.takeIf { it.isNotBlank() }?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("height_cm", heightCm?.let { JsonPrimitive(it) } ?: JsonNull)
         })
     }
 
@@ -511,6 +525,10 @@ data class BusinessSnapshot(
     val auditEvents: List<String>,
     val customerName: String,
     val customerPhone: String,
+    val customerAgeYears: Int?,
+    val customerSex: String,
+    val customerHeightCm: Double?,
+    val customerIsMember: Boolean,
     val customerAddresses: List<String>,
     val payments: List<RemotePayment>
 )
