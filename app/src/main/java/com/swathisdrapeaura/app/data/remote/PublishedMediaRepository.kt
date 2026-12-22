@@ -3,6 +3,9 @@ package com.swathisdrapeaura.app.data.remote
 import com.swathisdrapeaura.app.domain.model.MediaAsset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -18,6 +21,15 @@ internal object PublishedMediaRepository {
 
     @Volatile private var cachedAssets: List<MediaAsset> = emptyList()
     @Volatile private var cachedAtMillis: Long = 0L
+    private val mutableCacheRevision = MutableStateFlow(0L)
+    val cacheRevision: StateFlow<Long> = mutableCacheRevision.asStateFlow()
+
+    /** Invalidates the public manifest and notifies active image composables to reload it. */
+    fun invalidateCache() {
+        cachedAssets = emptyList()
+        cachedAtMillis = 0L
+        mutableCacheRevision.value = mutableCacheRevision.value + 1L
+    }
 
     suspend fun loadAssets(): List<MediaAsset> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
