@@ -52,7 +52,7 @@ fun PublishedMediaImage(
 fun rememberPublishedMediaAssets(collection: MediaCollection): List<MediaAsset> {
     val assets by produceState<List<MediaAsset>>(initialValue = emptyList(), collection) {
         while (true) {
-            value = runCatching { GitHubMediaRepository.loadAssets() }.getOrDefault(emptyList())
+            value = runCatching { PublishedMediaRepository.loadAssets() }.getOrDefault(emptyList())
             delay(60_000L)
         }
     }
