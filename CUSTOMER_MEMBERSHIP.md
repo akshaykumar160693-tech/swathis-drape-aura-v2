@@ -9,4 +9,4 @@
 - Customer authentication is implemented by the `customer-member-register` and `customer-member-password-login` Edge Functions. Both enforce a database-backed limit of six attempts per 15-minute window per mobile/IP pair.
 - The registration function requires a current anonymous guest session, so it preserves the same Auth UID. A pre-existing anonymous guest account that was lost before membership registration cannot safely be recovered or reassigned using a mobile number alone.
 - Mobile numbers are used as usernames but are not SMS/OTP-verified in this password flow. Do not treat the number as independently verified contact information until a separate verification method is added.
-- Do not enable Phone Auth or change the existing Admin login flow for customer membership.
+- Customer membership remains password-based and does not use SMS OTP. Supabase Phone Auth is used separately by the Admin-only SMS login option; enabling that provider does not change the customer registration or password-login flow.
