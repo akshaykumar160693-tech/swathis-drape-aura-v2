@@ -103,17 +103,31 @@ internal object SupabaseAdminAuth {
     ) {
         require(AdminPhoneAuthRules.isValidIndianE164(phoneE164)) { "Enter a valid 10-digit mobile number." }
         require(password.length >= 8) { "Use a password with at least 8 characters." }
-        // Registration must not depend on Supabase Anonymous Sign-Ins being enabled.
-        // If a valid guest session exists, the server upgrades that same Auth UUID.
-        // Otherwise, the server creates a new permanent Auth user and app_profiles row.
+        // Upgrade the current anonymous Auth identity instead of creating a
+        // second account. This preserves the same UUID used by existing bookings
+        // and payment rows, which remain visible through the customer's RLS policies.
         awaitStableSessionStatus()
+        try {
+            ensureCustomerSession()
+        } catch (failure: Throwable) {
+            val errorText = generateSequence(failure) { it.cause }
+                .joinToString(" ") { it.message.orEmpty() }
+            if ("anonymous_provider_disabled" in errorText) {
+                throw IllegalStateException(
+                    "Customer guest sign-in is disabled in Supabase. Enable Authentication → Sign-In Providers → Anonymous Sign-Ins, then try again."
+                )
+            }
+            throw failure
+        }
         val guestSession = client.auth.currentSessionOrNull()
-        val guestUserId = guestSession?.user?.id
-        val identityMode = CustomerMemberRegistrationRules.mode(guestUserId, ADMIN_USER_ID)
+        val guestUserId = CustomerMemberRegistrationRules.requireGuestUserId(
+            guestSession?.user?.id,
+            ADMIN_USER_ID
+        )
 
         val (status, response) = postJson(
             endpoint = "${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/customer-member-register",
-            bearerToken = guestSession?.accessToken,
+            bearerToken = guestSession.accessToken,
             body = JSONObject()
                 .put("phone", phoneE164)
                 .put("password", password)
@@ -127,12 +141,7 @@ internal object SupabaseAdminAuth {
                     ?: "Unable to register your membership."
             )
         }
-        val expectedUserId = CustomerMemberRegistrationRules.expectedUserId(
-            identityMode,
-            guestUserId,
-            response.optString("user_id").takeIf { it.isNotBlank() }
-        )
-        importCustomerSession(response, expectedUserId)
+        importCustomerSession(response, guestUserId)
     }
 
     suspend fun signInCustomerMember(phoneE164: String, password: String) {
