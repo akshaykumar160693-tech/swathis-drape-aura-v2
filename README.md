@@ -50,7 +50,7 @@ chmod +x ./gradlew
 ./gradlew --no-daemon :app:assembleDebug
 ```
 
-The Codespace needs **JDK 17 and Android SDK Platform 35 / Build Tools 35.0.0**. If the SDK is not installed in the Codespace, the included GitHub Actions workflow installs Java 17, Android SDK and Gradle 8.11.1 on `push`, pull request and manual dispatch. Push the project to the repository and open **Actions → Android CI → Run workflow**; download the `swathi-drape-aura-debug-apk` artifact after the workflow succeeds.
+The Codespace needs **JDK 17 and Android SDK Platform 35 / Build Tools 35.0.0**. If the SDK is not installed in the Codespace, the included GitHub Actions workflow installs Java 17, Android SDK and Gradle 8.11.1 on `push`, pull request and manual dispatch. Push the project to the repository and open **Actions → Android CI → Run workflow**; download the `swathi-drape-aura-apks` artifact after the workflow succeeds.
 
 Expected APK path after a successful local build:
 
@@ -62,8 +62,8 @@ This is a **debug APK**, not a signed production release.
 
 This build is partially production-connected. Core operational data and booking/finance workflows use Supabase, but the following boundaries still apply:
 
-- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Published media remains on the existing media backend. Supabase stores the operational service catalogue, offers, profiles, addresses, bookings, line items, assignments, payments, expenses, text content, business settings and audit events. Trusted Postgres RPCs enforce booking prices, slot-capacity checks and booking/payment status transitions. See `supabase/README.md` and `FIREBASE_MEDIA_SETUP.md`.
-- Admin login uses Supabase Auth mobile-number/password authentication only and checks the existing server-controlled `media_admins` allowlist. For the first-time migration, use the in-app setup link to attach a phone to the same existing email/password Admin identity; the protected Edge Function checks the exact Auth UUID and allowlist. Then enable the Supabase Phone provider. No OTP/SMS is sent for this migration or required for phone/password sign-in. Follow `ADMIN_AUTH_SETUP.md`. Firebase Auth, Firestore and Firebase Functions have been removed from the Android app and repository. Firebase Messaging remains available for push notifications; Crashlytics and Analytics remain optional diagnostics.
+- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Published media remains on the existing media backend. Supabase stores the operational service catalogue, offers, profiles, addresses, bookings, line items, assignments, payments, expenses, text content, business settings and audit events. Trusted Postgres RPCs enforce booking prices, slot-capacity checks and booking/payment status transitions. See `supabase/README.md` and `SUPABASE_MEDIA_SETUP.md`.
+- Admin login accepts mobile number + password without enabling Supabase Phone Auth. A private mobile alias is attached to the existing confirmed email/password Auth identity through a protected one-time Edge Function. Login validates the password against that same Auth user and imports the resulting Supabase session; the fixed `media_admins` UUID allowlist remains mandatory. No OTP, SMS provider or second Admin account is used. Follow `ADMIN_AUTH_SETUP.md`.
 - Guest checkout requires Supabase Anonymous Sign-Ins to be enabled. An anonymous guest account cannot be recovered after sign-out, app-data clearing/reinstall or switching devices until account linking/customer recovery is implemented. Enable CAPTCHA/rate-limit protections before public release.
 - Customer UPI details are read from the restricted `get_customer_business_settings()` RPC and must be configured by Admin in Settings. The app does not process or automatically verify funds; UTR claims are manually verified and written to the payment ledger.
 - UTR and completion images are selected locally for the preview; they are not uploaded to Storage.
@@ -88,10 +88,10 @@ Palette: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F8EFE7
 
 ## Free image management
 
-See [FIREBASE_MEDIA_SETUP.md](FIREBASE_MEDIA_SETUP.md) for the GitHub-hosted image workflow. Firebase Storage is not used for marketing images.
+See [MEDIA_BACKEND_MIGRATION.md](MEDIA_BACKEND_MIGRATION.md) for the earlier GitHub-manifest fallback and current Supabase media pipeline.
 
 ## Supabase backend
 
-The existing `swathis-drape-aura-media` project remains the single Supabase project for media and the app backend. The additive operational schema includes profiles, customer addresses, services, offers, staff, bookings, booking items, assignments, payments, expenses, content, business settings and audit events. RLS is enabled on every new public table. See [ADMIN_AUTH_SETUP.md](ADMIN_AUTH_SETUP.md) for Admin Auth and SMS setup.
+The existing `swathis-drape-aura-media` project remains the single Supabase project for media and the app backend. The additive operational schema includes profiles, customer addresses, services, offers, staff, bookings, booking items, assignments, payments, expenses, content, business settings and audit events. RLS is enabled on every new public table. See [ADMIN_AUTH_SETUP.md](ADMIN_AUTH_SETUP.md) for Admin authentication setup.
 
-The app uses Supabase Auth for Admin phone/password login only and checks the existing `media_admins` allowlist. `SupabaseBusinessDataSource` supplies live read/query and RPC access for core customer and Admin operations. Guest checkout uses an anonymous Supabase Auth session.
+The app uses Supabase Auth for Admin mobile-alias/password login and checks the existing `media_admins` allowlist. `SupabaseBusinessDataSource` supplies live read/query and RPC access for core customer and Admin operations. Guest checkout uses an anonymous Supabase Auth session.
