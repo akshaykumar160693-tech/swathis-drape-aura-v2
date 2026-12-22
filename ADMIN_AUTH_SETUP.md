@@ -4,42 +4,33 @@ The Android app now uses Supabase Auth and the existing Supabase project for the
 
 ## Admin authentication
 
-The Admin login supports:
-- **Phone OTP:** send an SMS to the registered Admin phone; the request uses `createUser = false`, so the login screen cannot create new phone accounts.
-- **Phone + password:** Supabase Auth verifies the password for that same phone identity.
-- **Admin allowlist:** after authentication, the app verifies the signed-in Auth user's UUID against `public.media_admins`. Admin access is not controlled by user-editable profile metadata.
+The Admin login is **mobile number + password only**. There is no Admin OTP flow, SMS delivery, passwordless login or in-app phone-linking setup.
 
-### First-time phone linking for the existing Admin Auth user
+- The app signs in to Supabase Auth using the registered Indian mobile number and password.
+- The phone Auth provider must be enabled in Supabase.
+- No SMS provider is needed for the password sign-in itself. Do not configure Twilio, MSG91 or another SMS vendor solely for this login flow.
+- After successful authentication, the app checks the signed-in Auth user's UUID against `public.media_admins`. A valid password without an allowlist row does not grant Admin access.
+- The app never creates an Admin account and never trusts user-editable metadata for authorization.
+- Customer guest sign-in remains unchanged and continues to use Supabase Anonymous Sign-Ins.
 
-The existing Admin account may initially be an email/password Auth identity. The Android app includes a one-time **First-time Admin phone setup** flow for this migration:
+### Existing Admin account migration (one time, outside the app)
 
-1. In the app, open Profile → Admin Login and enter the Admin's 10-digit Indian mobile number.
-2. Expand **First-time Admin phone setup**.
-3. Enter the email address and current password already associated with the existing Admin Auth account.
-4. The app signs in with those existing credentials and checks that the resulting Auth UUID is already present in `public.media_admins`.
-5. Only after that allowlist check passes does the app request a phone change on that same Auth user. Supabase sends the phone-change verification OTP to the new mobile number.
-6. Enter the six-digit OTP before the five-minute app timer expires. Supabase verifies the phone change on the same Auth UUID; the account is not deleted or recreated.
-7. After setup, use either **Phone OTP** or **Phone + password** with the linked mobile number.
+The existing email/password Admin identity must be retained. Do not create a second Auth user.
 
-**Do not create a second Admin user, edit `auth.users` directly with SQL, or add the mobile number as a new user.** Preserve the existing UUID in `media_admins`. The app continues to deny Admin access unless the signed-in UUID is on this server-controlled allowlist.
+1. In Supabase Dashboard → Authentication → Users, locate the existing Admin Auth user and note its UUID.
+2. Confirm that exact UUID is already present in `public.media_admins`. Do not add a different/new UUID to work around a login failure.
+3. Verify the owner-controlled mobile number out of band before attaching it to the existing Auth user. The phone number must be unique and confirmed on that same Auth identity.
+4. If the existing Auth user already has the correct confirmed phone, no account migration is required.
+5. If the phone needs to be attached without SMS/OTP, use a trusted, access-controlled server-side Supabase Auth Admin operation to update that existing user by UUID and set `phone` plus `phone_confirm: true`. This operation must run only in a secure server environment using a secret/service-role credential. Never place that credential in Android, Git, `local.properties`, or this chat.
+6. Re-check that the Auth UUID is unchanged and still matches the `media_admins` row. Then enable the Phone provider and test the Admin phone/password login.
 
-The first-time setup asks for the existing Admin email/password only to prove control of that already-authorised Auth account. It does not store the password in the app or send it to a separate backend. Supabase handles password verification and phone-change verification.
+Do not edit `auth.users` directly with SQL. Do not expose an Admin API endpoint that allows arbitrary phone changes or user IDs; if a temporary migration function is used, restrict it to a trusted operator, validate the exact existing Auth UUID and verified owner phone, log the operation, and remove/disable it after migration.
 
-## Configure SMS OTP
+Supabase supports phone/password authentication when Phone Auth is enabled. Supabase's Auth Admin API can update a user and mark a phone as confirmed, but this privileged operation is server-only. See the official Supabase documentation:
+- [Phone + password authentication](https://supabase.com/docs/guides/auth/passwords)
+- [Admin update user by ID](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid)
 
-In Supabase Dashboard → Authentication → Providers → Phone:
-
-1. Enable Phone Auth.
-2. Enable **Phone confirmations** before running first-time phone linking; Supabase must require verification for phone changes.
-3. Keep public phone sign-ups disabled. Admin OTP requests use `createUser = false`; first-time setup signs into the existing account and changes its phone instead of creating a user.
-4. Configure a supported SMS provider (for example Twilio, Vonage, MessageBird or a provider with Indian SMS routes) and add credentials only in Supabase's protected dashboard settings.
-5. Set OTP expiry to **300 seconds** where the hosted project/provider configuration supports it.
-6. Review send and verify rate limits.
-7. Complete the provider's Indian sender ID, DLT registration and approved message-template requirements before live delivery testing.
-
-The app displays a five-minute countdown, but Supabase is authoritative for code expiry. The countdown alone does not invalidate a code on the server.
-
-SMS provider fees are separate from the Android SDK.
+Supabase warns that phone identifiers can be recycled by mobile carriers. Keep the Admin password strong and restrict access to the Admin number. Consider enabling MFA in a later security-hardening step.
 
 ## Guest checkout / anonymous customer sessions
 
@@ -83,7 +74,7 @@ The app does not collect funds or verify UPI transactions automatically. Custome
 ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 ~~~
 
-The Admin phone-auth rule tests cover Indian E.164 formatting, invalid mobile numbers, six-digit OTP validation, OTP-window expiry, Admin allowlist requirements and the `otp_disabled` recovery guidance.
+The Admin login rule tests cover Indian E.164 formatting, invalid mobile numbers, login-button eligibility when a password is present, and Admin allowlist requirements.
 
 Test on a real Android device after completing the setup above:
 
@@ -93,11 +84,11 @@ Test on a real Android device after completing the setup above:
 4. Approve the booking in Admin, submit a UTR as the customer and verify it as Admin.
 5. Assign a team member, mark the appointment started/completed and settle the balance.
 6. Test cancellation, reschedule, feedback, offers, service changes, expenses, content updates and audit history.
-7. Sign out and sign in to Admin using both OTP and password.
-8. Try an unrelated phone number and verify it cannot access the Admin workspace.
+7. Sign out and sign in to Admin using the registered mobile number and password.
+8. Try an unrelated mobile number and verify it cannot access the Admin workspace.
 
 ## Still not production-complete
 
-Customer/Admin data reads and core booking, payment, team, expense, service, offer, content, settings and audit workflows are connected to Supabase. The following still need completion/verification: phone/SMS and anonymous Auth provider setup, CAPTCHA configuration, guest-account linking/recovery, receipt and payment-screenshot uploads to Storage, WhatsApp notifications, final cancellation/refund policy settings, dynamic BI analytics, full Android CI/device regression tests and production release review.
+Customer/Admin data reads and core booking, payment, team, expense, service, offer, content, settings and audit workflows are connected to Supabase. The following still need completion/verification: confirmed Admin phone identity and Phone Auth provider setup, anonymous Auth provider setup, CAPTCHA configuration, guest-account linking/recovery, receipt and payment-screenshot uploads to Storage, WhatsApp notifications, final cancellation/refund policy settings, dynamic BI analytics, full Android CI/device regression tests and production release review.
 
 Firebase Messaging remains for Android push notifications. Crashlytics and Analytics are optional diagnostics/measurement SDKs.
