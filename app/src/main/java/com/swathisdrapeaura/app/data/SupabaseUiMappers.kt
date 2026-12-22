@@ -18,7 +18,8 @@ internal fun RemoteService.toPreviewService(index: Int) = BoutiqueService(
     price = priceRupees,
     description = description,
     active = active,
-    backendId = id
+    backendId = id,
+    sortOrder = sortOrder
 )
 
 internal fun RemoteOffer.toPreviewOffer() = PreviewOffer(
