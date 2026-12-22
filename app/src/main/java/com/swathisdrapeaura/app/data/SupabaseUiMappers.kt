@@ -12,8 +12,7 @@ import java.util.Locale
 private val bookingDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 internal fun RemoteService.toPreviewService(index: Int) = BoutiqueService(
-    id = starterServices.firstOrNull { it.backendId == id }?.id
-        ?: (7 + ((id.ifBlank { "service-$index" }).hashCode() and 0x3fffffff)),
+    id = 7 + ((id.ifBlank { "service-$index" }).hashCode() and 0x3fffffff),
     name = name,
     category = category,
     price = priceRupees,
