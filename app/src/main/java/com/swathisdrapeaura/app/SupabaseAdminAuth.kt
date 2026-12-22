@@ -4,7 +4,6 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Phone
-import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -68,57 +67,73 @@ internal object SupabaseAdminAuth {
 
     /**
      * One-time migration for the already-confirmed email Admin identity.
-     * The Edge Function validates this exact Auth user and allowlist membership,
-     * then attaches and confirms the supplied phone using Auth Admin server-side.
-     * The existing password is not changed and no SMS/OTP is sent.
+     * The existing email/password is exchanged for a short-lived Auth token
+     * without changing the app's shared anonymous/customer session. The
+     * protected Edge Function validates the exact Auth user and allowlist,
+     * then attaches and confirms the supplied phone server-side.
      */
     suspend fun migrateExistingAdminPhone(emailAddress: String, emailPassword: String, mobileDigits: String) {
         val phoneE164 = AdminPhoneAuthRules.toIndianE164(mobileDigits)
             ?: throw IllegalArgumentException("Enter a valid 10-digit Indian mobile number.")
-        require(emailAddress.trim().contains("@")) { "Enter the email used by the existing Admin account." }
+        val normalizedEmail = emailAddress.trim()
+        require(normalizedEmail.contains("@")) { "Enter the email used by the existing Admin account." }
         require(emailPassword.isNotBlank()) { "Enter the existing Admin email password." }
 
-        client.auth.signInWith(Email) {
-            email = emailAddress.trim()
-            password = emailPassword
-        }
-
-        try {
-            requireAdminMembership()
-            val accessToken = client.auth.currentSessionOrNull()?.accessToken
-                ?: error("The existing Admin sign-in did not return a session.")
-
-            withContext(Dispatchers.IO) {
-                val endpoint = BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/migrate-admin-phone"
+        withContext(Dispatchers.IO) {
+            fun postJson(endpoint: String, bearerToken: String?, body: JSONObject): Pair<Int, JSONObject> {
                 val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15_000
                     readTimeout = 20_000
                     doOutput = true
                     setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
-                    setRequestProperty("Authorization", "Bearer $accessToken")
+                    if (!bearerToken.isNullOrBlank()) {
+                        setRequestProperty("Authorization", "Bearer $bearerToken")
+                    }
                     setRequestProperty("Content-Type", "application/json")
                 }
-
                 try {
-                    connection.outputStream.bufferedWriter(Charsets.UTF_8).use {
-                        it.write(JSONObject().put("phone", phoneE164).toString())
-                    }
+                    connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body.toString()) }
                     val status = connection.responseCode
                     val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                     val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                    val response = runCatching { JSONObject(responseText) }.getOrNull()
-                    if (status !in 200..299 || response?.optBoolean("success") != true) {
-                        val message = response?.optString("error")?.takeIf { it.isNotBlank() }
-                            ?: "Unable to configure phone login. Please try again."
-                        throw IllegalStateException(message)
-                    }
+                    val response = runCatching { JSONObject(responseText) }.getOrNull() ?: JSONObject()
+                    return status to response
                 } finally {
                     connection.disconnect()
                 }
             }
-        } finally {
-            runCatching { client.auth.signOut() }
+
+            val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+            val (loginStatus, loginResponse) = postJson(
+                "$baseUrl/auth/v1/token?grant_type=password",
+                null,
+                JSONObject().put("email", normalizedEmail).put("password", emailPassword)
+            )
+            if (loginStatus !in 200..299) {
+                val message = loginResponse.optString("msg").ifBlank {
+                    loginResponse.optString("message")
+                }.ifBlank { "The existing Admin email/password could not be verified." }
+                throw IllegalStateException(message)
+            }
+
+            val accessToken = loginResponse.optString("access_token")
+            val userId = loginResponse.optJSONObject("user")?.optString("id").orEmpty()
+            check(accessToken.isNotBlank() && userId == "8e7c6697-4829-43a6-82fc-388b3aa15a4c") {
+                "Use the email credentials for the existing Admin account shown in Supabase."
+            }
+
+            val (migrationStatus, migrationResponse) = postJson(
+                "$baseUrl/functions/v1/migrate-admin-phone",
+                accessToken,
+                JSONObject().put("phone", phoneE164)
+            )
+            if (migrationStatus !in 200..299 || !migrationResponse.optBoolean("success")) {
+                val message = migrationResponse.optString("error").ifBlank {
+                    "Unable to configure phone login. Please try again."
+                }
+                throw IllegalStateException(message)
+            }
         }
     }
 
