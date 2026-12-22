@@ -194,8 +194,7 @@ internal object SupabaseAdminAuth {
         val userId = session.user?.id ?: return null
         return SupabaseMediaSession(
             accessToken = session.accessToken,
-            userId = userId,
-            email = "Admin session"
+            userId = userId
         )
     }
 
