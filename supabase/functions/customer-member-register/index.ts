@@ -101,10 +101,14 @@ Deno.serve(async (request: Request) => {
     return json(409, { error: "This session is already registered. Please sign in with your member account." });
   }
 
-  let body: { phone?: unknown; password?: unknown; ageYears?: unknown; sex?: unknown; heightCm?: unknown };
+  let body: { phone?: unknown; password?: unknown; fullName?: unknown; ageYears?: unknown; sex?: unknown; heightCm?: unknown };
   try { body = await request.json(); } catch { return json(400, { error: "Invalid registration details." }); }
   const phone = normalizePhone(body.phone);
   const password = typeof body.password === "string" ? body.password : "";
+  const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
+  if (fullName.length < 3 || fullName.length > 60) {
+    return json(400, { error: "Enter your name using at least 3 characters (maximum 60)." });
+  }
   const age = body.ageYears === "" || body.ageYears == null ? null : Number(body.ageYears);
   const height = body.heightCm === "" || body.heightCm == null ? null : Number(body.heightCm);
   const sex = typeof body.sex === "string" && body.sex.trim() ? body.sex.trim() : null;
@@ -140,7 +144,7 @@ Deno.serve(async (request: Request) => {
         email,
         email_confirm: true,
         password,
-        user_metadata: { ...(currentUser.user_metadata ?? {}), account_type: "customer_member", login_phone: phone },
+        user_metadata: { ...(currentUser.user_metadata ?? {}), account_type: "customer_member", login_phone: phone, full_name: fullName },
       }),
     });
     if (!updateResponse.ok) {
@@ -152,6 +156,7 @@ Deno.serve(async (request: Request) => {
     const profilePayload = {
       user_id: currentUser.id,
       phone,
+      full_name: fullName,
       age_years: age,
       sex,
       height_cm: height,
