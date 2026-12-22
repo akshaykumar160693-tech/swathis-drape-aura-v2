@@ -43,8 +43,8 @@ Brand tokens: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F
 - BI workspace: time-based revenue, advance/balance/outstanding, booking funnel, service performance, new/repeat/LTV/frequency, campaign/source conversion, staff workload/utilization/ratings, discounts/refunds/travel/expenses, peak demand, labelled forecasts and threshold alerts.
 
 ## Technical baseline
-- Kotlin, Jetpack Compose, Material 3, MVVM, repository pattern, Navigation Compose.
-- Firebase Auth + custom claims, Firestore, Storage, Cloud Functions, FCM for Admin notifications, Crashlytics and Analytics.
+- Kotlin, Jetpack Compose and Material 3, using the existing page-state navigation and repository/data-source layers.
+- Supabase Auth, Postgres with RLS and trusted RPCs, Supabase Storage and Edge Functions. The current Android app contains no Firebase SDK or Firebase backend, Room, DataStore, WorkManager, or Navigation Compose.
 - Server-authoritative pricing, role checks, idempotent payment records, transactional slot capacity, immutable audit events and Firestore security rules.
 - One signed release APK after automated tests, emulator/security review and owner configuration.
 
