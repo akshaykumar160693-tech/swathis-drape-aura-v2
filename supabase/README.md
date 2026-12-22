@@ -37,7 +37,7 @@ Direct customer booking inserts/updates are denied; the approved customer bookin
 
 ## Android integration
 
-- `SupabaseAdminAuth` owns the shared Supabase client, phone OTP/password sign-in, anonymous guest session and Admin allowlist check.
+- `SupabaseAdminAuth` owns the shared Supabase client, Admin phone/password sign-in, anonymous guest session and Admin allowlist check.
 - `SupabaseBusinessDataSource` supplies live service/offer/booking/staff/expense/payment/content/settings reads and RPC/CRUD operations.
 - Existing Compose UI models are populated by `SupabaseUiMappers`; screen layouts are retained.
 - Core customer booking, profile/address, UTR, Admin review, payment verification/settlement, team assignment and service lifecycle, cancellation/reschedule/refund/feedback, expenses, services, offers, text content and business settings are wired to Supabase.
@@ -46,11 +46,11 @@ Direct customer booking inserts/updates are denied; the approved customer bookin
 
 ## Auth setup and limitations
 
-Admin access requires the same Supabase Auth UUID already in `media_admins`, with the Admin phone confirmed and password set on that account. Configure the Phone provider and SMS provider, with 300-second OTP expiry where supported.
+Admin access requires the same Supabase Auth UUID already in `media_admins`, with the Admin phone confirmed and a password set on that account. Enable the Phone provider. No SMS provider or OTP expiry setting is needed for phone/password sign-in. If the existing account needs a phone attached, use a trusted server-side Auth Admin operation to update that same UUID and set `phone_confirm: true`; never expose a service-role key in the APK.
 
 Guest booking uses Supabase Anonymous Sign-Ins. Enable anonymous sign-ins in Auth Providers and add CAPTCHA/rate limiting before public launch. Anonymous users use the `authenticated` Postgres role; RLS ownership checks restrict their records. Anonymous identities cannot be recovered across sign-out, app-data clearing/reinstall or another device until an account-linking/recovery flow is built.
 
-For phone-number/password login, enable MFA as an additional protection against recycled phone numbers. Enable leaked-password protection. For Indian SMS delivery, configure provider sender ID/DLT and an approved template.
+For phone-number/password login, enable MFA as an additional protection against recycled phone numbers. Enable leaked-password protection. Admin SMS delivery is not part of this login flow.
 
 ## Migrations
 
