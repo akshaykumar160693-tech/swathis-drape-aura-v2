@@ -49,6 +49,15 @@ class AdminPhoneAuthRulesTest {
         assertFalse(AdminPhoneAuthRules.canSubmitMigration("9790924803", "admin@example.com", " "))
     }
 
+
+    @Test
+    fun appExitClearsOnlyTheAdminSession() {
+        assertTrue(AppSessionRules.shouldClearOnAppExit(AppSessionRules.ADMIN_USER_ID))
+        assertFalse(AppSessionRules.shouldClearOnAppExit(null))
+        assertFalse(AppSessionRules.shouldClearOnAppExit(""))
+        assertFalse(AppSessionRules.shouldClearOnAppExit("anonymous-customer-user"))
+    }
+
     @Test
     fun adminAccessRequiresAnAuthenticatedAllowlistedIdentity() {
         assertTrue(AdminPhoneAuthRules.isAllowlistedAdmin("auth-user-id", 1))
