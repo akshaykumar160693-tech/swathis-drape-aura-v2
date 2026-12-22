@@ -1409,7 +1409,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         } else {
             AuraCard(
                 "One-time mobile login setup",
-                "Sign in with the email and password you currently use for Admin. This attaches the mobile number above to the same account. Your existing password stays unchanged; no SMS or OTP is sent."
+                "Sign in with the email and password you currently use for Admin. This attaches the mobile number above to the same account. Your existing password stays unchanged; no SMS or OTP is sent. Continue only if you control this number: it is marked confirmed based on your existing Admin email sign-in, not an SMS ownership check."
             ) {
                 OutlinedTextField(
                     value = currentEmail,
