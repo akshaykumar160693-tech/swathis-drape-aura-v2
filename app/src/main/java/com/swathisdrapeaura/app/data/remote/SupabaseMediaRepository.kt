@@ -13,8 +13,7 @@ import java.util.UUID
 
 data class SupabaseMediaSession(
     val accessToken: String,
-    val userId: String,
-    val email: String
+    val userId: String
 )
 
 /**
@@ -23,8 +22,8 @@ data class SupabaseMediaSession(
  * authorized by Postgres and Storage RLS policies.
  */
 object SupabaseMediaRepository {
-    private val baseUrl get() = SupabaseMediaConfig.PROJECT_URL.trimEnd('/')
-    private val apiKey get() = SupabaseMediaConfig.PUBLISHABLE_KEY
+    private val baseUrl get() = BuildConfig.SUPABASE_URL.trimEnd('/')
+    private val apiKey get() = BuildConfig.SUPABASE_PUBLISHABLE_KEY
 
     suspend fun loadPublishedAssets(): List<MediaAsset> = withContext(Dispatchers.IO) {
         val query = "select=id,collection,title,storage_path,source_url,sort_order,published" +
@@ -32,17 +31,6 @@ object SupabaseMediaRepository {
         parseAssets(request("/rest/v1/media_assets?$query", "GET"))
     }
 
-    suspend fun signIn(email: String, password: String): SupabaseMediaSession = withContext(Dispatchers.IO) {
-        require(email.isNotBlank() && password.isNotBlank()) { "Enter your admin email and password." }
-        val body = JSONObject().put("email", email.trim()).put("password", password).toString()
-        val json = JSONObject(request("/auth/v1/token?grant_type=password", "POST", body = body))
-        val user = json.optJSONObject("user") ?: error("Supabase did not return an authenticated user.")
-        SupabaseMediaSession(
-            accessToken = json.getString("access_token"),
-            userId = user.getString("id"),
-            email = user.optString("email", email.trim())
-        )
-    }
 
     suspend fun isMediaAdmin(session: SupabaseMediaSession): Boolean = withContext(Dispatchers.IO) {
         val query = "select=user_id&user_id=eq.${encodeQuery(session.userId)}&limit=1"
