@@ -5,7 +5,7 @@
 1. Upload/extract this project into the root of `swathis-drape-aura-v2` and commit to `main`.
 2. Open the repository's **Actions** tab.
 3. Select **Android CI** and choose **Run workflow** (or wait for the automatic push workflow).
-4. When successful, open the workflow run and download artifact `swathi-drape-aura-debug-apk`.
+4. When successful, open the workflow run and download artifact `swathi-drape-aura-apks`.
 
 The workflow installs Temurin JDK 17, Android SDK and Gradle 8.11.1, then runs `:app:assembleDebug`.
 
@@ -33,4 +33,4 @@ The wrapper is pinned to Gradle 8.11.1 for Android Gradle Plugin 8.9.2 compatibi
 
 ## Build limitations
 
-This repository currently has no `google-services.json`, Firebase project binding, or release signing key. They are intentionally excluded. The preview app does not call Firebase, so Firebase setup is not needed to run the local design preview. Do not deploy the Firebase rules/functions as production infrastructure without a separate security and integration review.
+Firebase configuration is not required: the app uses Supabase for authentication, business data and published media. A release signing key is optional for CI; without the four Android signing secrets, the release APK is unsigned. The workflow still builds and uploads the debug APK and runs the Gradle unit tests.

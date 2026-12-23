@@ -1,7 +1,7 @@
 package com.swathisdrapeaura.app
 
-import android.os.Bundle
 import android.app.Activity
+import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
@@ -60,10 +62,14 @@ import java.util.Locale
 
 import com.swathisdrapeaura.app.ui.theme.AuraPalette
 import com.swathisdrapeaura.app.domain.model.MediaCollection
-import com.swathisdrapeaura.app.ui.media.GitHubMediaImage
+import com.swathisdrapeaura.app.ui.media.PublishedMediaImage
 import com.swathisdrapeaura.app.ui.media.MediaManagementScreen
 import com.swathisdrapeaura.app.ui.media.rememberPublishedMediaAssets
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import com.swathisdrapeaura.app.data.remote.*
 
 private val PrimaryText = AuraPalette.TextPrimary
 private val AccentRose = AuraPalette.AccentRose
@@ -83,6 +89,8 @@ private val Success = AuraPalette.Success
 private val Warning = AuraPalette.Warning
 
 private fun money(value: Int): String = "₹" + NumberFormat.getIntegerInstance(Locale("en", "IN")).format(value)
+private val bookingDateParser = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+private fun toIsoBookingDate(value: String): String = LocalDate.parse(value.trim(), bookingDateParser).toString()
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,25 +101,29 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
-        setContent { AuraDemoApp() }
+        // A new Activity task is a fresh app launch. Clear a stale Admin login
+        // before the Compose startup session check can route into Admin again.
+        setContent {
+            AuraDemoApp(clearAdminSessionOnStartup = savedInstanceState == null)
+        }
     }
 }
 
-private enum class Workspace { CUSTOMER, ADMIN, STAFF }
+private enum class Workspace { CUSTOMER, ADMIN }
 private enum class Page {
-    SPLASH, ONBOARDING, LOGIN, HOME, SERVICES, SERVICE_DETAIL, STYLE_DISCOVERY, GALLERY, OFFERS, FAQ,
+    SPLASH, ONBOARDING, LOGIN, MEMBER_CHOICE, MEMBER_LOGIN, MEMBER_REGISTER, HOME, SERVICES, SERVICE_DETAIL, STYLE_DISCOVERY, GALLERY, OFFERS, FAQ,
     WISHLIST, PROFILE, ADDRESSES, BOOKING_CART, BOOKING_SCHEDULE, BOOKING_LOCATION, BOOKING_SUMMARY,
     REQUEST_SUBMITTED, BOOKINGS, BOOKING_DETAIL, RECEIPT, UPI_PAYMENT, UTR_SUBMISSION, CANCELLATION_POLICY,
     CANCELLATION_REQUEST, CANCELLATION_REVIEW, REFUND_MANAGEMENT, RESCHEDULE_REQUEST, RESCHEDULE_REVIEW, FEEDBACK,
     ADMIN_DASHBOARD, ADMIN_BOOKINGS, ADMIN_BOOKING_DETAIL, CALENDAR, STAFF_ASSIGNMENT, PAYMENTS,
     PAYMENT_LEDGER, EXPENSES, CUSTOMERS, CUSTOMER_DETAIL, SERVICE_ADMIN, OFFERS_ADMIN, CONTENT_ADMIN,
-    STAFF_ADMIN, REPORTS, BI, SETTINGS, AUDIT, ADMIN_MORE, MEDIA_MANAGEMENT,
-    STAFF_DASHBOARD, STAFF_TASKS, STAFF_TASK_DETAIL, STAFF_SCHEDULE
+    STAFF_ADMIN, REPORTS, BI, SETTINGS, AUDIT, ADMIN_MORE, MEDIA_MANAGEMENT
 }
 
 @Composable
-private fun AuraDemoApp() {
+private fun AuraDemoApp(clearAdminSessionOnStartup: Boolean = false) {
     val context = LocalContext.current
+    val authScope = rememberCoroutineScope()
     var csvPayload by remember { mutableStateOf("") }
     val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
@@ -124,8 +136,8 @@ private fun AuraDemoApp() {
     var workspace by remember { mutableStateOf(Workspace.CUSTOMER) }
     var page by remember { mutableStateOf(Page.SPLASH) }
     var previousPage by remember { mutableStateOf(Page.HOME) }
-    var selectedService by remember { mutableStateOf(starterServices.first()) }
-    var selectedBookingId by remember { mutableStateOf("SDA-2026-0845") }
+    var selectedService by remember { mutableStateOf(BoutiqueService(0, "", "", 0, "")) }
+    var selectedBookingId by remember { mutableStateOf("") }
     var bannerIndex by remember { mutableIntStateOf(0) }
     val carouselTitles = remember { mutableStateListOf("Celebrate every occasion in style", "Grace in every fold", "Your special day, beautifully draped", "Traditional elegance, modern finish", "Make every moment memorable", "Beautifully styled for every celebration", "Elegance in every detail", "The art of graceful draping") }
     var promoHeadline by remember { mutableStateOf("DECEMBER DRAPING OFFERS") }
@@ -146,31 +158,39 @@ private fun AuraDemoApp() {
     var category by remember { mutableStateOf("All") }
     var savedSearch by remember { mutableStateOf("") }
     var savedCategory by remember { mutableStateOf("All") }
-    var services = remember { mutableStateListOf<BoutiqueService>().apply { addAll(starterServices) } }
-    val bookings: SnapshotStateList<PreviewBooking> = remember { mutableStateListOf<PreviewBooking>().apply { addAll(demoBookings()) } }
-    val expenses = remember { mutableStateListOf<PreviewExpense>().apply {
-        addAll(listOf(
-            PreviewExpense("E001", "Local travel", "Travel & Logistics", "20 Dec 2026", 1800, "Paid", "Cab provider", "UPI"),
-            PreviewExpense("E002", "Pleating materials", "Materials & Supplies", "19 Dec 2026", 2400, "Paid", "Textile store", "Cash"),
-            PreviewExpense("E003", "Instagram promotion", "Marketing & Ads", "18 Dec 2026", 3000, "Paid", "Meta", "UPI"),
-            PreviewExpense("E004", "Equipment maintenance", "Equipment", "17 Dec 2026", 1200, "Pending", "Service vendor", "Bank transfer"),
-            PreviewExpense("E005", "Staff payout", "Staff Payments", "16 Dec 2026", 6200, "Paid", "Staff", "UPI")
-        ))
-    } }
-    val staff = remember { mutableStateListOf<PreviewStaff>().apply { addAll(listOf(PreviewStaff("Priya", "Senior Draper"), PreviewStaff("Meena", "Draper"), PreviewStaff("Kavitha", "Assistant"))) } }
-    val offers = remember { mutableStateListOf<PreviewOffer>().apply { addAll(listOf(PreviewOffer("December Delight", "20% off on 2+ sarees", discountPercent = 20, minSarees = 2), PreviewOffer("Bridal Special", "Flat ₹500 off", flatDiscount = 500), PreviewOffer("Festive Combo", "Book 3+ services", minSarees = 3), PreviewOffer("Referral Reward", "₹300 for both", flatDiscount = 300, minSarees = 2))) } }
+    val services = remember { mutableStateListOf<BoutiqueService>() }
+    val bookings: SnapshotStateList<PreviewBooking> = remember { mutableStateListOf() }
+    val payments = remember { mutableStateListOf<RemotePayment>() }
+    val expenses = remember { mutableStateListOf<PreviewExpense>() }
+    val staff = remember { mutableStateListOf<PreviewStaff>() }
+    val offers = remember { mutableStateListOf<PreviewOffer>() }
+    val businessDataSource = remember { SupabaseBusinessDataSource() }
+    var businessDataLoading by remember { mutableStateOf(false) }
+    var businessDataLoaded by remember { mutableStateOf(false) }
+    var businessMutationInProgress by remember { mutableStateOf(false) }
+    var profileSaveInProgress by remember { mutableStateOf(false) }
+    var signOutInProgress by remember { mutableStateOf(false) }
+    var serviceLoadError by remember { mutableStateOf("") }
+    var serviceLoading by remember { mutableStateOf(false) }
+    var isSubmittingBooking by remember { mutableStateOf(false) }
     val cart = remember { mutableStateListOf<CartLine>() }
     val wishlist = remember { mutableStateListOf<Int>() }
-    val addresses = remember { mutableStateListOf("12, Lake View Street, Anna Nagar, Chennai", "Swathi’s Studio, Chennai") }
-    val audit = remember { mutableStateListOf("Demo app opened", "Sample booking SDA-2026-0845 created", "Advance verified for SDA-2026-0847") }
+    val addresses = remember { mutableStateListOf<String>() }
+    val audit = remember { mutableStateListOf("App opened") }
 
     var customerName by remember { mutableStateOf("Guest Customer") }
-    var phone by remember { mutableStateOf("+91 98765 43210") }
+    var phone by remember { mutableStateOf("") }
+    var isCustomerMember by remember { mutableStateOf(false) }
+    var customerAgeYears by remember { mutableStateOf<Int?>(null) }
+    var customerSex by remember { mutableStateOf("") }
+    var customerHeightCm by remember { mutableStateOf<Double?>(null) }
+    var memberAuthBusy by remember { mutableStateOf(false) }
+    var memberAuthError by remember { mutableStateOf("") }
     var sareeLabel by remember { mutableStateOf("Bride") }
     var eventDate by remember { mutableStateOf("21 Dec 2026") }
     var timeSlot by remember { mutableStateOf("10:00 AM") }
     var serviceLocation by remember { mutableStateOf("Home service") }
-    var address by remember { mutableStateOf("12, Lake View Street, Anna Nagar, Chennai") }
+    var address by remember { mutableStateOf("") }
     var instructions by remember { mutableStateOf("") }
     var cancellationAccepted by remember { mutableStateOf(true) }
     var utr by remember { mutableStateOf("") }
@@ -197,17 +217,352 @@ private fun AuraDemoApp() {
     var toast by remember { mutableStateOf("") }
     var paymentScreenshotUri by remember { mutableStateOf("") }
     val referencePhotoUris = remember { mutableStateListOf<String>() }
-    var staffTaskNote by remember { mutableStateOf("") }
-    var completionPhotoUri by remember { mutableStateOf("") }
     var activeBiTab by remember { mutableStateOf("Overview") }
     var activeDateRange by remember { mutableStateOf("This Month") }
+    var adminSessionResolved by remember { mutableStateOf(false) }
 
-    fun notify(message: String) { toast = message; audit.add(0, message) }
+    fun notify(message: String) { toast = message }
     fun booking(id: String): PreviewBooking? = bookings.firstOrNull { it.id == id }
-    fun updateBooking(updated: PreviewBooking) {
+
+    suspend fun refreshBusinessData() {
+        businessDataLoading = true
+        serviceLoading = true
+        try {
+            // Load the catalogue first so unrelated Admin data cannot hide "Our Services".
+            val serviceLoad = runCatching { businessDataSource.loadServices() }
+            val preloadedServices = serviceLoad.getOrNull()
+            if (preloadedServices != null) {
+                val independentlyMapped = preloadedServices.mapIndexed { index, service -> service.toPreviewService(index) }
+                services.clear()
+                services.addAll(independentlyMapped)
+                serviceLoadError = ""
+                serviceLoading = false
+                if (selectedService.backendId !in independentlyMapped.filter { it.active }.map { it.backendId }) {
+                    independentlyMapped.firstOrNull { it.active }?.let { selectedService = it }
+                }
+            } else {
+                services.clear()
+                serviceLoadError = serviceLoad.exceptionOrNull()?.message
+                    ?: "Unable to load services from Supabase."
+                serviceLoading = false
+            }
+
+            val snapshot = businessDataSource.loadSnapshot(preloadedServices)
+            val mappedServices = snapshot.services.mapIndexed { index, service -> service.toPreviewService(index) }
+            val serviceMap = mappedServices.mapNotNull { service -> service.backendId?.let { it to service } }.toMap()
+            services.clear()
+            services.addAll(mappedServices)
+            serviceLoadError = ""
+            serviceLoading = false
+            if (selectedService.backendId !in mappedServices.filter { it.active }.map { it.backendId }) {
+                mappedServices.firstOrNull { it.active }?.let { selectedService = it }
+            }
+            offers.clear()
+            offers.addAll(snapshot.offers.map { it.toPreviewOffer() })
+            staff.clear()
+            staff.addAll(snapshot.staff.map { it.toPreviewStaff() })
+            expenses.clear()
+            expenses.addAll(snapshot.expenses.map { it.toPreviewExpense() })
+            bookings.clear()
+            bookings.addAll(snapshot.bookings.map { it.toPreviewBooking(serviceMap) })
+            payments.clear()
+            payments.addAll(snapshot.payments)
+            if (selectedBookingId.isBlank() || bookings.none { it.id == selectedBookingId }) {
+                selectedBookingId = bookings.firstOrNull()?.id.orEmpty()
+            }
+            slotCapacity = snapshot.slotCapacity
+            travelCharge = snapshot.travelChargeRupees
+            isCustomerMember = snapshot.customerIsMember
+            if (isCustomerMember) {
+                // Do not leak a previous guest's locally held display name into a
+                // different member account when the server profile name is still blank.
+                customerName = snapshot.customerName
+                phone = snapshot.customerPhone
+            } else {
+                if (snapshot.customerName.isNotBlank()) customerName = snapshot.customerName
+                if (snapshot.customerPhone.isNotBlank()) phone = snapshot.customerPhone
+            }
+            customerAgeYears = snapshot.customerAgeYears
+            customerSex = snapshot.customerSex
+            customerHeightCm = snapshot.customerHeightCm
+            addresses.clear()
+            addresses.addAll(snapshot.customerAddresses)
+            if (address.isBlank() && addresses.isNotEmpty()) address = addresses.first()
+            settingUpi = snapshot.upiId
+            supportPhone = snapshot.supportPhone
+            val publishedContent = snapshot.contentItems.filter { it.published }.groupBy { it.section }
+            publishedContent["carousel"]?.let { rows ->
+                carouselTitles.clear(); carouselTitles.addAll(rows.sortedBy { it.sortOrder }.map { it.title })
+            }
+            publishedContent["banner"]?.firstOrNull()?.let { promoHeadline = it.title; promoCaption = it.body }
+            publishedContent["gallery"]?.let { rows ->
+                galleryContent.clear(); galleryContent.addAll(rows.sortedBy { it.sortOrder }.map { it.title })
+            }
+            publishedContent["testimonial"]?.let { rows ->
+                testimonials.clear()
+                testimonials.addAll(rows.sortedBy { it.sortOrder }.map { ContentTestimonial(it.title, it.body) })
+            }
+            publishedContent["faq"]?.let { rows ->
+                faqItems.clear()
+                faqItems.addAll(rows.sortedBy { it.sortOrder }.map { ContentFaq(it.title, it.body) })
+            }
+            audit.clear()
+            audit.addAll(snapshot.auditEvents)
+            businessDataLoaded = true
+        } catch (error: Throwable) {
+            if (services.isEmpty() && serviceLoadError.isBlank()) {
+                serviceLoadError = error.message ?: "Unable to load services from Supabase."
+            }
+            notify(error.message ?: "Unable to load live business data from Supabase.")
+        } finally {
+            serviceLoading = false
+            businessDataLoading = false
+        }
+    }
+
+    fun updateBooking(updated: PreviewBooking, onSaved: (() -> Unit)? = null) {
+        val original = booking(updated.id)
         val index = bookings.indexOfFirst { it.id == updated.id }
+        val backendId = original?.backendId
+        if (original == null || backendId.isNullOrBlank()) {
+            notify("This booking is not linked to a Supabase record. Refresh the booking list and try again.")
+            return
+        }
         if (index >= 0) bookings[index] = updated
-        notify("${updated.id}: ${updated.status}")
+        authScope.launch {
+            runCatching {
+                when {
+                    updated.status == "Approved – Awaiting Advance" &&
+                        original.status == "UTR Submitted – Awaiting Verification" ->
+                        businessDataSource.rejectAdvance(backendId, "Advance UTR was not accepted. Please resubmit.")
+                    updated.status == "Approved – Awaiting Advance" ->
+                        businessDataSource.reviewBooking(backendId, "APPROVE")
+                    updated.status == "Rejected" ->
+                        businessDataSource.reviewBooking(backendId, "REJECT")
+                    updated.status == "UTR Submitted – Awaiting Verification" ->
+                        businessDataSource.submitUtr(backendId, updated.utr)
+                    updated.status == "Advance Verified – Confirmed" ->
+                        businessDataSource.verifyAdvance(backendId, original.advance.toLong() * 100L, balancePaymentMethod)
+                    updated.status == "Assigned" -> {
+                        val assigned = staff.firstOrNull { it.name == updated.staff && !it.backendId.isNullOrBlank() }
+                            ?: error("Choose an active team member from the live staff directory.")
+                        businessDataSource.assignStaff(backendId, requireNotNull(assigned.backendId))
+                    }
+                    updated.status == "In Progress" ->
+                        businessDataSource.startService(backendId)
+                    updated.status == "Completed – Awaiting Balance" ->
+                        businessDataSource.completeService(backendId)
+                    updated.status == "Completed – Balance Settled" ->
+                        businessDataSource.settleBalance(backendId, original.balance.toLong() * 100L, updated.balanceMethod.ifBlank { balancePaymentMethod })
+                    updated.status == "Cancellation Requested" ->
+                        businessDataSource.requestCancellation(backendId, cancellationReason)
+                    updated.status == "Reschedule Requested" ->
+                        businessDataSource.requestReschedule(backendId, toIsoBookingDate(updated.date), updated.slot)
+                    updated.status == "Refund Pending" || updated.status == "Cancelled" ->
+                        businessDataSource.reviewCancellation(backendId, updated.refund.toLong() * 100L)
+                    updated.status == "Cancelled – Refund Processed" ->
+                        businessDataSource.processRefund(backendId)
+                    updated.feedback != original.feedback ->
+                        businessDataSource.submitFeedback(backendId, updated.feedback, feedbackText)
+                    else -> error("This change is not connected to a Supabase workflow yet.")
+                }
+            }.onSuccess {
+                refreshBusinessData()
+                notify("${updated.id}: ${updated.status} saved.")
+                onSaved?.invoke()
+            }.onFailure { error ->
+                refreshBusinessData()
+                notify(error.message ?: "Unable to save this booking update.")
+            }
+        }
+    }
+
+    fun persistBusinessChange(message: String, onSaved: (() -> Unit)? = null, action: suspend () -> Unit) {
+        if (businessMutationInProgress) {
+            notify("Another change is still being saved. Please wait.")
+            return
+        }
+        businessMutationInProgress = true
+        authScope.launch {
+            try {
+                action()
+                refreshBusinessData()
+                notify(message)
+                onSaved?.invoke()
+            } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                refreshBusinessData()
+                notify(error.message ?: "Unable to save changes to Supabase.")
+            } finally {
+                businessMutationInProgress = false
+            }
+        }
+    }
+
+    fun saveExpense(item: PreviewExpense) {
+        val existing = expenses.firstOrNull { it.id == item.id }
+        val request = ExpenseRequest(
+            title = item.title,
+            category = item.category,
+            amountPaise = item.amount.toLong() * 100L,
+            expenseDate = runCatching { toIsoBookingDate(item.date) }.getOrElse {
+                notify("Enter a valid expense date.")
+                return
+            },
+            status = if (item.status.equals("Pending", true)) "PENDING" else "PAID",
+            vendor = item.vendor,
+            paymentMethod = item.method,
+            recurring = item.recurring,
+            // A picked local URI is not a Storage object path; upload support is
+            // kept separate so we never persist an unusable device-only URI.
+            receiptPath = existing?.receiptUri?.takeIf { it.startsWith("sda-media/") }
+        )
+        persistBusinessChange(if (existing?.backendId == null) "Expense recorded." else "Expense updated.") {
+            val backendId = existing?.backendId
+            if (backendId.isNullOrBlank()) businessDataSource.createExpense(request)
+            else businessDataSource.updateExpense(request, backendId)
+        }
+    }
+
+    fun saveServiceRecord(
+        service: BoutiqueService,
+        message: String = "Service updated.",
+        onSaved: (() -> Unit)? = null
+    ) {
+        persistBusinessChange(message, onSaved = onSaved) {
+            businessDataSource.saveService(
+                RemoteService(
+                    id = service.backendId.orEmpty(),
+                    name = service.name,
+                    category = service.category,
+                    description = service.description,
+                    priceRupees = service.price,
+                    active = service.active,
+                    sortOrder = if (service.backendId.isNullOrBlank()) {
+                        (services.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                    } else service.sortOrder
+                )
+            )
+        }
+    }
+
+    fun moveServiceRecord(serviceId: Int, direction: Int) {
+        if (businessMutationInProgress) {
+            notify("Another change is still being saved. Please wait.")
+            return
+        }
+        val currentOrder = services.toList()
+        val from = currentOrder.indexOfFirst { it.id == serviceId }
+        val to = from + direction
+        if (from < 0 || to !in currentOrder.indices) return
+        val reordered = currentOrder.toMutableList().apply {
+            add(to, removeAt(from))
+        }
+        val orderedBackendIds = reordered.mapNotNull { it.backendId }
+        if (orderedBackendIds.size != reordered.size || orderedBackendIds.distinct().size != orderedBackendIds.size) {
+            notify("The service list is not fully linked to Supabase. Refresh the catalogue and try again.")
+            return
+        }
+        persistBusinessChange("Service display order updated.") {
+            businessDataSource.reorderServices(orderedBackendIds)
+        }
+    }
+
+    fun saveOfferRecord(offer: PreviewOffer, message: String = "Offer updated.") {
+        persistBusinessChange(message) {
+            businessDataSource.saveOffer(
+                RemoteOffer(
+                    id = offer.backendId.orEmpty(),
+                    name = offer.name,
+                    description = offer.detail,
+                    discountType = if (offer.discountPercent > 0) "PERCENTAGE" else "FLAT",
+                    discountValue = if (offer.discountPercent > 0) offer.discountPercent else offer.flatDiscount,
+                    minimumSarees = offer.minSarees.coerceAtLeast(1),
+                    active = offer.active
+                )
+            )
+        }
+    }
+
+    fun saveStaffRecord(member: PreviewStaff, message: String = "Team member updated.") {
+        persistBusinessChange(message) {
+            businessDataSource.saveStaff(
+                RemoteStaff(
+                    id = member.backendId.orEmpty(),
+                    name = member.name,
+                    title = member.title,
+                    phone = member.phone,
+                    active = member.active,
+                    availabilityStatus = when (member.leave) {
+                        "On Leave" -> "ON_LEAVE"
+                        "Unavailable" -> "UNAVAILABLE"
+                        else -> "AVAILABLE"
+                    }
+                )
+            )
+        }
+    }
+
+    fun saveBusinessSettings() {
+        persistBusinessChange("Business settings saved.") {
+            businessDataSource.saveBusinessSettings(slotCapacity, travelCharge, settingUpi, supportPhone)
+        }
+    }
+
+    fun saveHomepageContent() {
+        persistBusinessChange("Homepage content saved.") {
+            businessDataSource.replaceContentSection("carousel", carouselTitles.mapIndexed { index, title ->
+                RemoteContent("carousel", "slide_${index + 1}", title, "", index + 1, true)
+            })
+            businessDataSource.replaceContentSection("banner", listOf(
+                RemoteContent("banner", "home_promo", promoHeadline, promoCaption, 1, true)
+            ))
+            businessDataSource.replaceContentSection("gallery", galleryContent.mapIndexed { index, title ->
+                RemoteContent("gallery", "work_${index + 1}", title, "", index + 1, true)
+            })
+            businessDataSource.replaceContentSection("testimonial", testimonials.mapIndexed { index, entry ->
+                RemoteContent("testimonial", "review_${index + 1}", entry.author, entry.quote, index + 1, true)
+            })
+            businessDataSource.replaceContentSection("faq", faqItems.mapIndexed { index, entry ->
+                RemoteContent("faq", "question_${index + 1}", entry.question, entry.answer, index + 1, true)
+            })
+        }
+    }
+
+    fun reviewReschedule(booking: PreviewBooking, approved: Boolean, onSaved: (() -> Unit)? = null) {
+        val backendId = booking.backendId
+        if (backendId.isNullOrBlank()) {
+            notify("This booking is not connected to Supabase.")
+            return
+        }
+        persistBusinessChange(
+            if (approved) "Reschedule approved." else "Reschedule rejected.",
+            onSaved = onSaved
+        ) {
+            businessDataSource.reviewReschedule(backendId, approved, if (approved) toIsoBookingDate(eventDate) else null, if (approved) timeSlot else null)
+        }
+    }
+
+    LaunchedEffect(clearAdminSessionOnStartup) {
+        if (clearAdminSessionOnStartup) {
+            runCatching { SupabaseAdminAuth.clearAdminSessionForAppExit() }
+        }
+        val isAdmin = runCatching { SupabaseAdminAuth.isAdminSession() }.getOrDefault(false)
+        // Resolve/restore the customer identity before exposing the Home screen.
+        // Registration and booking also re-check the session at their action boundary.
+        if (!isAdmin) {
+            runCatching { SupabaseAdminAuth.ensureCustomerSession() }
+                .onFailure { notify(it.message ?: "Guest session is unavailable. Booking will need a secure session.") }
+        }
+        if (isAdmin) {
+            workspace = Workspace.ADMIN
+            page = Page.ADMIN_DASHBOARD
+        } else if (page == Page.SPLASH) {
+            workspace = Workspace.CUSTOMER
+            page = Page.HOME
+        }
+        adminSessionResolved = true
+        refreshBusinessData()
     }
     fun exportBookingCsv() {
         fun cell(value: String) = "\"${value.replace("\"", "\"\"")}\""
@@ -219,8 +574,8 @@ private fun AuraDemoApp() {
             }
         }
         csvPayload = rows
-        csvExportLauncher.launch("Swathis_Drape_Aura_Bookings_Demo.csv")
-        notify("Choose a location to save the demo booking CSV")
+        csvExportLauncher.launch("Swathis_Drape_Aura_Bookings.csv")
+        notify("Choose a location to save the booking CSV")
     }
     fun openBooking(b: PreviewBooking, destination: Page = Page.BOOKING_DETAIL) {
         selectedBookingId = b.id; utr = b.utr; page = destination
@@ -239,7 +594,10 @@ private fun AuraDemoApp() {
             Page.BOOKING_LOCATION -> Page.BOOKING_SCHEDULE
             Page.BOOKING_SUMMARY -> Page.BOOKING_LOCATION
             Page.REQUEST_SUBMITTED -> Page.HOME
-            Page.BOOKING_DETAIL -> when (workspace) { Workspace.CUSTOMER -> Page.BOOKINGS; Workspace.ADMIN -> Page.ADMIN_BOOKINGS; Workspace.STAFF -> Page.STAFF_TASKS }
+            Page.LOGIN -> Page.PROFILE
+            Page.MEMBER_CHOICE -> Page.PROFILE
+            Page.MEMBER_LOGIN, Page.MEMBER_REGISTER -> Page.MEMBER_CHOICE
+            Page.BOOKING_DETAIL -> if (workspace == Workspace.ADMIN) Page.ADMIN_BOOKINGS else Page.BOOKINGS
             Page.RECEIPT -> Page.BOOKING_DETAIL
             Page.UPI_PAYMENT -> Page.BOOKING_DETAIL
             Page.UTR_SUBMISSION -> Page.UPI_PAYMENT
@@ -252,19 +610,22 @@ private fun AuraDemoApp() {
             Page.ADMIN_BOOKING_DETAIL -> Page.ADMIN_BOOKINGS
             Page.STAFF_ASSIGNMENT -> Page.ADMIN_BOOKING_DETAIL
             Page.CUSTOMER_DETAIL -> Page.CUSTOMERS
-            Page.STAFF_TASK_DETAIL -> Page.STAFF_TASKS
-            else -> when (workspace) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD }
+            else -> if (workspace == Workspace.ADMIN) Page.ADMIN_DASHBOARD else Page.HOME
         }
     }
     BackHandler {
-        if (page == Page.HOME && workspace == Workspace.CUSTOMER) {
+        val isCustomerHome = page == Page.HOME && workspace == Workspace.CUSTOMER
+        val isAdminRoot = workspace == Workspace.ADMIN && page in setOf(
+            Page.ADMIN_DASHBOARD, Page.ADMIN_BOOKINGS, Page.CALENDAR, Page.BI, Page.ADMIN_MORE
+        )
+        if (isCustomerHome || isAdminRoot) {
             showExitDialog = true
         } else {
             goBack()
         }
     }
 
-    val rootPages = setOf(Page.HOME, Page.SERVICES, Page.BOOKINGS, Page.WISHLIST, Page.PROFILE, Page.ADMIN_DASHBOARD, Page.ADMIN_BOOKINGS, Page.CALENDAR, Page.BI, Page.ADMIN_MORE, Page.STAFF_DASHBOARD, Page.STAFF_TASKS, Page.STAFF_SCHEDULE)
+    val rootPages = setOf(Page.HOME, Page.SERVICES, Page.BOOKINGS, Page.WISHLIST, Page.PROFILE, Page.ADMIN_DASHBOARD, Page.ADMIN_BOOKINGS, Page.CALENDAR, Page.BI, Page.ADMIN_MORE)
     val cartSubtotal = cart.sumOf { it.service.price }
     val appliedDiscount = offers.firstOrNull { it.name == selectedOffer && it.active }?.let { offer ->
         if (cart.size < offer.minSarees) 0
@@ -272,29 +633,84 @@ private fun AuraDemoApp() {
         else offer.flatDiscount.coerceAtMost(cartSubtotal)
     } ?: 0
     fun submitBooking() {
+        if (isSubmittingBooking) return
         if (cart.isEmpty()) { notify("Add at least one saree and service first"); page = Page.SERVICES; return }
         if (!cancellationAccepted) { notify("Please accept the cancellation and refund policy"); return }
+        if (customerName.trim().length < 3 || customerName.trim().equals("Guest Customer", ignoreCase = true) ||
+            phone.filter { it.isDigit() }.takeLast(10).length != 10) {
+            notify("Add your real name and 10-digit mobile number in My Account before booking.")
+            page = Page.PROFILE
+            return
+        }
         if (eventDate.isBlank() || (serviceLocation == "Home service" && address.isBlank())) { notify("Complete event date and service address"); return }
-        val id = "SDA-2026-${(System.currentTimeMillis() % 9000 + 1000)}"
-        val created = PreviewBooking(id, customerName, phone, eventDate, timeSlot, serviceLocation,
-            if (serviceLocation == "Studio visit") "Swathi’s Studio, Chennai" else address,
-            cart.toList(), "Request Submitted", travel = if (serviceLocation == "Home service") travelCharge else 0,
-            discount = appliedDiscount, instructions = instructions, source = "Direct", referencePhotos = referencePhotoUris.toList())
-        bookings.add(0, created); selectedBookingId = id; cart.clear(); referencePhotoUris.clear(); selectedOffer = "No offer"; page = Page.REQUEST_SUBMITTED
-        notify("Booking request $id submitted. Payment is not due until admin approval.")
+        if (cart.any { it.service.backendId.isNullOrBlank() }) {
+            notify("The service catalogue is still loading. Refresh and try again.")
+            return
+        }
+        val requestItems = cart.map { line ->
+            BookingItemRequest(serviceId = requireNotNull(line.service.backendId), sareeLabel = line.saree)
+        }
+        val isoDate = runCatching { toIsoBookingDate(eventDate) }.getOrElse {
+            notify("Choose a valid event date before submitting.")
+            return
+        }
+        isSubmittingBooking = true
+        authScope.launch {
+            runCatching {
+                businessDataSource.submitBooking(
+                    BookingRequest(
+                        customerName = customerName.trim(),
+                        customerPhone = phone.trim(),
+                        eventDate = isoDate,
+                        timeSlot = timeSlot,
+                        locationType = if (serviceLocation == "Studio visit") "STUDIO_VISIT" else "HOME_SERVICE",
+                        address = if (serviceLocation == "Studio visit") "Swathi’s Studio, Chennai" else address,
+                        instructions = instructions,
+                        source = "DIRECT",
+                        discountPaise = appliedDiscount.toLong() * 100L,
+                        items = requestItems
+                    )
+                )
+            }.onSuccess { result ->
+                val created = PreviewBooking(
+                    id = result.bookingCode,
+                    customer = customerName,
+                    phone = phone,
+                    date = eventDate,
+                    slot = timeSlot,
+                    location = serviceLocation,
+                    address = if (serviceLocation == "Studio visit") "Swathi’s Studio, Chennai" else address,
+                    lines = cart.toList(),
+                    status = "Request Submitted",
+                    travel = (result.travelFeePaise / 100L).toInt(),
+                    discount = (result.discountPaise / 100L).toInt(),
+                    instructions = instructions,
+                    source = "Direct",
+                    referencePhotos = referencePhotoUris.toList(),
+                    backendId = result.bookingId
+                )
+                bookings.add(0, created)
+                selectedBookingId = result.bookingCode
+                cart.clear()
+                referencePhotoUris.clear()
+                selectedOffer = "No offer"
+                page = Page.REQUEST_SUBMITTED
+                notify("Booking request ${result.bookingCode} submitted. Payment is not due until Admin approval.")
+                refreshBusinessData()
+            }.onFailure { error ->
+                notify(error.message ?: "Unable to submit the booking. Please try again.")
+            }
+            isSubmittingBooking = false
+        }
     }
 
     val currentBooking = booking(selectedBookingId)
     val revenue = bookings.filter { it.status.startsWith("Completed") }.sumOf { it.total }
-    val collected = bookings.sumOf { booking ->
-        val advanceReceived = booking.status.contains("Advance Verified") ||
-            booking.status in listOf(
-                "Assigned", "Accepted", "Travelling", "Arrived", "In Progress",
-                "Completed – Awaiting Balance", "Completed – Balance Settled"
-            )
-        (if (advanceReceived) booking.advance else 0) + booking.balanceCollected
-    }
-    val outstandingStatuses = listOf("Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification", "Advance Verified – Confirmed", "Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
+    val collected = payments.sumOf { payment ->
+        val amount = payment.amountPaise / 100L
+        if (payment.paymentType == "REFUND") -amount else amount
+    }.toInt()
+    val outstandingStatuses = listOf("Approved – Awaiting Advance", "UTR Submitted – Awaiting Verification", "Advance Verified – Confirmed", "Assigned", "In Progress", "Completed – Awaiting Balance")
     val outstanding = bookings.filter { it.status in outstandingStatuses && !it.balanceSettled }.sumOf { it.balance }
     val expenseTotal = expenses.filter { it.status == "Paid" }.sumOf { it.amount }
     val profit = revenue - expenseTotal
@@ -350,7 +766,7 @@ private fun AuraDemoApp() {
                 },
                 text = {
                     Text(
-                        "We miss the opportunity to serve you better, stay back and get your slot booked.",
+                        "You’ll return to the landing page the next time you open the app. Your Admin sign-in will need to be entered again; guest booking access on this device is preserved.",
                         color = SecondaryText.copy(alpha = 0.78f),
                         lineHeight = 22.sp
                     )
@@ -358,8 +774,11 @@ private fun AuraDemoApp() {
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            showExitDialog = false
-                            (context as? Activity)?.finish()
+                            authScope.launch {
+                                runCatching { SupabaseAdminAuth.clearAdminSessionForAppExit() }
+                                showExitDialog = false
+                                (context as? Activity)?.finish()
+                            }
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = PrimaryText)
                     ) {
@@ -414,10 +833,6 @@ private fun AuraDemoApp() {
                                                 "Staff Management" to Page.STAFF_ADMIN, "Business Intelligence" to Page.BI,
                                                 "Reports & Exports" to Page.REPORTS, "Settings" to Page.SETTINGS, "Audit History" to Page.AUDIT
                                             )
-                                            Workspace.STAFF -> listOf(
-                                                "Today" to Page.STAFF_DASHBOARD, "My Tasks" to Page.STAFF_TASKS,
-                                                "Schedule" to Page.STAFF_SCHEDULE, "Profile" to Page.PROFILE
-                                            )
                                         }
                                         DropdownMenu(
                                             expanded = menuExpanded,
@@ -433,7 +848,6 @@ private fun AuraDemoApp() {
                                                     when (workspace) {
                                                         Workspace.CUSTOMER -> "EXPLORE"
                                                         Workspace.ADMIN -> "OWNER / ADMIN"
-                                                        Workspace.STAFF -> "STAFF MENU"
                                                     },
                                                     color = AccentRose, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                                     letterSpacing = 1.1.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
@@ -452,7 +866,7 @@ private fun AuraDemoApp() {
                                                             Page.GALLERY, Page.CONTENT_ADMIN -> Icons.Default.Dashboard
                                                             Page.FAQ, Page.SETTINGS, Page.AUDIT -> Icons.Default.Info
                                                             Page.PROFILE -> Icons.Default.Person
-                                                            Page.CALENDAR, Page.STAFF_SCHEDULE -> Icons.Default.DateRange
+                                                            Page.CALENDAR -> Icons.Default.DateRange
                                                             Page.BOOKINGS, Page.ADMIN_BOOKINGS, Page.PAYMENTS, Page.PAYMENT_LEDGER -> Icons.Default.CalendarMonth
                                                             Page.BI, Page.REPORTS -> Icons.Default.Insights
                                                             else -> Icons.Default.Dashboard
@@ -464,39 +878,38 @@ private fun AuraDemoApp() {
                                     }
                                 }
                             }
-                            GitHubMediaImage(collection = MediaCollection.BRANDING, assetId = "swathi_drape_aura_logo", contentDescription = "Swathi’s Drape Aura", contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(38.dp))
+                            PublishedMediaImage(collection = MediaCollection.BRANDING, assetId = "swathi_drape_aura_logo", contentDescription = "Swathi’s Drape Aura", contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(38.dp))
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Swathi’s Drape Aura", color = Champagne, fontFamily = FontFamily.Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text(when (workspace) { Workspace.CUSTOMER -> "Customer Experience"; Workspace.ADMIN -> if (page == Page.BI) "Business Intelligence" else "Admin Workspace"; Workspace.STAFF -> "Staff Workspace" }, color = Color.White.copy(.92f), fontSize = 10.sp)
+                                Text(if (workspace == Workspace.ADMIN) { if (page == Page.BI) "Business Intelligence" else "Admin Workspace" } else "Customer Experience", color = Color.White.copy(.92f), fontSize = 10.sp)
                             }
                             IconButton(onClick = { page = Page.PROFILE }) { Icon(Icons.Default.AccountCircle, "Profile", tint = Color.White) }
                         }
                         if (workspace != Workspace.CUSTOMER) {
                             Row(Modifier.fillMaxWidth().background(AccentPanel).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(if (workspace == Workspace.ADMIN) "OWNER / ADMIN PREVIEW" else "STAFF PREVIEW", color = Color.White, fontSize = 9.sp, letterSpacing = 1.sp)
-                                Text("DEMO DATA", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("OWNER / ADMIN", color = Color.White, fontSize = 9.sp, letterSpacing = 1.sp)
+                                Text(if (businessDataLoaded) "LIVE DATA" else "CONNECTING", color = Champagne, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             },
             bottomBar = {
-                if (page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN, Page.REQUEST_SUBMITTED, Page.UPI_PAYMENT, Page.UTR_SUBMISSION, Page.FEEDBACK)) {
+                if (page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN, Page.MEMBER_CHOICE, Page.MEMBER_LOGIN, Page.MEMBER_REGISTER, Page.REQUEST_SUBMITTED, Page.UPI_PAYMENT, Page.UTR_SUBMISSION, Page.FEEDBACK)) {
                     NavigationBar(containerColor = SurfaceHeader, contentColor = Color.White) {
                         val nav = when (workspace) {
                             Workspace.CUSTOMER -> listOf(Page.HOME to "Home", Page.SERVICES to "Services", Page.BOOKINGS to "Bookings", Page.WISHLIST to "Saved", Page.PROFILE to "Profile")
                             Workspace.ADMIN -> listOf(Page.ADMIN_DASHBOARD to "Dashboard", Page.ADMIN_BOOKINGS to "Bookings", Page.CALENDAR to "Calendar", Page.BI to "BI", Page.ADMIN_MORE to "More")
-                            Workspace.STAFF -> listOf(Page.STAFF_DASHBOARD to "Today", Page.STAFF_TASKS to "My tasks", Page.STAFF_SCHEDULE to "Schedule", Page.PROFILE to "Profile")
                         }
                         nav.forEach { (target, label) ->
                             val icon = when (target) {
-                                Page.HOME, Page.STAFF_DASHBOARD -> Icons.Default.Home
+                                Page.HOME -> Icons.Default.Home
                                 Page.SERVICES -> Icons.Default.Style
-                                Page.BOOKINGS, Page.ADMIN_BOOKINGS, Page.STAFF_TASKS -> Icons.Default.CalendarMonth
+                                Page.BOOKINGS, Page.ADMIN_BOOKINGS -> Icons.Default.CalendarMonth
                                 Page.WISHLIST -> Icons.Default.Favorite
                                 Page.PROFILE, Page.ADMIN_MORE -> Icons.Default.Person
-                                Page.CALENDAR, Page.STAFF_SCHEDULE -> Icons.Default.DateRange
+                                Page.CALENDAR -> Icons.Default.DateRange
                                 Page.BI -> Icons.Default.Insights
                                 else -> Icons.Default.Dashboard
                             }
@@ -529,18 +942,70 @@ private fun AuraDemoApp() {
             ) { targetPage ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (targetPage) {
-                    Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
-                    Page.ONBOARDING -> OnboardingScreen({ page = Page.LOGIN }, { page = Page.HOME })
-                    Page.LOGIN -> LoginScreen(
-                        name = customerName, onName = { customerName = it }, phone = phone, onPhone = { phone = it },
-                        onCustomer = { workspace = Workspace.CUSTOMER; page = Page.HOME },
-                        onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD },
-                        onStaff = { workspace = Workspace.STAFF; page = Page.STAFF_DASHBOARD }
+                    Page.SPLASH -> SplashScreen({ page = Page.ONBOARDING }, { if (adminSessionResolved && workspace == Workspace.CUSTOMER) { page = Page.HOME } })
+                    Page.ONBOARDING -> OnboardingScreen({ workspace = Workspace.CUSTOMER; page = Page.HOME }, { workspace = Workspace.CUSTOMER; page = Page.HOME })
+                    Page.LOGIN -> LoginScreen(onAdmin = { workspace = Workspace.ADMIN; page = Page.ADMIN_DASHBOARD })
+                    Page.MEMBER_CHOICE -> MemberChoiceScreen(
+                        back = { page = Page.PROFILE },
+                        login = { memberAuthError = ""; page = Page.MEMBER_LOGIN },
+                        register = { memberAuthError = ""; page = Page.MEMBER_REGISTER }
                     )
-                    Page.HOME -> HomeScreen(customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
-                    Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet())
+                    Page.MEMBER_LOGIN -> MemberLoginScreen(
+                        loading = memberAuthBusy,
+                        error = memberAuthError,
+                        onErrorCleared = { memberAuthError = "" },
+                        back = { page = Page.MEMBER_CHOICE },
+                        onSubmit = { mobile, password ->
+                            val e164 = AdminPhoneAuthRules.toIndianE164(mobile)
+                            if (e164 == null) memberAuthError = "Enter a valid 10-digit Indian mobile number."
+                            else authScope.launch {
+                                memberAuthBusy = true
+                                memberAuthError = ""
+                                runCatching {
+                                    SupabaseAdminAuth.signInCustomerMember(e164, password)
+                                    workspace = Workspace.CUSTOMER
+                                    isCustomerMember = true
+                                    refreshBusinessData()
+                                }.onSuccess {
+                                    page = Page.PROFILE
+                                    notify("Welcome back to Swathi’s Drape Aura.")
+                                }.onFailure {
+                                    memberAuthError = it.message ?: "Unable to sign in. Please try again."
+                                }
+                                memberAuthBusy = false
+                            }
+                        }
+                    )
+                    Page.MEMBER_REGISTER -> MemberRegisterScreen(
+                        loading = memberAuthBusy,
+                        error = memberAuthError,
+                        onErrorCleared = { memberAuthError = "" },
+                        back = { page = Page.MEMBER_CHOICE },
+                        onSubmit = { mobile, password, fullName, ageYears, sex, heightCm ->
+                            val e164 = AdminPhoneAuthRules.toIndianE164(mobile)
+                            if (e164 == null) memberAuthError = "Enter a valid 10-digit Indian mobile number."
+                            else authScope.launch {
+                                memberAuthBusy = true
+                                memberAuthError = ""
+                                runCatching {
+                                    SupabaseAdminAuth.registerCustomerMember(e164, password, fullName, ageYears, sex, heightCm)
+                                    workspace = Workspace.CUSTOMER
+                                    isCustomerMember = true
+                                    refreshBusinessData()
+                                }.onSuccess {
+                                    page = Page.PROFILE
+                                    notify("Your membership has been created securely.")
+                                }.onFailure {
+                                    memberAuthError = it.message ?: "Unable to register. Please try again."
+                                }
+                                memberAuthBusy = false
+                            }
+                        }
+                    )
+                    Page.HOME -> HomeScreen(if (isCustomerMember) phone.ifBlank { customerName } else customerName, bannerIndex, carouselTitles, promoHeadline, promoCaption, testimonials.toList(), services.filter { it.active }, wishlist.toSet(), { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, { target -> bannerIndex = target }, { target -> bannerIndex = target }, { page = Page.SERVICES }, { page = Page.BOOKING_CART }, { page = Page.OFFERS }, { page = Page.GALLERY }, { page = Page.STYLE_DISCOVERY })
+                    Page.SERVICES -> ServicesScreen(services.filter { it.active }, search, { search = it }, category, { category = it }, { selectedService = it; page = Page.SERVICE_DETAIL }, { id -> if (wishlist.contains(id)) wishlist.remove(id) else wishlist.add(id) }, wishlist.toSet(), loading = serviceLoading, loadError = serviceLoadError, retry = { authScope.launch { refreshBusinessData() } })
                     Page.SERVICE_DETAIL -> ServiceDetailScreen(selectedService, wishlist.contains(selectedService.id), { if (wishlist.contains(selectedService.id)) wishlist.remove(selectedService.id) else wishlist.add(selectedService.id) }, { addCartLine(selectedService); page = Page.BOOKING_CART }, { page = Page.GALLERY })
-                    Page.STYLE_DISCOVERY -> StyleDiscoveryScreen({ selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
+                    Page.STYLE_DISCOVERY -> StyleDiscoveryScreen(services.filter { it.active }, { selectedService = it; page = Page.SERVICE_DETAIL }, { page = Page.GALLERY })
                     Page.GALLERY -> GalleryScreen(galleryContent, { page = Page.SERVICES })
                     Page.OFFERS -> OffersScreen(offers.filter { it.active }) { offer -> selectedOffer = offer.name; page = Page.SERVICES }
                     Page.FAQ -> FaqScreen(faqItems, { page = Page.PROFILE })
@@ -550,10 +1015,87 @@ private fun AuraDemoApp() {
                         savedCategory, { savedCategory = it },
                         { selectedService = it; page = Page.SERVICE_DETAIL },
                         { id -> wishlist.remove(id) }, wishlist.toSet(),
-                        title = "Saved services"
+                        title = "Saved services", loading = serviceLoading, loadError = serviceLoadError,
+                        retry = { authScope.launch { refreshBusinessData() } }
                     )
-                    Page.PROFILE -> ProfileScreen(customerName, phone, { page = Page.ADDRESSES }, { page = Page.FAQ }, { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY }, { page = Page.LOGIN }, workspace, onJoin = { memberName, memberPhone -> customerName = memberName; phone = "+91 $memberPhone" }) { role -> workspace = role; page = when (role) { Workspace.CUSTOMER -> Page.HOME; Workspace.ADMIN -> Page.ADMIN_DASHBOARD; Workspace.STAFF -> Page.STAFF_DASHBOARD } }
-                    Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, { addresses.add(address); notify("Address saved") }, { page = Page.BOOKING_LOCATION })
+                    Page.PROFILE -> CustomerAccountScreen(
+                        name = customerName,
+                        phone = phone,
+                        isMember = isCustomerMember,
+                        isAdmin = workspace == Workspace.ADMIN,
+                        ageYears = customerAgeYears,
+                        sex = customerSex,
+                        heightCm = customerHeightCm,
+                        bookings = bookings.toList(),
+                        payments = payments.toList(),
+                        onJoin = { memberAuthError = ""; page = Page.MEMBER_CHOICE },
+                        saving = profileSaveInProgress,
+                        onSaveProfile = { updatedName, age, updatedSex, height, onSaved ->
+                            if (!profileSaveInProgress) {
+                                profileSaveInProgress = true
+                                authScope.launch {
+                                    try {
+                                        businessDataSource.saveCustomerProfile(updatedName, phone, age, updatedSex, height)
+                                        customerName = updatedName
+                                        customerAgeYears = age
+                                        customerSex = updatedSex.orEmpty()
+                                        customerHeightCm = height
+                                        onSaved()
+                                        notify("Your profile details were updated in Supabase.")
+                                    } catch (error: Throwable) {
+                                        if (error is kotlinx.coroutines.CancellationException) throw error
+                                        notify(error.message ?: "Unable to update your profile.")
+                                    } finally {
+                                        profileSaveInProgress = false
+                                    }
+                                }
+                            }
+                        },
+                        openBookings = { page = Page.BOOKINGS },
+                        openBooking = { openBooking(it) },
+                        addresses = { page = Page.ADDRESSES },
+                        help = { page = Page.FAQ },
+                        policy = { previousPage = Page.PROFILE; page = Page.CANCELLATION_POLICY },
+                        loginAdmin = { page = Page.LOGIN },
+                        logout = {
+                            if (!signOutInProgress) {
+                                signOutInProgress = true
+                                // Clear private, account-scoped data and navigate immediately.
+                                // Network sign-out and guest-session restoration happen afterwards.
+                                isCustomerMember = false
+                                customerAgeYears = null
+                                customerSex = ""
+                                customerHeightCm = null
+                                customerName = "Guest Customer"
+                                phone = ""
+                                addresses.clear()
+                                bookings.clear()
+                                payments.clear()
+                                cart.clear()
+                                workspace = Workspace.CUSTOMER
+                                page = Page.HOME
+                                notify("Signing out…")
+                                authScope.launch {
+                                    try {
+                                        SupabaseAdminAuth.signOut()
+                                        SupabaseAdminAuth.ensureCustomerSession()
+                                        refreshBusinessData()
+                                        notify("You have been signed out.")
+                                    } catch (error: Throwable) {
+                                        if (error is kotlinx.coroutines.CancellationException) throw error
+                                        notify("Signed out of this screen, but guest access could not be restored. Check your connection and reopen the app.")
+                                    } finally {
+                                        signOutInProgress = false
+                                    }
+                                }
+                            }
+                        }
+                    )
+                    Page.ADDRESSES -> AddressesScreen(addresses, address, { address = it }, {
+                        persistBusinessChange("Address saved.") {
+                            businessDataSource.saveCustomerAddress(address, customerName, phone)
+                        }
+                    }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_CART -> BookingCartScreen(cart, services.filter { it.active }, sareeLabel, { sareeLabel = it }, { addCartLine(it) }, { id -> cart.removeAll { it.id == id } }, { cart.clear(); page = Page.SERVICES }, { page = Page.BOOKING_SCHEDULE })
                     Page.BOOKING_SCHEDULE -> ScheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { page = Page.BOOKING_LOCATION })
                     Page.BOOKING_LOCATION -> LocationScreen(serviceLocation, { serviceLocation = it }, address, { address = it }, instructions, { instructions = it }, addresses, referencePhotoUris.size,{ uris ->
@@ -562,7 +1104,7 @@ private fun AuraDemoApp() {
                     } , travelCharge, { page = Page.BOOKING_SUMMARY })
                     Page.BOOKING_SUMMARY -> BookingSummaryScreen(cart, eventDate, timeSlot, serviceLocation, address, instructions, if (serviceLocation == "Home service") travelCharge else 0, offers.filter { it.active }, selectedOffer, { selectedOffer = it }, appliedDiscount, cancellationAccepted, { cancellationAccepted = it }, { previousPage = Page.BOOKING_SUMMARY; page = Page.CANCELLATION_POLICY }, { submitBooking() })
                     Page.REQUEST_SUBMITTED -> RequestSubmittedScreen(selectedBookingId, { page = Page.BOOKING_DETAIL }, { page = Page.HOME })
-                    Page.BOOKINGS -> BookingHistoryScreen(bookings.filter { workspace != Workspace.CUSTOMER || it.customer == customerName || it.customer == "Guest Customer" }, myBookingsFilter, { myBookingsFilter = it }, { openBooking(it) })
+                    Page.BOOKINGS -> BookingHistoryScreen(bookings.toList(), myBookingsFilter, { myBookingsFilter = it }, { openBooking(it) })
                     Page.BOOKING_DETAIL -> currentBooking?.let { b -> BookingDetailScreen(
                         booking = b, workspace = workspace,
                         onPay = { page = Page.UPI_PAYMENT }, onCancel = { page = Page.CANCELLATION_REQUEST }, onReschedule = { page = Page.RESCHEDULE_REQUEST },
@@ -572,60 +1114,150 @@ private fun AuraDemoApp() {
                         onStaffAssign = { page = Page.STAFF_ASSIGNMENT }, onUTR = { page = Page.PAYMENTS }
                     ) } ?: EmptyScreen("Choose a booking to view its details")
                     Page.RECEIPT -> currentBooking?.let { ReceiptScreen(it) } ?: EmptyScreen("No booking selected")
-                    Page.UPI_PAYMENT -> currentBooking?.let { UpiPaymentScreen(it) { page = Page.UTR_SUBMISSION } } ?: EmptyScreen("No booking selected")
-                    Page.UTR_SUBMISSION -> currentBooking?.let { b -> UtrScreen(utr, { utr = it }, paymentScreenshotUri.isNotBlank(), { uri -> paymentScreenshotUri = uri.toString() }, { updateBooking(b.copy(utr = utr, status = "UTR Submitted – Awaiting Verification")); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
+                    Page.UPI_PAYMENT -> currentBooking?.let { UpiPaymentScreen(it, settingUpi) { page = Page.UTR_SUBMISSION } } ?: EmptyScreen("No booking selected")
+                    Page.UTR_SUBMISSION -> currentBooking?.let { b -> UtrScreen(utr, { utr = it }, paymentScreenshotUri.isNotBlank(), { uri -> paymentScreenshotUri = uri.toString() }, { updateBooking(b.copy(utr = utr, status = "UTR Submitted – Awaiting Verification")) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
                     Page.CANCELLATION_POLICY -> CancellationPolicyScreen({ page = previousPage })
-                    Page.CANCELLATION_REQUEST -> currentBooking?.let { b -> CancellationRequestScreen(cancellationReason, { cancellationReason = it }, { updateBooking(b.copy(status = "Cancellation Requested", instructions = "Cancellation reason: $cancellationReason")); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
-                    Page.CANCELLATION_REVIEW -> currentBooking?.let { b -> CancellationReviewScreen(refundAmountInput, { refundAmountInput = it }, { val amount = (refundAmountInput.toIntOrNull() ?: 0).coerceIn(0, b.total); updateBooking(b.copy(status = if (amount > 0) "Refund Pending" else "Cancelled", refund = amount)); refundAmountInput = ""; page = Page.REFUND_MANAGEMENT }) } ?: EmptyScreen("No booking selected")
-                    Page.REFUND_MANAGEMENT -> RefundManagementScreen(bookings, { b -> updateBooking(b.copy(status = "Cancelled – Refund Processed")); notify("Refund marked as processed for ${b.id}") })
-                    Page.RESCHEDULE_REVIEW -> currentBooking?.let { b -> AdminRescheduleReviewScreen(b, eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { updateBooking(b.copy(date = eventDate, slot = timeSlot, status = b.rescheduleFromStatus ?: if (b.utr.isNotBlank()) "Advance Verified – Confirmed" else "Approved – Awaiting Advance", rescheduleFromStatus = null)); page = Page.ADMIN_BOOKINGS }, { updateBooking(b.copy(status = b.rescheduleFromStatus ?: "Approved – Awaiting Advance", rescheduleFromStatus = null)); page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("No booking selected")
+                    Page.CANCELLATION_REQUEST -> currentBooking?.let { b -> CancellationRequestScreen(cancellationReason, { cancellationReason = it }, { updateBooking(b.copy(status = "Cancellation Requested", instructions = "Cancellation reason: $cancellationReason")) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
+                    Page.CANCELLATION_REVIEW -> currentBooking?.let { b -> CancellationReviewScreen(refundAmountInput, { refundAmountInput = it }, { val amount = (refundAmountInput.toIntOrNull() ?: 0).coerceIn(0, b.total); updateBooking(b.copy(status = if (amount > 0) "Refund Pending" else "Cancelled", refund = amount)) { refundAmountInput = ""; page = Page.REFUND_MANAGEMENT } }) } ?: EmptyScreen("No booking selected")
+                    Page.REFUND_MANAGEMENT -> RefundManagementScreen(bookings, { b -> updateBooking(b.copy(status = "Cancelled – Refund Processed")) { notify("Refund marked as processed for ${b.id}") } })
+                    Page.RESCHEDULE_REVIEW -> currentBooking?.let { b -> AdminRescheduleReviewScreen(
+                        b, eventDate, { eventDate = it }, timeSlot, { timeSlot = it },
+                        { reviewReschedule(b, true) { page = Page.ADMIN_BOOKINGS } },
+                        { reviewReschedule(b, false) { page = Page.ADMIN_BOOKINGS } }
+                    ) } ?: EmptyScreen("No booking selected")
                     Page.RESCHEDULE_REQUEST -> currentBooking?.let { b -> RescheduleScreen(eventDate, { eventDate = it }, timeSlot, { timeSlot = it }, { updateBooking(b.copy(status = "Reschedule Requested", rescheduleFromStatus = b.status)); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
-                    Page.FEEDBACK -> currentBooking?.let { b -> FeedbackScreen(feedbackRating, { feedbackRating = it }, feedbackText, { feedbackText = it }, { updateBooking(b.copy(feedback = feedbackRating)); page = Page.BOOKING_DETAIL }) } ?: EmptyScreen("No booking selected")
+                    Page.FEEDBACK -> currentBooking?.let { b -> FeedbackScreen(feedbackRating, { feedbackRating = it }, feedbackText, { feedbackText = it }, { updateBooking(b.copy(feedback = feedbackRating)) { page = Page.BOOKING_DETAIL } }) } ?: EmptyScreen("No booking selected")
 
                     Page.ADMIN_DASHBOARD -> AdminDashboard(bookings, revenue, collected, outstanding, expenseTotal, profit, { page = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) })
                     Page.ADMIN_BOOKINGS -> AdminBookingsScreen(bookings, selectedFilter, { selectedFilter = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) }, { b, status -> updateBooking(b.copy(status = status)) })
-                    Page.ADMIN_BOOKING_DETAIL -> currentBooking?.let { b -> AdminBookingDetailScreen(b, staff.map { it.name }, { updateBooking(b.copy(status = "Approved – Awaiting Advance")); page = Page.ADMIN_BOOKINGS }, { updateBooking(b.copy(status = "Rejected")); page = Page.ADMIN_BOOKINGS }, { page = Page.STAFF_ASSIGNMENT }, { page = Page.CANCELLATION_REVIEW }, { page = Page.RESCHEDULE_REVIEW }, { page = Page.PAYMENTS }) } ?: EmptyScreen("Select a booking")
+                    Page.ADMIN_BOOKING_DETAIL -> currentBooking?.let { b -> AdminBookingDetailScreen(
+                        b,
+                        staff.filter { it.active }.map { it.name },
+                        { updateBooking(b.copy(status = "Approved – Awaiting Advance")) { page = Page.ADMIN_BOOKINGS } },
+                        { updateBooking(b.copy(status = "Rejected")) { page = Page.ADMIN_BOOKINGS } },
+                        { page = Page.STAFF_ASSIGNMENT },
+                        { page = Page.CANCELLATION_REVIEW },
+                        { eventDate = b.date; timeSlot = b.slot; page = Page.RESCHEDULE_REVIEW },
+                        { page = Page.PAYMENTS },
+                        { updateBooking(b.copy(status = "In Progress")) },
+                        { updateBooking(b.copy(status = "Completed – Awaiting Balance")) }
+                    ) } ?: EmptyScreen("Select a booking")
                     Page.CALENDAR -> CalendarAvailabilityScreen(bookings, slotCapacity, { slotCapacity = it }, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) })
-                    Page.STAFF_ASSIGNMENT -> currentBooking?.let { b -> StaffAssignmentScreen(b, staff.filter { it.active }, { name -> updateBooking(b.copy(staff = name, status = "Assigned")); page = Page.ADMIN_BOOKINGS }, { page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("Select a booking before assigning staff")
-                    Page.PAYMENTS -> PaymentVerificationScreen(bookings, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) }, { b -> updateBooking(b.copy(status = "Advance Verified – Confirmed")); page = Page.PAYMENT_LEDGER }, { b -> updateBooking(b.copy(status = "Approved – Awaiting Advance", utr = "")) })
-                    Page.PAYMENT_LEDGER -> PaymentLedgerScreen(bookings, balancePaymentMethod, { balancePaymentMethod = it }, { b, method -> updateBooking(b.copy(status = "Completed – Balance Settled", balanceSettled = true, balanceCollected = b.balance, balanceMethod = method)); page = Page.PAYMENT_LEDGER })
+                    Page.STAFF_ASSIGNMENT -> currentBooking?.let { b -> StaffAssignmentScreen(b, staff.filter { it.active }, { name -> updateBooking(b.copy(staff = name, status = "Assigned")) { page = Page.ADMIN_BOOKINGS } }, { page = Page.ADMIN_BOOKINGS }) } ?: EmptyScreen("Select a booking before assigning staff")
+                    Page.PAYMENTS -> PaymentVerificationScreen(bookings, { openBooking(it, Page.ADMIN_BOOKING_DETAIL) }, { b -> updateBooking(b.copy(status = "Advance Verified – Confirmed")) { page = Page.PAYMENT_LEDGER } }, { b -> updateBooking(b.copy(status = "Approved – Awaiting Advance", utr = "")) })
+                    Page.PAYMENT_LEDGER -> PaymentLedgerScreen(bookings, payments, balancePaymentMethod, { balancePaymentMethod = it }, { b, method -> updateBooking(b.copy(status = "Completed – Balance Settled", balanceSettled = true, balanceCollected = b.balance, balanceMethod = method)) { page = Page.PAYMENT_LEDGER } })
                     Page.EXPENSES -> ExpensesManagementScreen(
                         expenses,
-                        save = { item ->
-                            val index = expenses.indexOfFirst { it.id == item.id }
-                            if (index >= 0) expenses[index] = item else expenses.add(0, item)
-                            notify(if (index >= 0) "Expense updated" else "Expense recorded")
+                        save = { item -> saveExpense(item) },
+                        toggle = { id ->
+                            val item = expenses.firstOrNull { it.id == id }
+                            if (item == null || item.backendId.isNullOrBlank()) notify("Refresh expenses and try again.")
+                            else persistBusinessChange("Expense status updated.") {
+                                businessDataSource.updateExpenseStatus(item.backendId, if (item.status == "Paid") "PENDING" else "PAID")
+                            }
                         },
-                        toggle = { id -> expenses.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { i -> expenses[i] = expenses[i].copy(status = if (expenses[i].status == "Paid") "Pending" else "Paid"); notify("Expense payment status updated") } },
-                        delete = { id -> expenses.removeAll { it.id == id }; notify("Expense deleted from demo ledger") }
+                        delete = { id ->
+                            val item = expenses.firstOrNull { it.id == id }
+                            if (item == null || item.backendId.isNullOrBlank()) notify("Refresh expenses and try again.")
+                            else persistBusinessChange("Expense deleted.") { businessDataSource.deleteExpense(item.backendId) }
+                        }
                     )
                     Page.CUSTOMERS -> CustomersScreen(bookings, { selectedCustomer = it; page = Page.CUSTOMER_DETAIL })
                     Page.CUSTOMER_DETAIL -> CustomerDetailScreen(selectedCustomer, bookings.filter { it.customer == selectedCustomer }, { b -> openBooking(b, Page.ADMIN_BOOKING_DETAIL) })
-                    Page.SERVICE_ADMIN -> ServiceAdminScreen(services, newServiceName, { newServiceName = it }, newServicePrice, { newServicePrice = it }, { if (newServiceName.isNotBlank() && newServicePrice.toIntOrNull() != null && newServicePrice.toInt() >= 0) { services.add(BoutiqueService((services.maxOfOrNull { service -> service.id } ?: 0) + 1, newServiceName.trim(), "Custom", newServicePrice.toInt(), "Admin-configured demo service")); newServiceName = ""; newServicePrice = ""; notify("Service added") } else notify("Enter a service name and valid non-negative price") }, { id -> val i = services.indexOfFirst { it.id == id }; if (i >= 0) services[i] = services[i].copy(active = !services[i].active) }, { id, name -> val i = services.indexOfFirst { it.id == id }; if (i >= 0 && name.isNotBlank()) { services[i] = services[i].copy(name = name.trim()); notify("Service name updated") } }, { id, price -> val i = services.indexOfFirst { it.id == id }; if (i >= 0 && price >= 0) { services[i] = services[i].copy(price = price); notify("Service price updated") } })
-                    Page.OFFERS_ADMIN -> OffersAdminScreen(offers, newOfferName, { newOfferName = it }, newOfferDetail, { newOfferDetail = it }, newOfferType, { newOfferType = it }, newOfferValue, { newOfferValue = it }, newOfferMinimum, { newOfferMinimum = it }, { 
-                        val value = newOfferValue.toIntOrNull() ?: 0
-                        val min = (newOfferMinimum.toIntOrNull() ?: 1).coerceAtLeast(1)
-                        if (newOfferName.isNotBlank() && value > 0) {
-                            offers.add(PreviewOffer(newOfferName.trim(), newOfferDetail.trim(), discountPercent = if (newOfferType == "Percentage") value.coerceAtMost(100) else 0, flatDiscount = if (newOfferType == "Flat amount") value else 0, minSarees = min))
-                            newOfferName = ""; newOfferDetail = ""; notify("Offer created")
-                        } else notify("Enter an offer name and valid discount")
-                    }, { i -> if (i in offers.indices) offers[i] = offers[i].copy(active = !offers[i].active) })
-                    Page.CONTENT_ADMIN -> ContentAdminScreen(bannerIndex, { bannerIndex = it }, carouselTitles, promoHeadline, { promoHeadline = it }, promoCaption, { promoCaption = it }, galleryContent, testimonials, faqItems, { notify("Homepage content saved for this demo session") })
+                    Page.SERVICE_ADMIN -> ServiceAdminScreen(
+                        services = services,
+                        newName = newServiceName,
+                        onName = { newServiceName = it },
+                        newPrice = newServicePrice,
+                        onPrice = { newServicePrice = it },
+                        add = {
+                            val price = newServicePrice.toIntOrNull()
+                            if (newServiceName.isNotBlank() && price != null && price >= 0) {
+                                saveServiceRecord(
+                                    BoutiqueService(
+                                        id = (services.maxOfOrNull { it.id } ?: 0) + 1,
+                                        name = newServiceName.trim(),
+                                        category = "Custom",
+                                        price = price,
+                                        description = "Admin-configured service"
+                                    ),
+                                    "Service added.",
+                                    onSaved = {
+                                        newServiceName = ""
+                                        newServicePrice = ""
+                                    }
+                                )
+                            } else notify("Enter a service name and valid non-negative price")
+                        },
+                        toggle = { id ->
+                            services.firstOrNull { it.id == id }?.let {
+                                saveServiceRecord(it.copy(active = !it.active), if (it.active) "Service hidden from the customer catalogue." else "Service published to the customer catalogue.")
+                            }
+                        },
+                        move = { id, direction -> moveServiceRecord(id, direction) },
+                        saveChanges = { id, name, price ->
+                            services.firstOrNull { it.id == id }?.let {
+                                saveServiceRecord(it.copy(name = name.trim(), price = price), "Service details saved.")
+                            }
+                        },
+                        isLoading = businessDataLoading,
+                        isSaving = businessMutationInProgress,
+                        loadError = serviceLoadError,
+                        refresh = { authScope.launch { refreshBusinessData() } }
+                    )
+                    Page.OFFERS_ADMIN -> OffersAdminScreen(
+                        offers, newOfferName, { newOfferName = it }, newOfferDetail, { newOfferDetail = it },
+                        newOfferType, { newOfferType = it }, newOfferValue, { newOfferValue = it },
+                        newOfferMinimum, { newOfferMinimum = it },
+                        {
+                            val value = newOfferValue.toIntOrNull() ?: 0
+                            val min = (newOfferMinimum.toIntOrNull() ?: 1).coerceAtLeast(1)
+                            if (newOfferName.isNotBlank() && value > 0) {
+                                saveOfferRecord(
+                                    PreviewOffer(
+                                        name = newOfferName.trim(),
+                                        detail = newOfferDetail.trim(),
+                                        discountPercent = if (newOfferType == "Percentage") value.coerceAtMost(100) else 0,
+                                        flatDiscount = if (newOfferType == "Flat amount") value else 0,
+                                        minSarees = min
+                                    ),
+                                    "Offer created."
+                                )
+                                newOfferName = ""; newOfferDetail = ""
+                            } else notify("Enter an offer name and valid discount")
+                        },
+                        { i -> offers.getOrNull(i)?.let { saveOfferRecord(it.copy(active = !it.active), "Offer availability updated.") } }
+                    )
+                    Page.CONTENT_ADMIN -> ContentAdminScreen(bannerIndex, { bannerIndex = it }, carouselTitles, promoHeadline, { promoHeadline = it }, promoCaption, { promoCaption = it }, galleryContent, testimonials, faqItems, { saveHomepageContent() })
                      Page.MEDIA_MANAGEMENT -> MediaManagementScreen()
-                    Page.STAFF_ADMIN -> StaffAdminScreen(staff, newStaffName, { newStaffName = it }, { if (newStaffName.isNotBlank()) { staff.add(PreviewStaff(newStaffName, "Draper")); newStaffName = ""; notify("Staff member added") } }, { i -> if (i in staff.indices) staff[i] = staff[i].copy(active = !staff[i].active) }, { i -> if (i in staff.indices) staff[i] = staff[i].copy(leave = if (staff[i].leave == "Available") "On Leave" else "Available") }, { page = Page.ADMIN_BOOKINGS })
+                    Page.STAFF_ADMIN -> StaffAdminScreen(
+                        staff, newStaffName, { newStaffName = it },
+                        {
+                            if (newStaffName.isNotBlank()) {
+                                saveStaffRecord(PreviewStaff(newStaffName.trim(), "Draper"), "Team member added.")
+                                newStaffName = ""
+                            }
+                        },
+                        { i -> staff.getOrNull(i)?.let { saveStaffRecord(it.copy(active = !it.active), "Team member status updated.") } },
+                        { i ->
+                            staff.getOrNull(i)?.let {
+                                saveStaffRecord(it.copy(leave = if (it.leave == "Available") "On Leave" else "Available"), "Team member availability updated.")
+                            }
+                        },
+                        { page = Page.ADMIN_BOOKINGS }
+                    )
                     Page.REPORTS -> ReportsScreen(bookings, revenue, collected, outstanding, expenseTotal, profit, { exportBookingCsv() })
                     Page.BI -> BusinessIntelligenceScreen(activeBiTab, { activeBiTab = it }, activeDateRange, { activeDateRange = it }, bookings, revenue, collected, outstanding, expenseTotal, profit)
-                    Page.SETTINGS -> SettingsScreen(settingUpi, { settingUpi = it }, supportPhone, { supportPhone = it }, slotCapacity, { slotCapacity = it }, travelCharge, { travelCharge = it }, { previousPage = Page.SETTINGS; page = Page.CANCELLATION_POLICY })
+                    Page.SETTINGS -> SettingsScreen(
+                        settingUpi, { settingUpi = it }, supportPhone, { supportPhone = it },
+                        slotCapacity, { slotCapacity = it; saveBusinessSettings() },
+                        travelCharge, { travelCharge = it; saveBusinessSettings() },
+                        { saveBusinessSettings() },
+                        { previousPage = Page.SETTINGS; page = Page.CANCELLATION_POLICY }
+                    )
                     Page.AUDIT -> AuditScreen(audit)
                     Page.ADMIN_MORE -> AdminMoreScreen { page = it }
 
-                    Page.STAFF_DASHBOARD -> StaffDashboard(bookings.filter { it.staff == "Priya" && it.status !in listOf("Cancelled", "Rejected", "Completed – Balance Settled") }, { openBooking(it, Page.STAFF_TASK_DETAIL) }, { page = Page.STAFF_TASKS })
-                    Page.STAFF_TASKS -> StaffTasksScreen(bookings.filter { it.staff == "Priya" && it.status !in listOf("Completed – Balance Settled", "Cancelled", "Rejected") }, { openBooking(it, Page.STAFF_TASK_DETAIL) })
-                    Page.STAFF_TASK_DETAIL -> currentBooking?.let { b -> StaffTaskDetailScreen(b, staffTaskNote, { staffTaskNote = it }, { note -> updateBooking(b.copy(staffNotes = note)); notify("Staff note saved") }, { step ->
-                        val statuses = listOf("Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
-                        updateBooking(b.copy(status = statuses[step], staffStep = step, staffNotes = staffTaskNote))
-                    }, { uri -> completionPhotoUri = uri.toString(); notify("Completion photo attached in demo preview") }, completionPhotoUri.isNotBlank()) } ?: EmptyScreen("Select an assigned appointment")
-                    Page.STAFF_SCHEDULE -> CalendarAvailabilityScreen(bookings.filter { it.staff == "Priya" }, slotCapacity, { slotCapacity = it }, { openBooking(it, Page.STAFF_TASK_DETAIL) })
                 }
                 if (toast.isNotBlank() && page !in listOf(Page.SPLASH, Page.ONBOARDING, Page.LOGIN)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp)).background(SurfaceRaised).clickable { toast = "" }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -697,14 +1329,54 @@ private fun AuraDemoApp() {
 @Composable private fun PrimaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .975f else 1f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy), label = "primaryButtonPress")
-    Button(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, enabled = enabled, interactionSource = interaction, shape = RoundedCornerShape(16.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, focusedElevation = 3.dp, hoveredElevation = 3.dp), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = OnChampagne), contentPadding = PaddingValues(vertical = 13.dp)) { Text(text, fontWeight = FontWeight.SemiBold) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) .965f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "primaryButtonPress"
+    )
+    val containerColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (pressed && enabled) Champagne.copy(alpha = .82f) else Champagne,
+        animationSpec = tween(100),
+        label = "primaryButtonPressColor"
+    )
+    Button(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
+        enabled = enabled,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(16.dp),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, focusedElevation = 3.dp, hoveredElevation = 3.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = OnChampagne),
+        contentPadding = PaddingValues(vertical = 13.dp)
+    ) {
+        Text(text, fontWeight = FontWeight.SemiBold)
+    }
 }
-@Composable private fun SecondaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+@Composable private fun SecondaryAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .975f else 1f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy), label = "secondaryButtonPress")
-    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }, interactionSource = interaction, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AccentRose), contentPadding = PaddingValues(vertical = 12.dp)) { Text(text, color = AccentRose) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) .965f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "secondaryButtonPress"
+    )
+    val pressedSurface by androidx.compose.animation.animateColorAsState(
+        targetValue = if (pressed && enabled) AccentRose.copy(alpha = .12f) else Color.Transparent,
+        animationSpec = tween(100),
+        label = "secondaryButtonPressColor"
+    )
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
+        enabled = enabled,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AccentRose),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = pressedSurface, contentColor = AccentRose),
+        contentPadding = PaddingValues(vertical = 12.dp)
+    ) {
+        Text(text, color = AccentRose)
+    }
 }
 @Composable private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier, trend: String? = null) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
@@ -751,7 +1423,7 @@ private fun galleryAssetId(index: Int): String = listOf(
 @Composable private fun ServiceTile(service: BoutiqueService, onOpen: () -> Unit, onSave: () -> Unit, saved: Boolean) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), colors = CardDefaults.cardColors(containerColor = SurfaceCard), shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            GitHubMediaImage(
+            PublishedMediaImage(
                 collection = MediaCollection.SERVICES,
                 assetId = serviceArtworkId(service),
                 contentDescription = service.name,
@@ -805,7 +1477,7 @@ private fun galleryAssetId(index: Int): String = listOf(
 @Composable private fun OnboardingScreen(next: () -> Unit, skip: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(25.dp))) {
-            GitHubMediaImage(collection = MediaCollection.EDITORIAL, assetId = "photo_hero", contentDescription = "Saree styling inspiration", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            PublishedMediaImage(collection = MediaCollection.EDITORIAL, assetId = "photo_hero", contentDescription = "Saree styling inspiration", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(16.dp), horizontalAlignment = Alignment.Start) {
                 Text("SWATHI’S DRAPE AURA", color = Champagne, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 Text("The art of a beautiful drape", color = Color.White, fontFamily = FontFamily.Serif, fontSize = 23.sp, lineHeight = 26.sp)
@@ -816,22 +1488,354 @@ private fun galleryAssetId(index: Int): String = listOf(
         Spacer(Modifier.height(18.dp)); PrimaryAction("Next", next); TextButton(onClick = skip) { Text("Continue as guest", color = AccentRose) }
     }
 }
-@Composable private fun LoginScreen(name: String, onName: (String) -> Unit, phone: String, onPhone: (String) -> Unit, onCustomer: () -> Unit, onAdmin: () -> Unit, onStaff: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Business access", "Sign in to manage Swathi’s Drape Aura.", "PREVIEW")
-        AuraCard("Owner / Admin access", "Manage bookings, services, payments and business operations.") {
-            PrimaryAction("Continue as Admin", onAdmin)
+@Composable private fun LoginScreen(onAdmin: () -> Unit) {
+    var mobile by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var otp by remember { mutableStateOf("") }
+    var otpRequested by remember { mutableStateOf(false) }
+    var otpSecondsRemaining by remember { mutableIntStateOf(0) }
+    var otpGeneration by remember { mutableIntStateOf(0) }
+    var useOtp by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var success by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val phoneE164 = AdminPhoneAuthRules.toIndianE164(mobile)
+    LaunchedEffect(otpGeneration, otpRequested) {
+        if (otpRequested) {
+            otpSecondsRemaining = 300
+            while (otpSecondsRemaining > 0) {
+                delay(1_000)
+                otpSecondsRemaining -= 1
+            }
         }
-        AuraCard("Staff access", "Open assigned appointments and staff tasks.") {
-            SecondaryAction("Continue as Staff", onStaff)
+    }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Champagne,
+        focusedLabelColor = Champagne,
+        unfocusedBorderColor = BorderSubtle,
+        unfocusedLabelColor = SecondaryText,
+        cursorColor = Champagne,
+        focusedTextColor = PrimaryText,
+        unfocusedTextColor = PrimaryText,
+        focusedContainerColor = SurfaceRaised,
+        unfocusedContainerColor = SurfaceRaised
+    )
+
+    fun signInWithPassword() {
+        val e164 = phoneE164
+        if (e164 == null) {
+            error = "Enter a valid 10-digit Indian Admin mobile number."
+            return
         }
-        Text("This repository currently uses demo role switching, not verified authentication. Enable and enforce Firebase authentication and admin role claims before production use.", color = AccentRose, fontSize = 10.sp)
+        if (password.isBlank()) {
+            error = "Enter your Admin password."
+            return
+        }
+        scope.launch {
+            loading = true
+            error = ""
+            success = ""
+            runCatching { SupabaseAdminAuth.signInWithPassword(e164, password) }
+                .onSuccess {
+                    password = ""
+                    onAdmin()
+                }
+                .onFailure { e ->
+                    error = e.message
+                        ?: "Unable to sign in. Check the registered Admin mobile number and password."
+                }
+            loading = false
+        }
+    }
+
+    fun requestAdminOtp() {
+        val e164 = phoneE164
+        if (e164 == null) {
+            error = "Enter a valid 10-digit Indian Admin mobile number."
+            return
+        }
+        scope.launch {
+            loading = true
+            error = ""
+            success = ""
+            runCatching { SupabaseAdminAuth.requestPhoneOtp(e164) }
+                .onSuccess {
+                    otp = ""
+                    otpRequested = true
+                    otpGeneration += 1
+                    success = "A one-time code has been sent by SMS."
+                }
+                .onFailure { failure ->
+                    error = failure.message ?: "Unable to send the SMS code. Please try again."
+                }
+            loading = false
+        }
+    }
+
+    fun verifyAdminOtp() {
+        val e164 = phoneE164
+        if (e164 == null || !AdminPhoneAuthRules.canVerifyOtp(mobile, otp)) {
+            error = "Enter a valid mobile number and six-digit OTP."
+            return
+        }
+        if (otpSecondsRemaining <= 0) {
+            error = "The five-minute OTP window has expired. Request a new code."
+            return
+        }
+        scope.launch {
+            loading = true
+            error = ""
+            success = ""
+            runCatching { SupabaseAdminAuth.verifyPhoneOtp(e164, otp) }
+                .onSuccess {
+                    otp = ""
+                    password = ""
+                    onAdmin()
+                }
+                .onFailure { failure ->
+                    error = failure.message ?: "OTP verification failed. Request a new code and try again."
+                }
+            loading = false
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(
+                color = AccentPanel,
+                contentColor = Champagne,
+                shape = RoundedCornerShape(50)
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text("OWNER ACCESS", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                }
+            }
+            Text(
+                "Welcome back",
+                color = PrimaryText,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                fontSize = 28.sp
+            )
+            Text(
+                "Sign in securely to manage Swathi’s Drape Aura.",
+                color = SecondaryText.copy(.72f),
+                fontSize = 12.sp,
+                lineHeight = 18.sp
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+            shape = RoundedCornerShape(24.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Box(
+                        Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(AccentPanel),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = Champagne, modifier = Modifier.size(23.dp))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Admin credentials", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                        Text("Use your registered Admin account details.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
+                    }
+                }
+
+                Text("MOBILE NUMBER", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                OutlinedTextField(
+                    value = mobile,
+                    onValueChange = { value ->
+                        mobile = value.filter { it in '0'..'9' }.take(10)
+                        otp = ""
+                        otpRequested = false
+                        otpSecondsRemaining = 0
+                        error = ""
+                        success = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("10-digit mobile number") },
+                    leadingIcon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = SecondaryText.copy(.75f)) },
+                    prefix = { Text("+91", color = SecondaryText, fontWeight = FontWeight.Medium) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = fieldColors
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (phoneE164 != null) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Success, modifier = Modifier.size(13.dp))
+                        Text("Mobile number format is valid.", color = Success, fontSize = 10.sp)
+                    } else {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = SecondaryText.copy(.6f), modifier = Modifier.size(13.dp))
+                        Text("Enter your registered 10-digit Indian mobile number.", color = SecondaryText.copy(.68f), fontSize = 10.sp)
+                    }
+                }
+
+                if (!useOtp) {
+                    Spacer(Modifier.height(2.dp))
+                    Text("PASSWORD", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            error = ""
+                            success = ""
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Admin password") },
+                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = SecondaryText.copy(.75f)) },
+                        singleLine = true,
+                        visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 12.sp)
+                            }
+                        },
+                        shape = RoundedCornerShape(15.dp),
+                        colors = fieldColors
+                    )
+                    PrimaryAction(
+                        "Login as Admin",
+                        { signInWithPassword() },
+                        enabled = AdminPhoneAuthRules.canSubmitLogin(mobile, password) && !loading
+                    )
+                    TextButton(
+                        onClick = {
+                            useOtp = true
+                            otp = ""
+                            otpRequested = false
+                            error = ""
+                            success = ""
+                        },
+                        enabled = !loading && phoneE164 != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Use SMS OTP instead", color = AccentRose)
+                    }
+                } else {
+                    Spacer(Modifier.height(2.dp))
+                    Text("SMS OTP VERIFICATION", color = SecondaryText.copy(.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    if (!otpRequested) {
+                        Text("We will send a six-digit code to your registered Admin mobile number.", color = SecondaryText.copy(.72f), fontSize = 11.sp, lineHeight = 16.sp)
+                        PrimaryAction(
+                            "Send SMS OTP",
+                            { requestAdminOtp() },
+                            enabled = AdminPhoneAuthRules.canRequestOtp(mobile) && !loading
+                        )
+                    } else {
+                        val minutes = otpSecondsRemaining / 60
+                        val seconds = otpSecondsRemaining % 60
+                        Text(
+                            if (otpSecondsRemaining > 0) "OTP expires in ${minutes}:${seconds.toString().padStart(2, '0')}"
+                            else "The five-minute OTP window has expired.",
+                            color = if (otpSecondsRemaining > 0) SecondaryText else Warning,
+                            fontSize = 11.sp
+                        )
+                        OutlinedTextField(
+                            value = otp,
+                            onValueChange = { value ->
+                                otp = value.filter { it in '0'..'9' }.take(6)
+                                error = ""
+                                success = ""
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Enter 6-digit OTP") },
+                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = SecondaryText.copy(.75f)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            shape = RoundedCornerShape(15.dp),
+                            colors = fieldColors
+                        )
+                        PrimaryAction(
+                            "Verify OTP and continue",
+                            { verifyAdminOtp() },
+                            enabled = AdminPhoneAuthRules.canVerifyOtp(mobile, otp) && otpSecondsRemaining > 0 && !loading
+                        )
+                        TextButton(
+                            onClick = {
+                                otpRequested = false
+                                requestAdminOtp()
+                            },
+                            enabled = !loading && AdminPhoneAuthRules.canRequestOtp(mobile),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Resend SMS OTP", color = AccentRose)
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            useOtp = false
+                            otp = ""
+                            otpRequested = false
+                            error = ""
+                            success = ""
+                        },
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Use password instead", color = AccentRose)
+                    }
+                }
+
+                if (loading) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(color = Champagne, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Authenticating securely…", color = SecondaryText, fontSize = 11.sp)
+                    }
+                }
+                if (error.isNotBlank()) {
+                    Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+                if (success.isNotBlank()) {
+                    Text(success, color = Success, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Champagne.copy(.8f), modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Secure sign-in · Your password is never displayed", color = SecondaryText.copy(.58f), fontSize = 9.sp)
+                }
+            }
+        }
     }
 }
 
 @Composable private fun HomeScreen(customerName: String, index: Int, carouselTitles: List<String>, promoHeadline: String, promoCaption: String, testimonials: List<ContentTestimonial>, availableServices: List<BoutiqueService>, saved: Set<Int>, onSave: (Int) -> Unit, next: (Int) -> Unit, previous: (Int) -> Unit, services: () -> Unit, book: () -> Unit, offers: () -> Unit, gallery: () -> Unit, styles: () -> Unit) {
     var slideDirection by remember { mutableStateOf(1) }
     val remoteBanners = rememberPublishedMediaAssets(MediaCollection.BANNERS)
+    val publishedServiceAssets = rememberPublishedMediaAssets(MediaCollection.SERVICES)
     // The carousel count follows the currently published remote banner records.
     val slideCount = remoteBanners.size.coerceAtLeast(1)
     val currentIndex = index.coerceIn(0, slideCount - 1)
@@ -912,10 +1916,12 @@ private fun galleryAssetId(index: Int): String = listOf(
         }
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Our services", color = PrimaryText, fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = services) { Text("View all") } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(Triple("Draping", "draping", services), Triple("Pre-pleating", "prepleating", services), Triple("Bridal looks", "bridal_looks", styles), Triple("Our work", "our_work", gallery)).forEach { item ->
+            listOf(Triple("Draping", "draping", services), Triple("Pre-pleating", "prepleating", services), Triple("Bridal looks", "bridal_looks", styles), Triple("Our work", "our_work", gallery))
+                .filter { item -> publishedServiceAssets.any { asset -> asset.id == item.second } }
+                .forEach { item ->
                 Column(Modifier.weight(1f).clickable { when (item.first) { "Bridal looks" -> styles(); "Our work" -> gallery(); else -> services() } }.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(64.dp).clip(CircleShape)) {
-                        GitHubMediaImage(
+                        PublishedMediaImage(
                             collection = MediaCollection.SERVICES,
                             assetId = item.second,
                             contentDescription = item.first,
@@ -945,7 +1951,7 @@ private fun galleryAssetId(index: Int): String = listOf(
         Text("Beautifully draped. Confidently celebrated.", color = AccentRose, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(14.dp))
     }
 }
-@Composable private fun ServicesScreen(services: List<BoutiqueService>, search: String, onSearch: (String) -> Unit, category: String, onCategory: (String) -> Unit, open: (BoutiqueService) -> Unit, save: (Int) -> Unit, saved: Set<Int>, title: String = "Our Services") {
+@Composable private fun ServicesScreen(services: List<BoutiqueService>, search: String, onSearch: (String) -> Unit, category: String, onCategory: (String) -> Unit, open: (BoutiqueService) -> Unit, save: (Int) -> Unit, saved: Set<Int>, title: String = "Our Services", loading: Boolean = false, loadError: String = "", retry: () -> Unit = {}) {
     val filterOptions = listOf("All", "Draping", "Prepleating")
     fun categoryKey(value: String): String = value.lowercase().filter { it.isLetterOrDigit() }
         .let { key -> if (key == "prepleating" || key == "prepleated") "prepleating" else key }
@@ -973,14 +1979,27 @@ private fun galleryAssetId(index: Int): String = listOf(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             filtered.forEach { service -> ServiceTile(service, { open(service) }, { save(service.id) }, service.id in saved) }
-            if (filtered.isEmpty()) EmptyScreen("No saved services in this category.")
+            if (filtered.isEmpty()) {
+                when {
+                    loading -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = AccentRose)
+                        Text("Loading services from Supabase…", color = SecondaryText)
+                    }
+                    loadError.isNotBlank() -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Unable to load services. Please check your connection and try again.", color = SecondaryText, textAlign = TextAlign.Center)
+                        OutlinedButton(onClick = retry) { Text("Retry") }
+                    }
+                    title == "Saved services" -> EmptyScreen("No saved services in this category.")
+                    else -> EmptyScreen("No services are currently available.")
+                }
+            }
         }
     }
 }
 @Composable private fun ServiceDetailScreen(service: BoutiqueService, saved: Boolean, toggleSave: () -> Unit, add: () -> Unit, gallery: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Box(Modifier.fillMaxWidth().height(235.dp).clip(RoundedCornerShape(22.dp))) {
-            GitHubMediaImage(
+            PublishedMediaImage(
                 collection = MediaCollection.SERVICES,
                 assetId = serviceArtworkId(service),
                 contentDescription = service.name,
@@ -999,60 +2018,61 @@ private fun galleryAssetId(index: Int): String = listOf(
         PrimaryAction("Add to booking", add)
     }
 }
-@Composable private fun StyleDiscoveryScreen(open: (BoutiqueService) -> Unit, gallery: () -> Unit) {
+@Composable private fun StyleDiscoveryScreen(services: List<BoutiqueService>, open: (BoutiqueService) -> Unit, gallery: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Style Discovery", "Find a look for weddings, festivals and special occasions.")
-        listOf("Bridal elegance", "Traditional Madisar", "Bridesmaid styling", "Soft fluffy pleats", "Crisp pressed pleats").forEachIndexed { i, name ->
-            MenuRow(name, "Explore curated draping inspiration", { open(starterServices[i.coerceAtMost(starterServices.lastIndex)]) })
-        }
+        ScreenTitle("Style Discovery", "Explore the services currently offered.")
+        services.forEach { service -> MenuRow(service.name, service.description, { open(service) }) }
+        if (services.isEmpty()) EmptyScreen("Services will appear here when the catalogue is available.")
         PrimaryAction("Explore all work", gallery)
     }
 }
 @Composable private fun GalleryScreen(galleryTitles: List<String>, openServices: () -> Unit) {
-    val artworkIds = listOf(
-        "bridal_draping", "madisar_draping", "bridesmaid_draping",
-        "prepleated_saree", "lpressed_pleats", "fluffy_pleats"
-    )
-    var selectedArtwork by remember { mutableIntStateOf(-1) }
+    // The gallery must be driven by the published Supabase media manifest.
+    // A hidden/deleted image must remove its card, not leave an empty placeholder.
+    val publishedGalleryAssets = rememberPublishedMediaAssets(MediaCollection.GALLERY)
+    var selectedArtworkId by remember { mutableStateOf<String?>(null) }
+    val selectedArtwork = publishedGalleryAssets.firstOrNull { it.id == selectedArtworkId }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenTitle("Work Gallery", "A showcase of draping, pleating and styling inspiration.")
-        galleryTitles.forEachIndexed { index, label ->
-            if (index < artworkIds.size) {
-                Card(
-                    Modifier.fillMaxWidth().height(190.dp).clickable { selectedArtwork = index },
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        GitHubMediaImage(
-                            collection = MediaCollection.GALLERY,
-                            assetId = artworkIds[index],
-                            contentDescription = label,
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(9.dp)) {
-                            Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text("Tap to view full image", color = Champagne, fontSize = 9.sp)
-                        }
+        publishedGalleryAssets.forEach { asset ->
+            // Keep Admin-managed gallery captions attached to their matching artwork IDs,
+            // even when an earlier artwork is hidden or the image priority is reordered.
+            val titleIndex = (0 until 6).firstOrNull { galleryAssetId(it) == asset.id } ?: -1
+            val label = galleryTitles.getOrNull(titleIndex)?.takeIf { it.isNotBlank() } ?: asset.title
+            Card(
+                Modifier.fillMaxWidth().height(190.dp).clickable { selectedArtworkId = asset.id },
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    PublishedMediaImage(
+                        collection = MediaCollection.GALLERY,
+                        assetId = asset.id,
+                        contentDescription = label,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(SurfaceOverlay.copy(alpha = .92f)).padding(9.dp)) {
+                        Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("Tap to view full image", color = Champagne, fontSize = 9.sp)
                     }
                 }
             }
         }
-        if (galleryTitles.isEmpty()) EmptyScreen("The work gallery is being updated.")
+        if (publishedGalleryAssets.isEmpty()) EmptyScreen("The work gallery is being updated.")
         PrimaryAction("Browse services", openServices)
     }
-    if (selectedArtwork in artworkIds.indices) {
-        Dialog(onDismissRequest = { selectedArtwork = -1 }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    selectedArtwork?.let { asset ->
+        Dialog(onDismissRequest = { selectedArtworkId = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                GitHubMediaImage(
+                PublishedMediaImage(
                     collection = MediaCollection.GALLERY,
-                    assetId = artworkIds[selectedArtwork],
-                    contentDescription = galleryTitles.getOrElse(selectedArtwork) { "Gallery image" },
+                    assetId = asset.id,
+                    contentDescription = asset.title,
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
                 IconButton(
-                    onClick = { selectedArtwork = -1 },
+                    onClick = { selectedArtworkId = null },
                     modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(46.dp).background(SurfaceHeader, CircleShape)
                 ) {
                     Icon(Icons.Default.Close, contentDescription = "Close full-screen image", tint = Color.White)
@@ -1097,110 +2117,353 @@ private fun galleryAssetId(index: Int): String = listOf(
         PrimaryAction("Back to profile", back)
     }
 }
-@Composable private fun ProfileScreen(name: String, phone: String, addresses: () -> Unit, help: () -> Unit, policy: () -> Unit, login: () -> Unit, workspace: Workspace, onJoin: (String, String) -> Unit, changeWorkspace: (Workspace) -> Unit) {
-    var showMembershipDialog by remember { mutableStateOf(false) }
-    var memberName by remember { mutableStateOf("") }
-    var memberPhone by remember { mutableStateOf("") }
-    val isMember = name.trim() != "Guest Customer" && phone.filter { it.isDigit() }.takeLast(10).length == 10
-    val canBecomeMember = memberName.trim().length >= 3 && memberPhone.length == 10
+@Composable private fun MemberChoiceScreen(back: () -> Unit, login: () -> Unit, register: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        ScreenTitle("Your Membership", "Sign in to continue or create your free member account.")
+        AuraCard("Welcome back", "Already have a Swathi’s Drape Aura membership?") {
+            PrimaryAction("Already a Member", login)
+        }
+        AuraCard("Join our community", "Create an account to keep your bookings, profile and payment history together.") {
+            SecondaryAction("Register as Member", register)
+        }
+        Text("Your account details and records are securely maintained in our backend.", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+        SecondaryAction("Back to profile", back)
+    }
+}
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        ScreenTitle("My Profile", "Account details and preferences.")
+@Composable private fun MemberLoginScreen(
+    loading: Boolean,
+    error: String,
+    onErrorCleared: () -> Unit,
+    back: () -> Unit,
+    onSubmit: (String, String) -> Unit
+) {
+    var mobile by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Champagne, focusedLabelColor = Champagne,
+        unfocusedBorderColor = BorderSubtle, unfocusedLabelColor = SecondaryText,
+        cursorColor = Champagne, focusedTextColor = PrimaryText,
+        unfocusedTextColor = PrimaryText, focusedContainerColor = SurfaceRaised,
+        unfocusedContainerColor = SurfaceRaised
+    )
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ScreenTitle("Already a Member", "Sign in with your registered mobile number and password.")
+        AuraCard("Member sign in") {
+            OutlinedTextField(
+                value = mobile,
+                onValueChange = { mobile = it.filter(Char::isDigit).take(10); onErrorCleared() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Username (mobile number)") },
+                leadingIcon = { Text("+91", color = SecondaryText, modifier = Modifier.padding(start = 8.dp)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it; onErrorCleared() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 11.sp)
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
+            PrimaryAction(
+                if (loading) "Signing in…" else "Login",
+                { onSubmit(mobile, password) },
+                enabled = !loading && mobile.length == 10 && password.isNotBlank()
+            )
+        }
+        SecondaryAction("Back", back)
+    }
+}
+
+@Composable private fun MemberRegisterScreen(
+    loading: Boolean,
+    error: String,
+    onErrorCleared: () -> Unit,
+    back: () -> Unit,
+    onSubmit: (String, String, String, Int?, String?, Double?) -> Unit
+) {
+    var fullName by remember { mutableStateOf("") }
+    var mobile by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var age by remember { mutableStateOf("") }
+    var height by remember { mutableStateOf("") }
+    var sex by remember { mutableStateOf("") }
+    var sexMenuExpanded by remember { mutableStateOf(false) }
+    val ageValue = age.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+    val heightValue = height.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+    val ageValid = age.isBlank() || (ageValue != null && ageValue in 1..120)
+    val heightValid = height.isBlank() || (heightValue != null && heightValue in 50.0..250.0)
+    val normalizedName = fullName.trim()
+    val nameValid = normalizedName.length in 3..60
+    val canSubmit = nameValid && mobile.length == 10 && password.length >= 8 && ageValid && heightValid && !loading
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Champagne, focusedLabelColor = Champagne,
+        unfocusedBorderColor = BorderSubtle, unfocusedLabelColor = SecondaryText,
+        cursorColor = Champagne, focusedTextColor = PrimaryText,
+        unfocusedTextColor = PrimaryText, focusedContainerColor = SurfaceRaised,
+        unfocusedContainerColor = SurfaceRaised
+    )
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ScreenTitle("Register as Member", "Name and login credentials are required. Age, sex and height are optional.")
+        AuraCard("Create your membership") {
+            FormField(fullName, { fullName = it.take(60); onErrorCleared() }, "Name (required)")
+            if (fullName.isNotBlank() && !nameValid) {
+                Text("Enter a name with at least 3 characters.", color = AccentRose, fontSize = 10.sp)
+            }
+            OutlinedTextField(
+                value = mobile,
+                onValueChange = { mobile = it.filter(Char::isDigit).take(10); onErrorCleared() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Username (mobile number)") },
+                leadingIcon = { Text("+91", color = SecondaryText, modifier = Modifier.padding(start = 8.dp)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it; onErrorCleared() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Create password (minimum 8 characters)") },
+                singleLine = true,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Text(if (passwordVisible) "Hide" else "Show", color = AccentRose, fontSize = 11.sp)
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            Divider(color = BorderSubtle)
+            Text("Basic details · Optional", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            FormField(age, { age = it.filter(Char::isDigit).take(3); onErrorCleared() }, "Age in years (optional)", numeric = true)
+            if (!ageValid) Text("Enter an age from 1 to 120, or leave this blank.", color = AccentRose, fontSize = 10.sp)
+            FormField(height, { height = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5); onErrorCleared() }, "Height in cm (optional)", numeric = true)
+            if (!heightValid) Text("Enter a height between 50 and 250 cm, or leave this blank.", color = AccentRose, fontSize = 10.sp)
+            Box {
+                OutlinedTextField(
+                    value = sex.ifBlank { "Not specified" },
+                    onValueChange = {},
+                    modifier = Modifier.fillMaxWidth().clickable { sexMenuExpanded = true },
+                    label = { Text("Sex (optional)") },
+                    readOnly = true,
+                    trailingIcon = { IconButton(onClick = { sexMenuExpanded = true }) { Icon(Icons.Default.ArrowDropDown, "Choose sex", tint = AccentRose) } },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors
+                )
+                DropdownMenu(expanded = sexMenuExpanded, onDismissRequest = { sexMenuExpanded = false }) {
+                    listOf("Not specified", "Male", "Female", "Other", "Prefer not to say").forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = { sex = if (option == "Not specified") "" else option; sexMenuExpanded = false; onErrorCleared() }
+                        )
+                    }
+                }
+            }
+            Text("You can add or update these details later from My Account.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
+            if (error.isNotBlank()) Text(error, color = AccentRose, fontSize = 11.sp, lineHeight = 16.sp)
+            PrimaryAction(
+                if (loading) "Creating account…" else "Create Membership",
+                { onSubmit(mobile, password, normalizedName, ageValue, sex.ifBlank { null }, heightValue) },
+                enabled = canSubmit
+            )
+        }
+        SecondaryAction("Back", back)
+    }
+}
+
+@Composable private fun CustomerAccountScreen(
+    name: String,
+    phone: String,
+    isMember: Boolean,
+    isAdmin: Boolean,
+    ageYears: Int?,
+    sex: String,
+    heightCm: Double?,
+    bookings: List<PreviewBooking>,
+    payments: List<RemotePayment>,
+    saving: Boolean,
+    onJoin: () -> Unit,
+    onSaveProfile: (String, Int?, String?, Double?, () -> Unit) -> Unit,
+    openBookings: () -> Unit,
+    openBooking: (PreviewBooking) -> Unit,
+    addresses: () -> Unit,
+    help: () -> Unit,
+    policy: () -> Unit,
+    loginAdmin: () -> Unit,
+    logout: () -> Unit
+) {
+    var editedName by remember(name) { mutableStateOf(name.takeUnless { it == "Guest Customer" }.orEmpty()) }
+    var editedAge by remember(ageYears) { mutableStateOf(ageYears?.toString().orEmpty()) }
+    var editedSex by remember(sex) { mutableStateOf(sex) }
+    var editedHeight by remember(heightCm) { mutableStateOf(heightCm?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }.orEmpty()) }
+    var sexMenuExpanded by remember { mutableStateOf(false) }
+    var showUpdateDetails by remember { mutableStateOf(false) }
+    val accountScrollState = rememberScrollState()
+    val accountScope = rememberCoroutineScope()
+    val ageValue = editedAge.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+    val heightValue = editedHeight.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+    val ageValid = editedAge.isBlank() || (ageValue != null && ageValue in 1..120)
+    val heightValid = editedHeight.isBlank() || (heightValue != null && heightValue in 50.0..250.0)
+    val canSave = editedName.trim().length in 3..60 && ageValid && heightValid
+    Column(
+        Modifier.fillMaxSize().verticalScroll(accountScrollState).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
         if (isMember) {
-            AuraCard("Customer details") {
-                Text(name, color = PrimaryText, fontWeight = FontWeight.Bold)
-                Text(phone, color = SecondaryText.copy(.65f), fontSize = 12.sp)
+            val displayName = name.trim().takeUnless { it.isBlank() || it == "Guest Customer" } ?: "Customer"
+            ScreenTitle("Hi, $displayName!", "Welcome back to Swathi’s Drape Aura.")
+            PrimaryAction(
+                if (showUpdateDetails) "Close Update Details" else "Update Details",
+                { showUpdateDetails = !showUpdateDetails },
+                enabled = !saving
+            )
+            SecondaryAction("Logout", logout, enabled = !saving)
+            if (showUpdateDetails) {
+                AuraCard("Update Details", "Your account information is stored securely in Supabase.") {
+                Text("Username / Mobile number", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+                Text(phone.ifBlank { "Not available" }, color = PrimaryText, fontWeight = FontWeight.SemiBold)
+                FormField(editedName, { editedName = it.take(60) }, "Name")
+                if (editedName.trim().length < 3) Text("Enter a name with at least 3 characters.", color = AccentRose, fontSize = 10.sp)
+                FormField(editedAge, { editedAge = it.filter(Char::isDigit).take(3) }, "Age (optional)", numeric = true)
+                if (!ageValid) Text("Enter an age from 1 to 120, or leave this blank.", color = AccentRose, fontSize = 10.sp)
+                FormField(editedHeight, { editedHeight = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) }, "Height in cm (optional)", numeric = true)
+                if (!heightValid) Text("Enter a height between 50 and 250 cm, or leave this blank.", color = AccentRose, fontSize = 10.sp)
+                Box {
+                    OutlinedTextField(
+                        value = editedSex.ifBlank { "Not specified" },
+                        onValueChange = {},
+                        modifier = Modifier.fillMaxWidth().clickable { sexMenuExpanded = true },
+                        label = { Text("Sex (optional)") },
+                        readOnly = true,
+                        trailingIcon = { IconButton(onClick = { sexMenuExpanded = true }) { Icon(Icons.Default.ArrowDropDown, "Choose sex", tint = AccentRose) } },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Champagne, focusedLabelColor = Champagne,
+                            unfocusedBorderColor = BorderSubtle, unfocusedLabelColor = SecondaryText,
+                            cursorColor = Champagne, focusedTextColor = PrimaryText,
+                            unfocusedTextColor = PrimaryText, focusedContainerColor = SurfaceRaised,
+                            unfocusedContainerColor = SurfaceRaised
+                        )
+                    )
+                    DropdownMenu(expanded = sexMenuExpanded, onDismissRequest = { sexMenuExpanded = false }) {
+                        listOf("Not specified", "Male", "Female", "Other", "Prefer not to say").forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option) },
+                                onClick = { editedSex = if (option == "Not specified") "" else option; sexMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+                PrimaryAction(
+                    if (saving) "Saving changes…" else "Save changes",
+                    {
+                        onSaveProfile(editedName.trim(), ageValue, editedSex.ifBlank { null }, heightValue) {
+                            showUpdateDetails = false
+                            accountScope.launch { accountScrollState.animateScrollTo(0) }
+                        }
+                    },
+                    enabled = canSave && !saving
+                )
+                }
+            }
+
+            if (bookings.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Your Account Activity", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                AuraCard("Order history", "Your latest bookings") {
+                    val recentBookings = bookings.take(3)
+                    if (recentBookings.isEmpty()) {
+                        Text("Your bookings will appear here once you place an order.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
+                    } else {
+                        recentBookings.forEach { booking ->
+                            Column(Modifier.fillMaxWidth().clickable { openBooking(booking) }.padding(vertical = 5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(booking.id, modifier = Modifier.weight(1f), color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    StatusPill(booking.status)
+                                }
+                                Text("${booking.date} · ${booking.lines.joinToString { it.service.name }}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+                                Text(
+                                    "Total ${money(booking.total)} · Advance paid ${money(booking.advanceCollected)} · Balance paid ${money(booking.balanceCollected)} · Due ${money(booking.balance)}",
+                                    color = PrimaryText,
+                                    fontSize = 10.sp
+                                )
+                                if (booking.refund > 0) Text("Refund recorded: ${money(booking.refund)}", color = Success, fontSize = 10.sp)
+                                if (booking.utr.isNotBlank()) Text("Payment reference: ${booking.utr}", color = SecondaryText.copy(.62f), fontSize = 9.sp)
+                            }
+                            if (booking != recentBookings.last()) Divider(color = BorderSubtle)
+                        }
+                        SecondaryAction("View all orders", openBookings)
+                    }
+                }
+    
+                AuraCard("Payment history", "Payments recorded against your bookings") {
+                    val recentPayments = payments.sortedByDescending { it.createdAt }
+                    if (recentPayments.isEmpty()) {
+                        Text("Your verified advances, balances and refunds will appear here.", color = SecondaryText.copy(.65f), fontSize = 11.sp)
+                    } else {
+                        recentPayments.forEach { payment ->
+                            val related = bookings.firstOrNull { it.backendId == payment.bookingId }
+                            Column(Modifier.fillMaxWidth().clickable(enabled = related != null) { related?.let(openBooking) }.padding(vertical = 6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(related?.id ?: "Booking payment", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                    Text(money((payment.amountPaise / 100L).toInt()), color = AccentRose, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                Text("${payment.paymentType} · ${payment.method} · ${payment.createdAt.take(10)}", color = SecondaryText.copy(.65f), fontSize = 10.sp)
+                                if (payment.reference.isNotBlank()) Text("Reference: ${payment.reference}", color = SecondaryText.copy(.55f), fontSize = 9.sp)
+                            }
+                            if (payment != recentPayments.last()) Divider(color = BorderSubtle)
+                        }
+                    }
+                }
+                }
             }
         } else {
-            AuraCard("Welcome to Swathi’s Drape Aura", "Create your free membership to enjoy a more personal experience.") {
-                Text("Save your details once and make future bookings easier.", color = SecondaryText.copy(.68f), fontSize = 12.sp)
-                PrimaryAction("Login to avail special benefits", { showMembershipDialog = true })
+            ScreenTitle("My Profile", "Account details and preferences.")
+            AuraCard("Welcome to Swathi’s Drape Aura", "Create your free membership to keep your bookings and payment history together.") {
+                Text("Sign in or register to access your account from another device.", color = SecondaryText.copy(.68f), fontSize = 12.sp)
+                PrimaryAction("Login to avail special benefits", onJoin)
             }
         }
+
         MenuRow("Saved addresses", "Manage home and studio locations", addresses)
         MenuRow("Help & FAQs", onClick = help)
         MenuRow("Cancellation & refund policy", onClick = policy)
         AuraCard("Business access", "For the Swathi’s Drape Aura team") {
-            SecondaryAction("Login as Admin", login)
-            if (workspace == Workspace.STAFF) {
-                Text("Staff preview is restricted to tasks assigned to the signed-in demo staff profile.", color = AccentRose, fontSize = 10.sp)
-                SecondaryAction("Return to staff workspace", { changeWorkspace(Workspace.STAFF) })
-            }
+            if (isAdmin) SecondaryAction("Sign out from Admin", logout, enabled = !saving)
+            else SecondaryAction("Login as Admin", loginAdmin)
         }
-        Text("Guest browsing is available without signing in. Admin and staff role access in this preview is a demo switch; production authentication must be enabled before public release.", color = AccentRose, fontSize = 10.sp)
-    }
-
-    if (showMembershipDialog) {
-        Dialog(onDismissRequest = { showMembershipDialog = false }) {
-            Surface(shape = RoundedCornerShape(28.dp), color = SurfaceCard, tonalElevation = 4.dp, shadowElevation = 10.dp) {
-                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Become a member", color = PrimaryText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                            Text("A little detail is all we need to get started.", color = SecondaryText.copy(.62f), fontSize = 11.sp)
-                        }
-                        IconButton(onClick = { showMembershipDialog = false }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = AccentRose)
-                        }
-                    }
-                    OutlinedTextField(
-                        value = memberName,
-                        onValueChange = { memberName = it.take(60) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Your name") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Champagne,
-                            focusedLabelColor = Champagne,
-                            unfocusedBorderColor = BorderSubtle,
-                            unfocusedLabelColor = SecondaryText,
-                            cursorColor = Champagne,
-                            focusedTextColor = PrimaryText,
-                            unfocusedTextColor = PrimaryText,
-                            focusedContainerColor = SurfaceRaised,
-                            unfocusedContainerColor = SurfaceRaised
-                        )
-                    )
-                    OutlinedTextField(
-                        value = memberPhone,
-                        onValueChange = { input -> memberPhone = input.filter { it.isDigit() }.take(10) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("10-digit mobile number") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Champagne,
-                            focusedLabelColor = Champagne,
-                            unfocusedBorderColor = BorderSubtle,
-                            unfocusedLabelColor = SecondaryText,
-                            cursorColor = Champagne,
-                            focusedTextColor = PrimaryText,
-                            unfocusedTextColor = PrimaryText,
-                            focusedContainerColor = SurfaceRaised,
-                            unfocusedContainerColor = SurfaceRaised
-                        )
-                    )
-                    Text(
-                        if (memberName.isNotBlank() && memberName.trim().length < 3) "Please enter at least 3 characters for your name."
-                        else if (memberPhone.isNotEmpty() && memberPhone.length < 10) "Enter all 10 digits of your mobile number."
-                        else "Your details will be used to personalise your booking experience.",
-                        color = SecondaryText.copy(.58f),
-                        fontSize = 10.sp
-                    )
-                    PrimaryAction(
-                        "Become a Member",
-                        { onJoin(memberName.trim(), memberPhone); showMembershipDialog = false },
-                        Modifier.fillMaxWidth(),
-                        enabled = canBecomeMember
-                    )
-                    SecondaryAction("I’ll pass this time", { showMembershipDialog = false }, Modifier.fillMaxWidth())
-                }
-            }
-        }
+        Text("Your personal information and customer records are managed by Supabase.", color = SecondaryText.copy(.55f), fontSize = 10.sp)
     }
 }
+
 @Composable private fun AddressesScreen(addresses: List<String>, current: String, onCurrent: (String) -> Unit, save: () -> Unit, continueToLocation: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Saved Addresses", "Choose or update a service location.")
@@ -1446,7 +2709,6 @@ private fun galleryAssetId(index: Int): String = listOf(
             if (booking.status == "Advance Verified – Confirmed") PrimaryAction("Assign staff", onStaffAssign)
             if (booking.status == "Completed – Awaiting Balance") Text("Record remaining balance in Payment Ledger.", color = AccentRose, fontSize = 11.sp)
         }
-        if (workspace == Workspace.STAFF) Text("Staff workspace contains only information for currently assigned appointments.", fontSize = 11.sp, color = AccentRose)
         TextButton(onClick = onTrack) { Text("Refresh timeline", color = AccentRose) }
     }
 }
@@ -1461,22 +2723,33 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 }
 @Composable private fun ReceiptScreen(b: PreviewBooking) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        ScreenTitle("Booking Receipt", b.id, "DEMO RECEIPT")
+        ScreenTitle("Payment Summary", b.id, "NON-TAX SUMMARY")
         AuraCard("Swathi’s Drape Aura") { Text("Service receipt · ${b.date}", color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("Customer: ${b.customer}", color = PrimaryText, fontWeight = FontWeight.Bold); Text("Appointment: ${b.slot} · ${b.location}", color = SecondaryText, fontSize = 11.sp) }
         AuraCard("Itemised services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", money(it.service.price)) }; PriceRow("Subtotal", money(b.subtotal)); PriceRow("Travel charges", money(b.travel)); if (b.discount > 0) PriceRow("Discount", "−${money(b.discount)}"); PriceRow("Total booking value", money(b.total), true) }
-        AuraCard("Payment record") { PriceRow("Advance verified", money(if (b.status.contains("Advance Verified") || b.balanceSettled || b.staffStep > 0) b.advance else 0)); PriceRow("Balance received", money(b.balanceCollected)); PriceRow("Balance method", b.balanceMethod.ifBlank { "Not recorded" }); PriceRow("Refund recorded", money(b.refund)); PriceRow("Booking status", b.status, true) }
-        Text("Illustrative receipt for design preview only. No tax invoice or legal receipt is generated.", color = AccentRose, fontSize = 10.sp)
+        AuraCard("Payment record") { PriceRow("Advance verified", money(b.advanceCollected)); PriceRow("Balance received", money(b.balanceCollected)); PriceRow("Balance method", b.balanceMethod.ifBlank { "Not recorded" }); PriceRow("Refund recorded", money(b.refund)); PriceRow("Booking status", b.status, true) }
+        Text("Payment summary from recorded Supabase transactions. This is not a GST/tax invoice.", color = SecondaryText.copy(.7f), fontSize = 10.sp)
     }
 }
 
-@Composable private fun UpiPaymentScreen(b: PreviewBooking, submitUtr: () -> Unit) {
+@Composable private fun UpiPaymentScreen(b: PreviewBooking, upiId: String, submitUtr: () -> Unit) {
+    val hasConfiguredUpi = upiId.isNotBlank() && !upiId.equals("UPI details to be confirmed", ignoreCase = true)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Pay Advance", "Booking ${b.id}")
-        AuraCard("20% advance payment") { Text(money(b.advance), fontSize = 30.sp, color = PrimaryText, fontWeight = FontWeight.Bold); Text("Total booking value: ${money(b.total)}", color = SecondaryText.copy(.65f), fontSize = 11.sp) }
-        Box(Modifier.size(190.dp).clip(RoundedCornerShape(15.dp)).background(Color.White).border(1.dp, Champagne, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.QrCode2, null, tint = QrInk, modifier = Modifier.size(105.dp)); Text("DEMO QR", color = QrInk, fontWeight = FontWeight.Bold) } }
-        Text("Demo UPI reference only — do not make a real payment from this preview.", color = AccentRose, fontSize = 11.sp, textAlign = TextAlign.Center)
-        Text("UPI ID: ${"swathisdrapeaura.demo@upi"}", color = PrimaryText, fontWeight = FontWeight.Bold)
-        PrimaryAction("I have paid — submit UTR", submitUtr)
+        AuraCard("20% advance payment") {
+            Text(money(b.advance), fontSize = 30.sp, color = PrimaryText, fontWeight = FontWeight.Bold)
+            Text("Total booking value: ${money(b.total)}", color = SecondaryText.copy(.65f), fontSize = 11.sp)
+        }
+        AuraCard("UPI payment details") {
+            if (hasConfiguredUpi) {
+                Text("UPI ID", color = SecondaryText, fontSize = 10.sp)
+                Text(upiId, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Open your preferred UPI app, pay the advance amount shown above, then enter the transaction reference on the next screen.", color = SecondaryText.copy(.72f), fontSize = 11.sp)
+            } else {
+                Text("UPI payment is not configured yet. Please contact Swathi before transferring any money.", color = AccentRose, fontSize = 11.sp)
+            }
+        }
+        Text("Payment is not automatically collected or verified by this app. Your UTR will be reviewed by Admin.", color = SecondaryText.copy(.7f), fontSize = 10.sp, textAlign = TextAlign.Center)
+        PrimaryAction("I have paid — submit UTR", submitUtr, enabled = hasConfiguredUpi)
     }
 }
 @Composable private fun UtrScreen(utr: String, onUtr: (String) -> Unit, photoAttached: Boolean, onPhoto: (Uri) -> Unit, submit: () -> Unit) {
@@ -1513,9 +2786,9 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     navigate: (Page) -> Unit, open: (PreviewBooking) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        ScreenTitle("Admin Dashboard", "Business performance at a glance · 01–31 Dec 2026", "DEMO")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Total Revenue", money(revenue), Modifier.weight(1f), "+18.4%"); MetricCard("Total Expenses", money(expenses), Modifier.weight(1f), "+12.5%") }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Net Operating Profit", money(profit), Modifier.weight(1f), "Demo calculation"); MetricCard("Outstanding Balance", money(outstanding), Modifier.weight(1f)) }
+        ScreenTitle("Admin Dashboard", "Live bookings, payments and business operations", "LIVE DATA")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Total Revenue", money(revenue), Modifier.weight(1f)); MetricCard("Total Expenses", money(expenses), Modifier.weight(1f)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Net Operating Profit", money(profit), Modifier.weight(1f)); MetricCard("Outstanding Balance", money(outstanding), Modifier.weight(1f)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Cash Recorded", money(collected), Modifier.weight(1f)); MetricCard("Bookings", bookings.size.toString(), Modifier.weight(1f)) }
         AuraCard("Booking approvals", "Requests that need owner attention") {
             val requests = bookings.filter { it.status == "Request Submitted" }
@@ -1545,30 +2818,48 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         }
     }
 }
-@Composable private fun AdminBookingDetailScreen(b: PreviewBooking, staff: List<String>, approve: () -> Unit, reject: () -> Unit, assign: () -> Unit, cancellation: () -> Unit, reschedule: () -> Unit, verifyPayment: () -> Unit) {
+@Composable private fun AdminBookingDetailScreen(b: PreviewBooking, staff: List<String>, approve: () -> Unit, reject: () -> Unit, assign: () -> Unit, cancellation: () -> Unit, reschedule: () -> Unit, verifyPayment: () -> Unit, startService: () -> Unit, completeService: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         ScreenTitle("Booking Approval", b.id)
         AuraCard("Customer & appointment") { Text(b.customer, color = PrimaryText, fontWeight = FontWeight.Bold); Text(b.phone, color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("${b.date} · ${b.slot}", color = SecondaryText); Text("${b.location} · ${b.address}", color = SecondaryText.copy(.65f), fontSize = 11.sp); Text("Instructions: ${b.instructions.ifBlank { "None" }}", fontSize = 11.sp) }
         AuraCard("Requested services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", money(it.service.price)) }; Divider(); PriceRow("Subtotal", money(b.subtotal)); PriceRow("Travel", money(b.travel)); PriceRow("Total", money(b.total), true); PriceRow("Advance due (20%)", money(b.advance)) }
-        AuraCard("Staff availability") { staff.forEach { Text("•  $it · demo staff profile", color = SecondaryText, fontSize = 11.sp) } }
+        AuraCard("Team availability") { if (staff.isEmpty()) Text("No team members configured yet.", color = SecondaryText, fontSize = 11.sp) else staff.forEach { Text("•  $it", color = SecondaryText, fontSize = 11.sp) } }
         if (b.status == "Request Submitted") { PrimaryAction("Approve booking", approve); SecondaryAction("Reject booking", reject) }
         if (b.status == "UTR Submitted – Awaiting Verification") PrimaryAction("Verify submitted UTR", verifyPayment)
         if (b.status.contains("Confirmed") || b.status == "Assigned") PrimaryAction("Assign / Reassign staff", assign)
+        if (b.status == "Assigned") PrimaryAction("Mark service started", startService)
+        if (b.status == "Assigned" || b.status == "In Progress") PrimaryAction("Mark service completed", completeService)
         if (b.status == "Cancellation Requested") PrimaryAction("Review cancellation request", cancellation)
         if (b.status == "Reschedule Requested") PrimaryAction("Review reschedule request", reschedule)
         Text("Approval does not collect payment. Customer must submit UTR and admin must verify it manually.", color = AccentRose, fontSize = 11.sp)
     }
 }
 @Composable private fun CalendarAvailabilityScreen(bookings: List<PreviewBooking>, capacity: Int, onCapacity: (Int) -> Unit, open: (PreviewBooking) -> Unit) {
+    val activeBookings = bookings.filter { it.status !in listOf("Rejected", "Cancelled", "Cancelled – Refund Processed", "Refund Pending") }
+    val byDate = activeBookings.groupBy { it.date }.entries.sortedBy { (date, _) ->
+        runCatching { toIsoBookingDate(date) }.getOrDefault(date)
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        ScreenTitle("Calendar & Availability", "Review appointment load and configure daily slot capacity.")
-        AuraCard("Daily capacity") { Text("Current capacity: $capacity appointments per slot", color = PrimaryText, fontWeight = FontWeight.Bold); Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }; Text("$capacity", fontSize = 20.sp, color = PrimaryText, fontWeight = FontWeight.Bold); OutlinedButton(onClick = { onCapacity(capacity + 1) }) { Text("+") } } }
-        AuraCard("December 2026", "Demo calendar view") { listOf("18 Dec", "19 Dec", "20 Dec", "21 Dec", "22 Dec", "23 Dec", "24 Dec").chunked(4).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { day -> Surface(color = SelectedSurface, shape = RoundedCornerShape(9.dp)) { Text(day, color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, modifier = Modifier.padding(10.dp)) } } } } }
-        AuraCard("Scheduled appointments") {
-            bookings.sortedBy { it.date }.forEach { b -> MenuRow("${b.date} · ${b.slot}", "${b.customer} · ${b.status}", { open(b) }, b.staff) }
-            if (bookings.isEmpty()) EmptyScreen("No bookings scheduled")
+        ScreenTitle("Calendar & Availability", "Live appointments and server-enforced time-slot capacity.")
+        AuraCard("Capacity per time slot") {
+            Text("Current capacity: $capacity appointments per slot", color = PrimaryText, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }
+                Text("$capacity", fontSize = 20.sp, color = PrimaryText, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = { onCapacity((capacity + 1).coerceAtMost(50)) }) { Text("+") }
+            }
         }
-        Text("Blocked-date management is represented in the availability workflow; server-side slot holds are pending backend integration.", color = AccentRose, fontSize = 10.sp)
+        AuraCard("Scheduled appointments", "Grouped by the live booking date") {
+            if (byDate.isEmpty()) EmptyScreen("No bookings scheduled")
+            byDate.forEach { (date, daily) ->
+                Text("${date} · ${daily.size} booking(s)", color = PrimaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                daily.sortedBy { it.slot }.forEach { booking ->
+                    MenuRow("${booking.slot} · ${booking.customer}", booking.status, { open(booking) }, booking.staff)
+                }
+                Divider(color = BorderSubtle.copy(.55f))
+            }
+        }
+        Text("The server checks capacity when a customer books or Admin approves a reschedule. Changes made here are saved to Supabase.", color = SecondaryText.copy(.7f), fontSize = 10.sp)
     }
 }
 @Composable private fun StaffAssignmentScreen(b: PreviewBooking, staff: List<PreviewStaff>, assign: (String) -> Unit, back: () -> Unit) {
@@ -1589,20 +2880,35 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
         pending.forEach { b -> AuraCard(b.id, "${b.customer} · ${b.date}") { StatusPill(b.status); Text("UTR: ${b.utr}", color = PrimaryText, fontWeight = FontWeight.Bold); PriceRow("Claimed advance", money(b.advance)); Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { OutlinedButton(onClick = { open(b) }, modifier = Modifier.weight(1f)) { Text("Details", fontSize = 10.sp) }; Button(onClick = { verify(b) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Champagne, contentColor = OnChampagne)) { Text("Verify", fontSize = 10.sp) } }; TextButton(onClick = { reject(b) }) { Text("Reject UTR / request correction", color = AccentRose) } } }
     }
 }
-@Composable private fun PaymentLedgerScreen(bookings: List<PreviewBooking>, method: String, onMethod: (String) -> Unit, settle: (PreviewBooking, String) -> Unit) {
+@Composable private fun PaymentLedgerScreen(bookings: List<PreviewBooking>, payments: List<RemotePayment>, method: String, onMethod: (String) -> Unit, settle: (PreviewBooking, String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Payment Ledger", "Separate booking value, advance, balance, refunds and collected cash.")
         AuraCard("Balance settlement method") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Cash", "UPI").forEach { FilterChip(selected = method == it, onClick = { onMethod(it) }, label = { Text(it) }) } }
             Text("The customer pays the remaining balance directly to Swathi. Admin records the received amount here.", color = SecondaryText.copy(.65f), fontSize = 10.sp)
         }
-        val verified = bookings.filter { it.status.contains("Advance Verified") || it.status == "Assigned" || it.status in listOf("Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled") }
+        val verified = bookings.filter { it.status.contains("Advance Verified") || it.status == "Assigned" || it.status in listOf("In Progress", "Completed – Awaiting Balance", "Completed – Balance Settled") }
         verified.forEach { b -> AuraCard(b.id, b.customer) {
-            PriceRow("Booking value", money(b.total)); PriceRow("Advance received", money(b.advance)); PriceRow("Balance due", money(if (b.balanceSettled) 0 else b.balance))
+            PriceRow("Booking value", money(b.total))
+            PriceRow("Advance received", money(b.advance))
+            PriceRow("Balance due", money(if (b.balanceSettled) 0 else b.balance))
             if (!b.balanceSettled && b.status == "Completed – Awaiting Balance") PrimaryAction("Record balance settlement", { settle(b, method) })
             else if (b.balanceSettled) { StatusPill("Balance Settled · ${b.balanceMethod}"); PriceRow("Balance received", money(b.balanceCollected), true) }
             else StatusPill("Awaiting service completion")
         } }
+        AuraCard("Verified transaction history", "Advance, balance and refund entries recorded by Admin") {
+            if (payments.isEmpty()) EmptyScreen("No payment transactions recorded yet")
+            payments.take(100).forEach { payment ->
+                val booking = bookings.firstOrNull { it.backendId == payment.bookingId }
+                PriceRow(
+                    "${payment.paymentType} · ${booking?.id ?: payment.bookingId.take(8)}",
+                    money((payment.amountPaise / 100L).toInt())
+                )
+                Text("${payment.method} · ${payment.createdAt}", color = SecondaryText.copy(.6f), fontSize = 9.sp)
+                if (payment.reference.isNotBlank()) Text("Reference: ${payment.reference}", color = SecondaryText, fontSize = 10.sp)
+                Divider(color = BorderSubtle.copy(.4f))
+            }
+        }
         Text("Cash / UPI balance settlement is recorded by Admin. Staff cannot view or collect financial information.", color = AccentRose, fontSize = 10.sp)
     }
 }
@@ -1694,26 +3000,102 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 @Composable private fun ServiceAdminScreen(
     services: List<BoutiqueService>, newName: String, onName: (String) -> Unit,
     newPrice: String, onPrice: (String) -> Unit, add: () -> Unit,
-    toggle: (Int) -> Unit, setName: (Int, String) -> Unit, setPrice: (Int, Int) -> Unit
+    toggle: (Int) -> Unit,
+    move: (Int, Int) -> Unit,
+    saveChanges: (Int, String, Int) -> Unit,
+    isLoading: Boolean, isSaving: Boolean, loadError: String, refresh: () -> Unit
 ) {
+    var pendingDelete by remember { mutableStateOf<BoutiqueService?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Services & Pricing", "Manage the customer catalogue, display names and service prices.")
-        AuraCard("Add service") { FormField(newName, onName, "Service name"); FormField(newPrice, onPrice, "Price in ₹", numeric = true); PrimaryAction("Add service", add) }
-        services.forEach { service ->
+        AuraCard("Add service") {
+            FormField(newName, onName, "Service name")
+            FormField(newPrice, onPrice, "Price in ₹", numeric = true)
+            PrimaryAction(
+                if (isSaving) "Saving service…" else "Add service",
+                add,
+                enabled = !isSaving && newName.isNotBlank() && (newPrice.toIntOrNull()?.let { it >= 0 } == true)
+            )
+        }
+        if (loadError.isNotBlank()) {
+            AuraCard("Service catalogue unavailable") {
+                Text(loadError, color = SecondaryText, fontSize = 11.sp)
+                PrimaryAction("Retry loading services", refresh)
+            }
+        }
+        if (isLoading && services.isEmpty()) {
+            AuraCard("Loading services") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = AccentRose)
+                    Text("Connecting to the live service catalogue…", color = SecondaryText, fontSize = 11.sp)
+                }
+            }
+        } else if (services.isEmpty() && loadError.isBlank()) {
+            AuraCard("No services added yet") {
+                Text("Add the first service above. It will appear in the customer-facing Our Services section after saving.", color = SecondaryText, fontSize = 11.sp)
+                PrimaryAction("Refresh catalogue", refresh)
+            }
+        }
+        services.forEachIndexed { index, service ->
             var editName by remember(service.id, service.name) { mutableStateOf(service.name) }
             var editPrice by remember(service.id, service.price) { mutableStateOf(service.price.toString()) }
             AuraCard(service.name, service.category) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text(money(service.price), color = PrimaryText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); StatusPill(if (service.active) "Active" else "Inactive") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(money(service.price), color = PrimaryText, fontWeight = FontWeight.Bold)
+                        StatusPill(if (service.active) "Published" else "Hidden")
+                    }
+                    IconButton(onClick = { move(service.id, -1) }, enabled = !isSaving && index > 0) {
+                        Icon(Icons.Default.ArrowUpward, "Move service up", tint = if (index > 0) AccentRose else SecondaryText.copy(.3f))
+                    }
+                    IconButton(onClick = { move(service.id, 1) }, enabled = !isSaving && index < services.lastIndex) {
+                        Icon(Icons.Default.ArrowDownward, "Move service down", tint = if (index < services.lastIndex) AccentRose else SecondaryText.copy(.3f))
+                    }
+                }
                 FormField(editName, { editName = it }, "Service display name")
                 FormField(editPrice, { editPrice = it }, "Service price in ₹", numeric = true)
-                PrimaryAction("Save service changes", {
-                    if (editName.isNotBlank()) setName(service.id, editName)
-                    editPrice.toIntOrNull()?.takeIf { it >= 0 }?.let { setPrice(service.id, it) }
-                })
+                val parsedPrice = editPrice.toIntOrNull()
+                val validServiceChanges = editName.isNotBlank() && parsedPrice != null && parsedPrice >= 0
+                PrimaryAction(
+                    if (isSaving) "Saving service…" else "Save service changes",
+                    { parsedPrice?.let { saveChanges(service.id, editName.trim(), it) } },
+                    enabled = validServiceChanges && !isSaving
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(onClick = { toggle(service.id) }, modifier = Modifier.weight(1f)) { Text(if (service.active) "Disable service" else "Enable service", fontSize = 10.sp) }
+                    SecondaryAction(
+                        if (service.active) "Hide from customers" else "Publish to customers",
+                        onClick = {
+                            if (service.active) pendingDelete = service else toggle(service.id)
+                        },
+                        modifier = Modifier.weight(1f),
+                        enabled = !isSaving
+                    )
                 }
-                Text("Disabling removes this service from the customer catalogue without deleting existing booking snapshots.", color = SecondaryText.copy(.58f), fontSize = 9.sp)
+                Text(
+                    "Hidden services disappear from customer selection. Existing bookings keep their saved service details.",
+                    color = SecondaryText.copy(.58f), fontSize = 9.sp
+                )
+            }
+            if (pendingDelete?.id == service.id) {
+                AlertDialog(
+                    onDismissRequest = { pendingDelete = null },
+                    title = { Text("Hide ${service.name}?") },
+                    text = {
+                        Text("This service will be hidden from customers. Existing bookings and their prices will remain unchanged.")
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                toggle(service.id)
+                                pendingDelete = null
+                            },
+                            enabled = !isSaving
+                        ) { Text("Hide service", color = AccentRose) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                    }
+                )
             }
         }
     }
@@ -1775,7 +3157,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 FormField(promoHeadline, onPromoHeadline, "Banner headline")
                 FormField(promoCaption, onPromoCaption, "Banner caption", multiline = true)
                 PrimaryAction("Publish banner to customer home", save)
-                Text("The headline and caption update the customer home hero banner in this demo session.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
+                Text("Published headline and caption are loaded from the Supabase content backend.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
             }
             "Gallery" -> AuraCard("Work gallery & before / after") {
                 FormField(entryTitle, { entryTitle = it }, "Gallery item title")
@@ -1796,7 +3178,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
                 faqs.forEachIndexed { i, item -> MenuRow(item.question, item.answer, { faqs.removeAt(i); save() }, "REMOVE") }
             }
         }
-        Text("Content edits are shared across customer screens for this local demo session. Firebase publishing and cloud image uploads are not connected.", color = AccentRose, fontSize = 10.sp)
+        Text("Text content is saved to Supabase. Portfolio photos continue to load from the existing media backend.", color = SecondaryText.copy(.65f), fontSize = 10.sp)
     }
 }
 @Composable private fun StaffAdminScreen(staff: List<PreviewStaff>, newName: String, onName: (String) -> Unit, add: () -> Unit, toggle: (Int) -> Unit, toggleLeave: (Int) -> Unit, assignment: () -> Unit) {
@@ -1811,27 +3193,30 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
             }
         } }
         PrimaryAction("Assign or reassign booking", assignment)
-        Text("Staff demo roles do not have access to financial, refund, customer CRM or business settings screens.", color = AccentRose, fontSize = 10.sp)
+        Text("Team availability and booking assignment are managed here by the Owner Admin. No separate Staff login is enabled.", color = AccentRose, fontSize = 10.sp)
     }
 }
 @Composable private fun ReportsScreen(bookings: List<PreviewBooking>, revenue: Int, collected: Int, outstanding: Int, expenses: Int, profit: Int, export: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenTitle("Reports & Exports", "Operational summaries and finance reports · demo records")
+        ScreenTitle("Reports & Exports", "Operational summaries from the current business records")
         listOf("Total booking value" to money(bookings.sumOf { it.total }), "Completed revenue" to money(revenue), "Advance collected" to money(collected), "Outstanding balance" to money(outstanding), "Operating expenses" to money(expenses), "Operating result" to money(profit)).forEach { (a, b) -> AuraCard(a) { Text(b, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 20.sp) } }
         PrimaryAction("Export CSV (demo)", export)
     }
 }
-@Composable private fun SettingsScreen(upi: String, onUpi: (String) -> Unit, support: String, onSupport: (String) -> Unit, capacity: Int, onCapacity: (Int) -> Unit, travelCharge: Int, onTravelCharge: (Int) -> Unit, policy: () -> Unit) {
+@Composable private fun SettingsScreen(upi: String, onUpi: (String) -> Unit, support: String, onSupport: (String) -> Unit, capacity: Int, onCapacity: (Int) -> Unit, travelCharge: Int, onTravelCharge: (Int) -> Unit, saveDetails: () -> Unit, policy: () -> Unit) {
     var travelInput by remember(travelCharge) { mutableStateOf(travelCharge.toString()) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenTitle("Business Settings", "Configurable business policies and operating preferences.")
         AuraCard("Payment settings") { FormField(upi, onUpi, "UPI ID / payment instructions"); Text("Do not use demo payment details for real transactions.", color = AccentRose, fontSize = 10.sp) }
-        AuraCard("Support details") { FormField(support, onSupport, "Customer support number") }
+        AuraCard("Support details") {
+            FormField(support, onSupport, "Customer support number")
+            PrimaryAction("Save payment & support details", saveDetails)
+        }
         AuraCard("Availability") { Text("Default capacity per slot: $capacity", color = PrimaryText, fontWeight = FontWeight.Bold); Row { OutlinedButton(onClick = { onCapacity((capacity - 1).coerceAtLeast(1)) }) { Text("−") }; OutlinedButton(onClick = { onCapacity(capacity + 1) }) { Text("+") } } }
         AuraCard("Travel charges") {
             FormField(travelInput, { travelInput = it }, "Default home-service travel charge in ₹", numeric = true)
             PrimaryAction("Save travel charge", { travelInput.toIntOrNull()?.takeIf { it >= 0 }?.let(onTravelCharge) })
-            Text("The saved demo charge is reflected in the location screen and booking summary. Admin can still review the final amount.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
+            Text("The server-side travel charge is applied automatically to home-service bookings.", color = SecondaryText.copy(.62f), fontSize = 10.sp)
         }
         MenuRow("Cancellation & refund policy", "Review current preview policy", policy)
         listOf("WhatsApp Business provider configuration", "Language: English / Tamil", "Branch management", "Backup and data export", "Privacy and terms").forEach { Text("•  $it · integration / configuration pending", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp)) }
@@ -1839,8 +3224,8 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
 }
 @Composable private fun AuditScreen(events: List<String>) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        ScreenTitle("Audit History", "Recent demo actions and booking-state changes.")
-        events.forEachIndexed { i, e -> AuraCard("${i + 1}. $e", "Preview audit event") { Text("Local demo event · not written to a server", color = SecondaryText.copy(.55f), fontSize = 10.sp) } }
+        ScreenTitle("Audit History", "Recent server-recorded business and booking events.")
+        events.forEachIndexed { i, e -> AuraCard("${i + 1}. $e", "Recorded by Supabase") { Text("Server audit event", color = SecondaryText.copy(.55f), fontSize = 10.sp) } }
     }
 }
 @Composable private fun AdminMoreScreen(navigate: (Page) -> Unit) {
@@ -1850,39 +3235,6 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     }
 }
 
-@Composable private fun StaffDashboard(bookings: List<PreviewBooking>, open: (PreviewBooking) -> Unit, tasks: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenTitle("Today’s Appointments", "Welcome, team member. Only assigned appointments are visible.", "STAFF")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MetricCard("Assigned", bookings.size.toString(), Modifier.weight(1f)); MetricCard("In progress", bookings.count { it.status in listOf("Travelling", "Arrived", "In Progress") }.toString(), Modifier.weight(1f)) }
-        bookings.forEach { BookingCard(it) { open(it) } }
-        PrimaryAction("View all my tasks", tasks)
-        Text("No payments, refunds, revenue, CRM or business settings are exposed in staff workspace.", color = AccentRose, fontSize = 10.sp)
-    }
-}
-@Composable private fun StaffTasksScreen(bookings: List<PreviewBooking>, open: (PreviewBooking) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        ScreenTitle("My Assigned Tasks", "Appointments currently assigned to your staff profile.")
-        bookings.forEach { BookingCard(it) { open(it) } }
-        if (bookings.isEmpty()) EmptyScreen("No current assignments")
-    }
-}
-@Composable private fun StaffTaskDetailScreen(b: PreviewBooking, note: String, onNote: (String) -> Unit, saveNote: (String) -> Unit, update: (Int) -> Unit, attachPhoto: (Uri) -> Unit, photoAttached: Boolean) {
-    val context = LocalContext.current
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) attachPhoto(uri) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenTitle("Appointment Details", b.id, "ASSIGNED")
-        AuraCard("Customer & location") { Text(b.customer, color = PrimaryText, fontWeight = FontWeight.Bold); Text(b.phone, color = SecondaryText.copy(.6f), fontSize = 11.sp); Text("${b.date} · ${b.slot}", color = SecondaryText); Text(b.address, color = SecondaryText.copy(.7f), fontSize = 11.sp); SecondaryAction("Open navigation", { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(b.address)}"))) }); SecondaryAction("Call customer", { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${b.phone}"))) }) }
-        AuraCard("Services") { b.lines.forEach { PriceRow("${it.saree} · ${it.service.name}", "Included") } }
-        AuraCard("Staff notes") { FormField(note, onNote, "Internal task note", multiline = true); SecondaryAction("Save task note", { saveNote(note) }); if (b.staffNotes.isNotBlank()) Text("Saved note: ${b.staffNotes}", color = SecondaryText.copy(.65f), fontSize = 10.sp) }
-        AuraCard("Task progress") {
-            val steps = listOf("Assigned", "Accepted", "Travelling", "Arrived", "In Progress", "Completed – Awaiting Balance")
-            steps.forEachIndexed { i, name -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (i <= b.staffStep) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (i <= b.staffStep) Success else BorderSubtle); Spacer(Modifier.width(7.dp)); Text(name, color = SecondaryText, fontSize = 12.sp) } }
-            val next = (b.staffStep + 1).coerceAtMost(steps.lastIndex)
-            PrimaryAction(if (b.staffStep >= steps.lastIndex) "Task completed" else "Mark ${steps[next]}", { update(next) }, enabled = b.staffStep < steps.lastIndex)
-        }
-        AuraCard("Completion") { SecondaryAction("Add completion photo", { photoPicker.launch("image/*") }); if (photoAttached) StatusPill("Photo attached") else Text("No completion photo selected.", color = SecondaryText.copy(.6f), fontSize = 10.sp); Text("Photo selection is local preview only; upload storage will be connected with Firebase.", color = SecondaryText.copy(.6f), fontSize = 10.sp) }
-    }
-}
 
 @Composable private fun BusinessIntelligenceScreen(
     active: String, onActive: (String) -> Unit, dateRange: String, onDateRange: (String) -> Unit,
@@ -2054,7 +3406,7 @@ private fun timelinePosition(b: PreviewBooking): Int = when {
     val artworkId = listOf("photo_hero", "photo_bridal", "photo_promo", "photo_saree_detail")[index % 4]
     AuraCard(name) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            GitHubMediaImage(collection = MediaCollection.EDITORIAL, assetId = artworkId, contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)))
+            PublishedMediaImage(collection = MediaCollection.EDITORIAL, assetId = artworkId, contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(bookings, color = SecondaryText.copy(.68f), fontSize = 10.sp); Text(revenue, color = PrimaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp); ProgressLine("Performance index", (92f - index * 8).coerceAtLeast(35f)) }
         }
     }

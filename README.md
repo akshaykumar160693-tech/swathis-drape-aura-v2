@@ -5,7 +5,7 @@
 **Stack:** Kotlin · Jetpack Compose · Material 3  
 **Build:** Android Gradle Plugin 8.9.2 · Gradle 8.11.1 wrapper · compile/target SDK 35 · min SDK 26
 
-This repository contains a single-APK Android **design and workflow preview** for the approved Swathi's Drape Aura screens. It uses local illustrative data so the customer, admin, staff and BI journeys can be explored without waiting for Firebase or WhatsApp credentials.
+This repository contains the approved single-APK Android application screens with a Supabase-connected customer and Admin workflow. Customer guest sessions, profiles, saved addresses, bookings, UTR submissions, approvals, payment ledger, team assignments, expenses, services, offers, homepage text content, business settings and audit history use the existing Supabase project. BI charts remain illustrative until their data queries are completed.
 
 The approved design boards supplied by the owner are retained unchanged in `design-reference/approved-originals/`. They are the visual acceptance references, not live data sources.
 
@@ -13,15 +13,11 @@ The approved design boards supplied by the owner are retained unchanged in `desi
 
 ### Customer workspace
 
-Splash, onboarding, simulated phone login / guest entry, home with a five-slide auto-advancing carousel, service catalogue with sample saree imagery, search and categories, service detail, style discovery, image-led sample gallery, configurable local offers, FAQ, wishlist, profile, saved addresses, multi-saree booking cart, date and slot selection, home/studio location, address and instructions, offer selection and itemised booking summary, policy acceptance, request submission, booking history and details, approval state, demo UPI instructions, UTR submission with optional local image picker, timeline, cancellation request, reschedule request, feedback and rating.
+Splash, onboarding and guest entry, home with published carousel/banner text, service catalogue and offers, service detail, style discovery, portfolio gallery, FAQ, wishlist, Supabase-backed profile and saved addresses, multi-saree booking cart, date and slot selection, home/studio location, address and instructions, offer selection and server-priced booking summary, request submission, booking history and details, Admin approval, configured UPI instructions, UTR submission (screenshot selection remains local-only), timeline, cancellation/reschedule requests, feedback and rating.
 
 ### Owner / Admin workspace
 
-Dashboard, booking list and filters, booking detail, approve/reject, calendar and slot capacity, staff assignment/reassignment, UTR verification/rejection, payment ledger and Cash/UPI balance settlement, refund review and recording, expenses add/edit/delete, category/date/vendor/payment method/recurring flag/receipt picker and Paid/Pending status, customer directory and history, services/pricing add/adjust/enable, discount-configurable offers, editable five-slide carousel, local banner/gallery/testimonial/FAQ content lists, staff create/activate/leave availability, booking CSV file export, reports, BI, settings and audit history.
-
-### Staff workspace
-
-Staff dashboard, assigned task list, assigned appointment detail, customer contact, address navigation, accepted/travelling/arrived/in-progress/completed progression, completion photo picker and schedule. The staff preview does not display payment, revenue, refunds, expense or CRM details.
+Supabase-backed dashboard, booking list and filters, booking detail, approve/reject, live appointment calendar and slot capacity, staff assignment/reassignment, service start/completion, UTR verification/rejection, payment ledger and Cash/UPI balance settlement, cancellation/reschedule review and refund recording, expenses add/edit/delete, customer directory and history, services/pricing add/adjust/enable, discount-configurable offers, editable carousel/banner/gallery/testimonial/FAQ copy, staff create/activate/leave availability, booking CSV export, reports, BI, settings and server audit history. Receipt images and expense receipt uploads remain local-only.
 
 ### Business Intelligence
 
@@ -29,22 +25,20 @@ Overview, Revenue, Bookings, Services, Customers, Marketing, Staff, Expenses, Fo
 
 ## Demo journeys to try
 
-Open `PREVIEW_GUIDE.md` for a click-by-click walkthrough. A ready-to-use customer booking (`SDA-2026-0848`) is seeded in **Approved – Awaiting Advance** so you can try the advance/UTR flow immediately. An admin UTR-verification example (`SDA-2026-0841`), an admin request awaiting approval (`SDA-2026-0845`) and a staff-assigned appointment (`SDA-2026-0847`) are also seeded.
-
-All demo state lives in Compose memory. Changes are lost when the app process is stopped or the app is reinstalled.
+Open `PREVIEW_GUIDE.md` for a click-by-click tour of the existing layouts. Business data is loaded from Supabase. Guest bookings are attached to an anonymous Auth identity; that identity is not recoverable across app reinstall, data clearing or device changes until customer account linking is implemented.
 
 ## Confirmed service prices in the preview
 
 | Service | Price |
 |---|---:|
 | Bridal Draping | ₹1,200 |
-| Madisar Draping | ₹1,500 |
+| Madisar Draping | ₹1,400 |
 | Bridesmaid Draping | ₹600 |
 | Pre-pleated Saree Draping | ₹500 |
 | Pressed Pleats | ₹500 |
 | Fluffy Pleats | ₹800 |
 
-Home travel charge (₹150) and seeded sample discounts are illustrative demo values. The demo offer editor supports percentage/flat discounts and minimum saree counts. Confirm all values before production use.
+Seeded catalogue prices and home-service travel charge are stored in Supabase (travel default ₹150). Active offers and their minimum-saree/discount rules are read from the database. Confirm final prices, offer dates and travel rules before launch.
 
 ## Build in GitHub Codespaces
 
@@ -56,7 +50,7 @@ chmod +x ./gradlew
 ./gradlew --no-daemon :app:assembleDebug
 ```
 
-The Codespace needs **JDK 17 and Android SDK Platform 35 / Build Tools 35.0.0**. If the SDK is not installed in the Codespace, the included GitHub Actions workflow installs Java 17, Android SDK and Gradle 8.11.1 on `push`, pull request and manual dispatch. Push the project to the repository and open **Actions → Android CI → Run workflow**; download the `swathi-drape-aura-debug-apk` artifact after the workflow succeeds.
+The Codespace needs **JDK 17 and Android SDK Platform 35 / Build Tools 35.0.0**. If the SDK is not installed in the Codespace, the included GitHub Actions workflow installs Java 17, Android SDK and Gradle 8.11.1 on `push`, pull request and manual dispatch. Push the project to the repository and open **Actions → Android CI → Run workflow**; download the `swathi-drape-aura-apks` artifact after the workflow succeeds.
 
 Expected APK path after a successful local build:
 
@@ -66,23 +60,23 @@ This is a **debug APK**, not a signed production release.
 
 ## Important boundaries — read before using
 
-This deliverable is a local-data design/flow preview, **not a production-connected app**:
+This build is partially production-connected. Core operational data and booking/finance workflows use Supabase, but the following boundaries still apply:
 
-- All marketing photography and the in-app business logo load from the public GitHub `media/media.json` manifest and are excluded from the APK. Offline image areas show a neutral placeholder; the launcher icon remains local. Images can be updated from GitHub without releasing a new APK. GitHub raw URLs are suitable for low traffic, not a guaranteed CDN. Booking, payments, most admin data and staff workflows remain local preview data. The broader `functions/` and booking rules are starter scaffolding and need production security review before use. See `FIREBASE_MEDIA_SETUP.md`.
-- The login and role switch are simulation controls. UI role separation is for preview only; it is not server-enforced security.
-- Customer WhatsApp messages are represented in screen copy only. No WhatsApp provider is configured and no message is sent.
-- The UPI ID and QR on the advance screen are explicitly demo placeholders. Do not send money to them.
+- Marketing photography and the in-app business logo are excluded from the APK and load from Supabase Storage through the published media manifest in Supabase Postgres. Supabase is the only runtime media source; the Android app no longer falls back to the GitHub manifest. Offline areas show a neutral placeholder, while the launcher icon remains bundled. Owners can add, publish, reorder or hide images through Admin → Image Management without releasing a new APK. Supabase also stores the authoritative service catalogue, offers, profiles, addresses, bookings, line items, assignments, payments, expenses, text content, business settings and audit events. Trusted Postgres RPCs enforce booking prices, slot-capacity checks and booking/payment status transitions. See `supabase/README.md` and `SUPABASE_MEDIA_SETUP.md`.
+- Admin login supports SMS OTP and password fallback for the same existing Supabase Auth identity. SMS OTP uses Supabase Phone Auth, a six-digit code and a five-minute in-app countdown; password sign-in continues through the protected `admin-phone-password-login` Edge Function using the private mobile alias. Both routes enforce the fixed `media_admins` UUID allowlist. No second Admin account or client-side secret is used. Phone Auth and a configured SMS provider are required for the OTP option; see `ADMIN_AUTH_SETUP.md`.
+- Guest checkout requires Supabase Anonymous Sign-Ins to be enabled. An anonymous guest account cannot be recovered after sign-out, app-data clearing/reinstall or switching devices until account linking/customer recovery is implemented. Enable CAPTCHA/rate-limit protections before public release.
+- Customer UPI details are read from the restricted `get_customer_business_settings()` RPC and must be configured by Admin in Settings. The app does not process or automatically verify funds; UTR claims are manually verified and written to the payment ledger.
 - UTR and completion images are selected locally for the preview; they are not uploaded to Storage.
 - The home, service-detail, gallery and BI-service tiles use small image crops extracted from the owner-provided approved visual boards. These are low-resolution visual placeholders, not original camera photographs. Replace them with the business’s high-resolution portfolio photos before publishing.
 - Playfair Display and Manrope are represented with system serif/sans fallbacks; font files were not supplied.
 - The Compose layouts have been revised to more closely follow the approved boards: editorial serif headings, plum/burgundy shell and system bars, ivory surface, champagne accents, photo-led cards, image-based service rows, a five-slide hero, a revenue line chart, donut charts, a booking funnel and BI service thumbnails. The root hamburger now opens workspace-specific navigation. Admin edits to the banner headline/caption, gallery titles, testimonials and FAQs feed the corresponding customer preview screens. The configured demo travel charge is reflected in the location and booking summary screens. Services can be renamed, repriced, enabled and disabled in the admin preview. Exact pixel equivalence is still not certified: no Android emulator/device screenshot comparison could be run in this environment, and source font files / original photo assets were not supplied.
-- BI figures are fixed sample data from the approved BI board; operational summary figures are calculated from local demo bookings. These are separate datasets and must not be used for accounting.
+- BI charts are fixed illustrative figures from the approved BI board; they are not yet computed from a historical Supabase analytics/event model and must not be used for accounting. Operational booking/payment views load the current Supabase business snapshot.
 - Cancellation time windows and refund percentages are deliberately not hard-coded; the owner must configure the final policy.
-- The expense editor, content editor, service editor, travel-charge setting and booking CSV save path are local-device demo functions; no server persistence is active. No actual payment processing, availability transaction, WhatsApp messaging, Firebase role security, historical BI or production audit persistence is active.
+- Service, offer, staff, booking, UTR, payment ledger, expense records, textual homepage content, slot/travel settings and audit events persist in Supabase. UPI transfer itself is external/manual. Expense receipt and payment screenshot URIs are not uploaded to Storage; portfolio photography still uses the existing media pipeline. BI charts are still sample data and must not be used for accounting. WhatsApp notifications are not configured.
 
 ## Production work still required
 
-Configure Firebase and secure custom claims; connect repositories and Firestore listeners; implement server-validated slot capacity and lifecycle transitions; add WhatsApp Business provider/templates; upload the real brand photos and approved font assets; persist UTR/completion/expense receipt images; complete pixel-level comparison and device QA; expand automated UI/security/end-to-end tests; confirm UPI, travel charges, discounts and cancellation/refund policy; configure release signing and perform a production security review.
+Complete remaining production integrations: WhatsApp Business provider/templates; upload UTR, completion and expense receipt images to Supabase Storage; build historical BI aggregation/forecast queries; finish anonymous guest account linking/recovery; confirm final UPI, travel-charge, offer and cancellation/refund policy values; add full-device UI/security/end-to-end regression tests, pixel-level comparison and original brand photos/fonts; configure release signing and perform a production security review.
 
 ## Design references
 
@@ -94,4 +88,10 @@ Palette: Plum `#380D2E`, Burgundy `#7A2E44`, Champagne `#D5B17D`, Ivory `#F8EFE7
 
 ## Free image management
 
-See [FIREBASE_MEDIA_SETUP.md](FIREBASE_MEDIA_SETUP.md) for the GitHub-hosted image workflow. Firebase Storage is not used for marketing images.
+See [MEDIA_BACKEND_MIGRATION.md](MEDIA_BACKEND_MIGRATION.md) for the earlier GitHub-manifest fallback and current Supabase media pipeline.
+
+## Supabase backend
+
+The existing `swathis-drape-aura-media` project remains the single Supabase project for media and the app backend. The additive operational schema includes profiles, customer addresses, services, offers, staff, bookings, booking items, assignments, payments, expenses, content, business settings and audit events. RLS is enabled on every new public table. See [ADMIN_AUTH_SETUP.md](ADMIN_AUTH_SETUP.md) for Admin authentication setup.
+
+The app uses Supabase Auth for Admin mobile-alias/password login and checks the existing `media_admins` allowlist. `SupabaseBusinessDataSource` supplies live read/query and RPC access for core customer and Admin operations. Guest checkout uses an anonymous Supabase Auth session.

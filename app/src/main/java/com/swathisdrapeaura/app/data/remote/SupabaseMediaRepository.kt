@@ -1,5 +1,6 @@
 package com.swathisdrapeaura.app.data.remote
 
+import com.swathisdrapeaura.app.BuildConfig
 import com.swathisdrapeaura.app.domain.model.MediaAsset
 import com.swathisdrapeaura.app.domain.model.MediaCollection
 import kotlinx.coroutines.Dispatchers
@@ -13,8 +14,7 @@ import java.util.UUID
 
 data class SupabaseMediaSession(
     val accessToken: String,
-    val userId: String,
-    val email: String
+    val userId: String
 )
 
 /**
@@ -23,8 +23,8 @@ data class SupabaseMediaSession(
  * authorized by Postgres and Storage RLS policies.
  */
 object SupabaseMediaRepository {
-    private val baseUrl get() = SupabaseMediaConfig.PROJECT_URL.trimEnd('/')
-    private val apiKey get() = SupabaseMediaConfig.PUBLISHABLE_KEY
+    private val baseUrl get() = BuildConfig.SUPABASE_URL.trimEnd('/')
+    private val apiKey get() = BuildConfig.SUPABASE_PUBLISHABLE_KEY
 
     suspend fun loadPublishedAssets(): List<MediaAsset> = withContext(Dispatchers.IO) {
         val query = "select=id,collection,title,storage_path,source_url,sort_order,published" +
@@ -32,17 +32,6 @@ object SupabaseMediaRepository {
         parseAssets(request("/rest/v1/media_assets?$query", "GET"))
     }
 
-    suspend fun signIn(email: String, password: String): SupabaseMediaSession = withContext(Dispatchers.IO) {
-        require(email.isNotBlank() && password.isNotBlank()) { "Enter your admin email and password." }
-        val body = JSONObject().put("email", email.trim()).put("password", password).toString()
-        val json = JSONObject(request("/auth/v1/token?grant_type=password", "POST", body = body))
-        val user = json.optJSONObject("user") ?: error("Supabase did not return an authenticated user.")
-        SupabaseMediaSession(
-            accessToken = json.getString("access_token"),
-            userId = user.getString("id"),
-            email = user.optString("email", email.trim())
-        )
-    }
 
     suspend fun isMediaAdmin(session: SupabaseMediaSession): Boolean = withContext(Dispatchers.IO) {
         val query = "select=user_id&user_id=eq.${encodeQuery(session.userId)}&limit=1"
@@ -96,7 +85,10 @@ object SupabaseMediaRepository {
                 body = record.toString(),
                 extraHeaders = mapOf("Prefer" to "return=representation")
             )
-            parseAssets(response).firstOrNull() ?: error("Image uploaded, but its media record was not returned.")
+            val saved = parseAssets(response).firstOrNull()
+                ?: error("Image uploaded, but its media record was not returned.")
+            PublishedMediaRepository.invalidateCache()
+            saved
         } catch (error: Throwable) {
             runCatching {
                 request(
@@ -112,13 +104,26 @@ object SupabaseMediaRepository {
 
     suspend fun setPublished(session: SupabaseMediaSession, asset: MediaAsset, published: Boolean) =
         withContext(Dispatchers.IO) {
-            request(
+            val response = request(
                 "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}&collection=eq.${encodeQuery(asset.collection.key)}",
                 "PATCH",
                 bearer = session.accessToken,
                 body = JSONObject().put("published", published).toString(),
-                extraHeaders = mapOf("Prefer" to "return=minimal")
+                extraHeaders = mapOf("Prefer" to "return=representation")
             )
+            val rows = JSONArray(response)
+            check(rows.length() == 1) {
+                "The image was not updated. Verify Admin access and refresh the media list."
+            }
+            val saved = rows.getJSONObject(0)
+            check(
+                saved.optString("id") == asset.id &&
+                    saved.optString("collection") == asset.collection.key &&
+                    saved.optBoolean("published", !published) == published
+            ) {
+                "Supabase did not confirm the requested visibility change. Refresh the collection and try again."
+            }
+            PublishedMediaRepository.invalidateCache()
         }
 
     suspend fun updateSortOrder(session: SupabaseMediaSession, asset: MediaAsset, sortOrder: Int) =
@@ -132,17 +137,49 @@ object SupabaseMediaRepository {
             )
         }
 
+    /**
+     * Reorders every asset in one collection in a single database transaction.
+     * The server verifies the Admin allowlist and rejects stale/incomplete lists.
+     */
+    suspend fun reorderCollection(
+        session: SupabaseMediaSession,
+        collection: MediaCollection,
+        orderedAssetIds: List<String>
+    ) = withContext(Dispatchers.IO) {
+        require(orderedAssetIds.distinct().size == orderedAssetIds.size) {
+            "The media order contains duplicate assets. Refresh and try again."
+        }
+        val response = request(
+            "/rest/v1/rpc/admin_reorder_media_collection",
+            "POST",
+            bearer = session.accessToken,
+            body = JSONObject()
+                .put("p_collection", collection.key)
+                .put("p_ordered_asset_ids", JSONArray(orderedAssetIds))
+                .toString()
+        )
+        val updatedRows = response.trim().toIntOrNull()
+            ?: error("The server did not confirm the new banner priority.")
+        check(updatedRows == orderedAssetIds.size) {
+            "The media order changed on the server. Refresh the collection and try again."
+        }
+        PublishedMediaRepository.invalidateCache()
+    }
+
     suspend fun deleteAsset(session: SupabaseMediaSession, asset: MediaAsset) = withContext(Dispatchers.IO) {
         // A Storage object can be shared by records in more than one collection
         // (for example, the same photo can appear in Gallery and Services).
         // Delete this metadata reference first, then remove the object only when
         // no other media record points to it.
-        request(
+        val deletedRows = request(
             "/rest/v1/media_assets?id=eq.${encodeQuery(asset.id)}&collection=eq.${encodeQuery(asset.collection.key)}",
             "DELETE",
             bearer = session.accessToken,
-            extraHeaders = mapOf("Prefer" to "return=minimal")
+            extraHeaders = mapOf("Prefer" to "return=representation")
         )
+        check(JSONArray(deletedRows).length() == 1) {
+            "The image was not deleted. Verify Admin access and refresh the media list."
+        }
 
         asset.storagePath?.let { objectPath ->
             val query = "select=id&storage_path=eq.${encodeQuery(objectPath)}&limit=1"
@@ -158,6 +195,7 @@ object SupabaseMediaRepository {
                 )
             }
         }
+        PublishedMediaRepository.invalidateCache()
     }
 
     private fun parseAssets(raw: String): List<MediaAsset> =
